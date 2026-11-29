@@ -1,0 +1,21 @@
+// Service worker Studio IRL : permet l'installation de l'appli.
+// Réseau d'abord (tu vois toujours la dernière version du site), cache en secours hors connexion.
+const CACHE = 'studio-irl-v1';
+self.addEventListener('install', e => { self.skipWaiting(); });
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', e => {
+  const r = e.request;
+  if (r.method !== 'GET') return;
+  const u = new URL(r.url);
+  if (u.origin !== location.origin) return; // Supabase, vidéos, polices : jamais mis en cache ici
+  e.respondWith(
+    fetch(r).then(res => {
+      if (res.ok && (r.mode === 'navigate' || /\.(png|webmanifest)$/.test(u.pathname))) {
+        const copy = res.clone(); caches.open(CACHE).then(c => c.put(r, copy));
+      }
+      return res;
+    }).catch(() => caches.match(r).then(m => m || caches.match('./membres.html')))
+  );
+});
