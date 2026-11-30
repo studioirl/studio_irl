@@ -778,8 +778,8 @@ Deviation from this reference style is NOT acceptable.` });
 };
 
 const generatePassageImage = async (engine, apiKey, fromImg, toImg) => {
-  const prompt = `Architectural interior photography, 4K, photorealistic. The camera stands at the threshold between two rooms of the same home and shows the PASSAGE from "${fromImg.piece}" to "${toImg.piece}": the open doorway or opening in the foreground, with "${toImg.piece}" visible through it.
-The first reference image is "${fromImg.piece}", the second reference image is "${toImg.piece}". Keep exactly the same floors, wall colors, materials, door style and decoration style as these two references so both spaces clearly belong to the same house.
+  const prompt = `Architectural interior photography, 4K, photorealistic. The camera stands INSIDE "${fromImg.piece}" and looks toward a door that is OPEN: through the open doorway we clearly see the neighbouring space "${toImg.piece}".
+The first reference image is "${fromImg.piece}" (the room we are standing in), the second reference image is "${toImg.piece}" (the space visible through the open door). Keep exactly the same floors, wall colors, materials, door style and decoration style as these two references so both spaces clearly belong to the same house.
 Natural daylight only, all light fixtures present but unlit. No people.`;
   if (engine === 'kie') return await callKieGenerate(apiKey, prompt, [fromImg.url, toImg.url]);
   const d = u => u.includes(',') ? u.split(',')[1] : u;
@@ -962,6 +962,17 @@ const generateTravauxImage = async (engine, apiKey, sitePhoto, personPhotos, des
 // ============================================================
 // API KEY GATE — avec sélecteur de moteur
 // ============================================================
+// Sauvegarde locale du projet (IndexedDB) — jamais envoyée, la clé API n'est pas stockée
+const idbOpen = () => new Promise((resolve, reject) => {
+  const r = indexedDB.open('studio-architecte', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('kv');
+  r.onsuccess = () => resolve(r.result);
+  r.onerror = () => reject(r.error);
+});
+const idbGet = async (k) => { try { const db = await idbOpen(); return await new Promise((res, rej) => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); } catch (e) { return null; } };
+const idbSet = async (k, v) => { try { const db = await idbOpen(); await new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); } catch (e) { console.warn('Sauvegarde locale impossible:', e); } };
+const idbDel = async (k) => { try { const db = await idbOpen(); await new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').delete(k); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); } catch (e) {} };
+
 // Illustration 3D (isométrique) de la page d'entrée
 const buildHouseSvg = () => {
   const S = 25, C = 0.866, ox = 285, oy = 205;
@@ -1106,11 +1117,37 @@ const App = ({ apiKey, engine }) => {
   });
 
   const [step, setStep] = useState(0);
-  const [parcours, setParcours] = useState([]);
-  const [parcoursFrom, setParcoursFrom] = useState('');
-  const [parcoursTo, setParcoursTo] = useState('');
-  const [parcoursLoading, setParcoursLoading] = useState(false);
-  const [parcoursError, setParcoursError] = useState('');
+  const [planPos, setPlanPos] = useState({});
+  const [links, setLinks] = useState([]);
+  const [placingId, setPlacingId] = useState('');
+  const [linkMode, setLinkMode] = useState(false);
+  const [linkStart, setLinkStart] = useState('');
+  const [selLink, setSelLink] = useState('');
+  const [linkBusy, setLinkBusy] = useState('');
+  const [linkErr, setLinkErr] = useState('');
+  const dragRef = useRef(null);
+  const planRef = useRef(null);
+  const planPoint = e => { const r = planRef.current.getBoundingClientRect(); return { x: Math.max(3, Math.min(97, (e.clientX - r.left) / r.width * 100)), y: Math.max(6, Math.min(94, (e.clientY - r.top) / r.height * 100)) }; };
+  const onPlanClick = e => { if (!placingId) return; setPlanPos(pp => ({ ...pp, [placingId]: planPoint(e) })); setPlacingId(''); };
+  const onPlanMove = e => { if (dragRef.current) { const id = dragRef.current; setPlanPos(pp => ({ ...pp, [id]: planPoint(e) })); } };
+  const onPinClick = id => {
+    if (!linkMode) return;
+    if (!linkStart) { setLinkStart(id); return; }
+    if (linkStart === id) { setLinkStart(''); return; }
+    const exists = links.find(l => (l.from === linkStart && l.to === id) || (l.from === id && l.to === linkStart));
+    if (exists) setSelLink(exists.id);
+    else { const nl = { id: `l-${Date.now()}`, from: linkStart, to: id, url: null }; setLinks(ls => [...ls, nl]); setSelLink(nl.id); }
+    setLinkStart('');
+  };
+  const runLink = async (lid) => {
+    const l = links.find(x => x.id === lid); if (!l) return;
+    const a = state.imagesFinales.find(i => i.id === l.from), b = state.imagesFinales.find(i => i.id === l.to);
+    if (!a || !b) return;
+    setLinkErr(''); setLinkBusy(lid);
+    try { const url = await generatePassageImage(engine, apiKey, a, b); setLinks(ls => ls.map(x => x.id === lid ? { ...x, url } : x)); }
+    catch (err) { setLinkErr('Erreur : ' + (err?.message || 'génération impossible')); }
+    setLinkBusy('');
+  };
   const [vue3d, setVue3d] = useState(null);
   const [vue3dLoading, setVue3dLoading] = useState(false);
   const [vue3dError, setVue3dError] = useState('');
@@ -1119,17 +1156,6 @@ const App = ({ apiKey, engine }) => {
     try { setVue3d(await generateHouseOverview(engine, apiKey, state.imagesFinales, state.config.type)); }
     catch (err) { setVue3dError('Erreur : ' + (err?.message || 'génération impossible')); }
     setVue3dLoading(false);
-  };
-  const runPassage = async () => {
-    const a = state.imagesFinales.find(i => i.id === parcoursFrom);
-    const b = state.imagesFinales.find(i => i.id === parcoursTo);
-    if (!a || !b || a.id === b.id) { setParcoursError('Choisis deux pièces différentes.'); return; }
-    setParcoursError(''); setParcoursLoading(true);
-    try {
-      const url = await generatePassageImage(engine, apiKey, a, b);
-      setParcours(prev => [...prev, { id: `p-${Date.now()}`, label: `${a.piece} → ${b.piece}`, url }]);
-    } catch (err) { setParcoursError('Erreur : ' + (err?.message || 'génération impossible')); }
-    setParcoursLoading(false);
   };
   const [activeSplitId, setActiveSplitId] = useState(null);
   const [selectedSlices, setSelectedSlices] = useState([]);
@@ -1145,6 +1171,33 @@ const App = ({ apiKey, engine }) => {
   const isGeneratingRef = useRef(false);
 
   const updateState = (updates) => setState(prev => typeof updates === 'function' ? updates(prev) : { ...prev, ...updates });
+
+  // ---- Sauvegarde locale du projet (pièces finales, vue 3D, plan, portes) ----
+  const [savedProject, setSavedProject] = useState(null);
+  const sigRef = useRef(null);
+  const restoringRef = useRef(false);
+  useEffect(() => { idbGet('projet').then(d => { if (d && d.imagesFinales?.length) setSavedProject(d); }); }, []);
+  useEffect(() => {
+    const sig = state.imagesFinales.map(i => i.id).join('|');
+    if (sigRef.current !== null && sig !== sigRef.current && !restoringRef.current) {
+      setVue3d(null); setPlanPos({}); setLinks([]); setSelLink('');
+    }
+    sigRef.current = sig; restoringRef.current = false;
+  }, [state.imagesFinales]);
+  useEffect(() => {
+    if (!state.imagesFinales.length) return;
+    const t = setTimeout(() => {
+      idbSet('projet', { imagesFinales: state.imagesFinales, vue3d, planPos, links, type: state.config.type, savedAt: Date.now() });
+    }, 800);
+    return () => clearTimeout(t);
+  }, [state.imagesFinales, vue3d, planPos, links]);
+  const resumeProject = () => {
+    if (!savedProject) return;
+    restoringRef.current = true;
+    setVue3d(savedProject.vue3d || null); setPlanPos(savedProject.planPos || {}); setLinks(savedProject.links || []); setSelLink('');
+    setState(prev => ({ ...prev, imagesFinales: savedProject.imagesFinales, config: { ...prev.config, type: savedProject.type || prev.config.type }, page: 'resultat' }));
+  };
+  const forgetProject = async () => { await idbDel('projet'); setSavedProject(null); };
 
   useEffect(() => {
     let interval;
@@ -1429,6 +1482,9 @@ const App = ({ apiKey, engine }) => {
           React.createElement('button', { onClick: handleStart, className: "px-20 py-10 bg-white text-slate-950 rounded-full font-black text-3xl hover:bg-blue-600 hover:text-white transition-all transform hover:scale-105 flex items-center gap-6 shadow-2xl" }, "Projet Complet ", React.createElement(Home, { size: 40 })),
           React.createElement('button', { onClick: () => { updateState(p => ({ ...p, config: { ...p.config, modeOptionnel: true } })); updateState({ page: 'mode-optionnel' }); }, className: "px-20 py-10 bg-blue-600 text-white rounded-full font-black text-3xl hover:bg-blue-700 transition-all transform hover:scale-105 flex items-center gap-6 shadow-2xl" }, "Pièce Unique ", React.createElement(Sparkles, { size: 40 })),
           React.createElement('button', { onClick: () => updateState({ page: 'mode-isole' }), className: "px-20 py-10 bg-slate-900 text-blue-400 border-4 border-blue-600 rounded-full font-black text-3xl hover:bg-blue-600 hover:text-white transition-all transform hover:scale-105 flex items-center gap-6 shadow-2xl" }, "ArchiSplit - Mode Isolé ", React.createElement(Scissors, { size: 40 })),
+          savedProject && React.createElement('div', { className: "flex gap-3 justify-center" },
+            React.createElement('button', { onClick: resumeProject, className: "px-12 py-6 bg-emerald-600 text-white rounded-full font-black text-2xl hover:bg-emerald-500 transition-all" }, `📂 Reprendre mon dernier projet (${savedProject.imagesFinales.length} pièces)`),
+            React.createElement('button', { onClick: forgetProject, className: "px-6 py-6 bg-white/10 text-slate-300 rounded-full font-bold hover:bg-white/20 transition-all", title: "Effacer la sauvegarde locale" }, "Effacer")),
           React.createElement('button', { onClick: () => updateState({ page: 'mode-travaux' }), className: "px-20 py-10 bg-orange-600 text-white rounded-full font-black text-3xl hover:bg-orange-500 transition-all transform hover:scale-105 flex items-center gap-6 shadow-2xl" }, "Mode Travaux ", React.createElement(Hammer, { size: 40 }))
         )
       )
@@ -1949,27 +2005,6 @@ const App = ({ apiKey, engine }) => {
             )
           )
         ),
-        state.imagesFinales.length > 1 && React.createElement('div', { className: "space-y-10 bg-white/5 rounded-[4rem] border border-white/10 p-12" },
-          React.createElement('h3', { className: "text-4xl font-black" }, "Parcours de la maison"),
-          React.createElement('p', { className: "text-slate-400" }, "Choisis deux pièces : l'image montre le passage de l'une à l'autre, avec le même style que tes rendus."),
-          React.createElement('div', { className: "flex flex-col md:flex-row gap-4 items-stretch" },
-            React.createElement('select', { value: parcoursFrom, onChange: e => setParcoursFrom(e.target.value), className: "flex-1 p-5 rounded-2xl bg-slate-900 border border-white/10 text-white font-bold" },
-              React.createElement('option', { value: '' }, "De…"),
-              state.imagesFinales.map(i => React.createElement('option', { key: i.id, value: i.id }, i.piece))),
-            React.createElement('select', { value: parcoursTo, onChange: e => setParcoursTo(e.target.value), className: "flex-1 p-5 rounded-2xl bg-slate-900 border border-white/10 text-white font-bold" },
-              React.createElement('option', { value: '' }, "Vers…"),
-              state.imagesFinales.map(i => React.createElement('option', { key: i.id, value: i.id }, i.piece))),
-            React.createElement('button', { onClick: runPassage, disabled: parcoursLoading || !parcoursFrom || !parcoursTo, className: "px-10 py-5 bg-blue-600 rounded-2xl font-black hover:bg-blue-500 disabled:opacity-40 transition-all" }, parcoursLoading ? "Génération..." : "Générer le passage")
-          ),
-          parcoursError && React.createElement('div', { className: "text-red-400 font-bold" }, parcoursError),
-          parcours.length > 0 && React.createElement('div', { className: "grid grid-cols-1 md:grid-cols-2 gap-8" },
-            parcours.map(pa => React.createElement('div', { key: pa.id, className: "space-y-3" },
-              React.createElement('div', { className: "relative aspect-video rounded-3xl overflow-hidden border border-white/10 bg-slate-900" },
-                React.createElement('img', { src: pa.url, className: "w-full h-full object-cover", alt: pa.label }),
-                React.createElement('button', { onClick: () => downloadBlob(pa.url, `Passage_${pa.label}.png`), className: "absolute top-4 right-4 p-3 bg-blue-600 rounded-xl" }, React.createElement(Download, { size: 18 }))),
-              React.createElement('div', { className: "font-black text-blue-400 text-xs uppercase tracking-widest" }, pa.label)))
-          )
-        ),
         state.imagesFinales.length > 1 && React.createElement('div', { className: "space-y-8 bg-white/5 rounded-[4rem] border border-white/10 p-12" },
           React.createElement('h3', { className: "text-4xl font-black" }, "Vue 3D de la maison entière"),
           React.createElement('p', { className: "text-slate-400" }, "Une seule image 3D en coupe, toit retiré, avec toutes tes pièces et leur style. L'agencement est imaginé par l'IA."),
@@ -1978,6 +2013,40 @@ const App = ({ apiKey, engine }) => {
           vue3d && React.createElement('div', { className: "relative aspect-video rounded-3xl overflow-hidden border border-white/10 bg-slate-900" },
             React.createElement('img', { src: vue3d, className: "w-full h-full object-cover", alt: "Vue 3D de la maison" }),
             React.createElement('button', { onClick: () => downloadBlob(vue3d, 'Vue_3D_maison.png'), className: "absolute top-4 right-4 p-3 bg-blue-600 rounded-xl" }, React.createElement(Download, { size: 18 })))
+        ),
+        state.imagesFinales.length > 1 && React.createElement('div', { className: "space-y-8 bg-white/5 rounded-[4rem] border border-white/10 p-12" },
+          React.createElement('h3', { className: "text-4xl font-black" }, "Plan interactif : relier les pièces par des portes"),
+          React.createElement('p', { className: "text-slate-400" }, "1) Choisis une pièce puis clique sur le plan pour la placer (tu peux la déplacer ensuite). 2) Active « Relier », clique sur deux pièces : une porte apparaît. 3) Clique sur la porte pour générer l'image : la pièce A vue de l'intérieur, porte ouverte sur la pièce B. Le plan utilise la vue 3D ci-dessus si tu l'as générée."),
+          React.createElement('div', { className: "flex flex-wrap gap-3" },
+            state.imagesFinales.map(i => React.createElement('button', { key: i.id, onClick: () => { setLinkMode(false); setLinkStart(''); setPlacingId(placingId === i.id ? '' : i.id); }, className: `px-5 py-3 rounded-2xl font-black text-sm border-2 transition-all ${placingId === i.id ? 'bg-blue-600 border-blue-400' : planPos[i.id] ? 'bg-emerald-600/30 border-emerald-500' : 'bg-slate-900 border-white/10 hover:border-white/30'}` }, (planPos[i.id] ? '✓ ' : '') + i.piece)),
+            React.createElement('button', { onClick: () => { setPlacingId(''); setLinkStart(''); setLinkMode(m => !m); }, className: `px-6 py-3 rounded-2xl font-black text-sm border-2 transition-all ${linkMode ? 'bg-amber-500 border-amber-300 text-slate-950' : 'bg-slate-900 border-amber-500/60 text-amber-400'}` }, linkMode ? (linkStart ? 'Relier : clique la 2e pièce' : 'Relier : clique la 1re pièce') : '🚪 Relier deux pièces')
+          ),
+          placingId && React.createElement('div', { className: "text-blue-300 font-bold" }, "Clique sur le plan pour placer : " + (state.imagesFinales.find(i => i.id === placingId)?.piece || '')),
+          React.createElement('div', { ref: planRef, onClick: onPlanClick, onPointerMove: onPlanMove, onPointerUp: () => { dragRef.current = null; }, onPointerLeave: () => { dragRef.current = null; }, className: `relative aspect-video rounded-3xl overflow-hidden border border-white/10 bg-slate-900 select-none ${placingId ? 'cursor-crosshair' : ''}`, style: vue3d ? {} : { backgroundImage: 'linear-gradient(rgba(255,255,255,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.05) 1px, transparent 1px)', backgroundSize: '40px 40px' } },
+            vue3d && React.createElement('img', { src: vue3d, className: "absolute inset-0 w-full h-full object-cover opacity-80 pointer-events-none", alt: "" }),
+            React.createElement('svg', { className: "absolute inset-0 w-full h-full pointer-events-none", viewBox: "0 0 100 100", preserveAspectRatio: "none" },
+              links.map(l => planPos[l.from] && planPos[l.to] && React.createElement('line', { key: l.id, x1: planPos[l.from].x, y1: planPos[l.from].y, x2: planPos[l.to].x, y2: planPos[l.to].y, stroke: selLink === l.id ? '#fbbf24' : '#60a5fa', strokeWidth: 2.5, vectorEffect: 'non-scaling-stroke', strokeDasharray: l.url ? '' : '6 5' }))),
+            links.map(l => planPos[l.from] && planPos[l.to] && React.createElement('button', { key: 'd' + l.id, onClick: e => { e.stopPropagation(); setSelLink(l.id); }, style: { left: ((planPos[l.from].x + planPos[l.to].x) / 2) + '%', top: ((planPos[l.from].y + planPos[l.to].y) / 2) + '%' }, className: `absolute -translate-x-1/2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center text-lg border-2 ${l.url ? 'bg-emerald-500 border-white' : 'bg-amber-500 border-white'} ${selLink === l.id ? 'ring-4 ring-amber-300' : ''}` }, '🚪')),
+            state.imagesFinales.map(i => planPos[i.id] && React.createElement('div', { key: 'p' + i.id, onPointerDown: e => { if (!linkMode && !placingId) { dragRef.current = i.id; e.stopPropagation(); } }, onClick: e => { e.stopPropagation(); onPinClick(i.id); }, style: { left: planPos[i.id].x + '%', top: planPos[i.id].y + '%' }, className: `absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-1 ${linkMode ? 'cursor-pointer' : 'cursor-grab'}` },
+              React.createElement('img', { src: i.url, draggable: false, className: `w-16 h-12 object-cover rounded-xl border-4 shadow-xl ${linkStart === i.id ? 'border-amber-400' : 'border-white'}`, alt: i.piece }),
+              React.createElement('span', { className: "px-2 py-0.5 bg-black/70 rounded-full text-[10px] font-black whitespace-nowrap" }, i.piece)))
+          ),
+          linkErr && React.createElement('div', { className: "text-red-400 font-bold" }, linkErr),
+          (() => {
+            const l = links.find(x => x.id === selLink); if (!l) return null;
+            const a = state.imagesFinales.find(i => i.id === l.from), b = state.imagesFinales.find(i => i.id === l.to); if (!a || !b) return null;
+            return React.createElement('div', { className: "space-y-5 p-8 bg-black/30 rounded-3xl border border-amber-500/30" },
+              React.createElement('div', { className: "font-black text-xl" }, `🚪 ${a.piece} → ${b.piece}`),
+              React.createElement('div', { className: "flex flex-wrap gap-3" },
+                React.createElement('button', { onClick: () => runLink(l.id), disabled: !!linkBusy, className: "px-8 py-4 bg-blue-600 rounded-2xl font-black hover:bg-blue-500 disabled:opacity-40" }, linkBusy === l.id ? 'Génération...' : (l.url ? "Régénérer l'image" : "Générer l'image de cette porte")),
+                React.createElement('button', { onClick: () => setLinks(ls => ls.map(x => x.id === l.id ? { ...x, from: x.to, to: x.from, url: null } : x)), className: "px-6 py-4 bg-white/10 rounded-2xl font-black hover:bg-white/20" }, "⇄ Inverser le sens"),
+                React.createElement('button', { onClick: () => { setLinks(ls => ls.filter(x => x.id !== l.id)); setSelLink(''); }, className: "px-6 py-4 bg-red-600/30 text-red-300 rounded-2xl font-black hover:bg-red-600/50" }, "Supprimer la porte")
+              ),
+              l.url && React.createElement('div', { className: "relative aspect-video rounded-3xl overflow-hidden border border-white/10" },
+                React.createElement('img', { src: l.url, className: "w-full h-full object-cover", alt: `${a.piece} → ${b.piece}` }),
+                React.createElement('button', { onClick: () => downloadBlob(l.url, `Porte_${a.piece}_vers_${b.piece}.png`), className: "absolute top-4 right-4 p-3 bg-blue-600 rounded-xl" }, React.createElement(Download, { size: 18 })))
+            );
+          })()
         ),
         React.createElement('div', { className: "text-center py-20 bg-white/5 rounded-[5rem] border border-white/10 shadow-2xl mt-20" },
           React.createElement('h2', { className: "text-6xl font-serif font-bold italic mb-10" }, "Projet Finalisé."),
@@ -1990,7 +2059,7 @@ const App = ({ apiKey, engine }) => {
                 img.slices?.forEach(s => zip.file(`${img.piece.replace(/\s+/g,'_')}_SLICE_${s.id}.png`, s.url.split(',')[1], { base64: true }));
               });
               if (vue3d) zip.file('VUE_3D_MAISON.png', vue3d.split(',')[1], { base64: true });
-              parcours.forEach((pa, i) => zip.file(`PASSAGE_${i+1}_${pa.label.replace(/[^\w]+/g,'_')}.png`, pa.url.split(',')[1], { base64: true }));
+              links.forEach((l, i) => { if (!l.url) return; const A = state.imagesFinales.find(x => x.id === l.from)?.piece || 'A', B = state.imagesFinales.find(x => x.id === l.to)?.piece || 'B'; zip.file(`PORTE_${i+1}_${(A + '_vers_' + B).replace(/[^\w]+/g,'_')}.png`, l.url.split(',')[1], { base64: true }); });
               const blob = await zip.generateAsync({ type: 'blob' });
               const blobUrl = URL.createObjectURL(blob);
               const a = document.createElement('a'); a.href = blobUrl; a.download = "Projet_Architecte_Full.zip";
