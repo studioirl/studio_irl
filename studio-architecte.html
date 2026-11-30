@@ -962,6 +962,16 @@ const generateTravauxImage = async (engine, apiKey, sitePhoto, personPhotos, des
 // ============================================================
 // API KEY GATE — avec sélecteur de moteur
 // ============================================================
+// Import d'images existantes : redimensionnées (max 2048 px) et converties en PNG
+const fileToPngDataUrl = async (file, maxW = 2048) => {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, maxW / bmp.width);
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return c.toDataURL('image/png');
+};
+
 // Sauvegarde locale du projet (IndexedDB) — jamais envoyée, la clé API n'est pas stockée
 const idbOpen = () => new Promise((resolve, reject) => {
   const r = indexedDB.open('studio-architecte', 1);
@@ -1027,6 +1037,7 @@ const ApiKeyGate = ({ onKeyValidated }) => {
   const [showKey, setShowKey] = React.useState(false);
   const [testing, setTesting] = React.useState(false);
   const [error, setError] = React.useState('');
+  const [remember, setRemember] = React.useState(true);
 
   const handleSelectEngine = (engine) => {
     setSelectedEngine(engine);
@@ -1036,7 +1047,7 @@ const ApiKeyGate = ({ onKeyValidated }) => {
 
   const handleValidate = () => {
     if (!keyInput.trim()) { setError("Veuillez saisir votre clé API."); return; }
-    onKeyValidated(keyInput.trim(), selectedEngine);
+    onKeyValidated(keyInput.trim(), selectedEngine, remember);
   };
 
   const engineInfo = selectedEngine === 'vertex'
@@ -1088,7 +1099,9 @@ const ApiKeyGate = ({ onKeyValidated }) => {
           className: "w-full py-5 bg-blue-600 text-white rounded-2xl font-black text-xl hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-3"
         }, testing ? React.createElement('span', null, "Vérification...") : React.createElement(React.Fragment, null, React.createElement(Key, { size: 22 }), "Accéder au Studio"))
       ),
-      React.createElement('p', { className: "text-center text-slate-600 text-xs" }, "Clé non stockée — uniquement utilisée pendant votre session.")
+      React.createElement('label', { className: "flex items-center justify-center gap-3 text-slate-400 text-sm cursor-pointer" },
+        React.createElement('input', { type: 'checkbox', checked: remember, onChange: e => setRemember(e.target.checked), className: "w-4 h-4" }),
+        "Se souvenir de ma clé sur cet appareil (stockée uniquement dans ce navigateur)")
     )
   );
 };
@@ -1096,7 +1109,7 @@ const ApiKeyGate = ({ onKeyValidated }) => {
 // ============================================================
 // MAIN APP
 // ============================================================
-const App = ({ apiKey, engine }) => {
+const App = ({ apiKey, engine, onLogout }) => {
   const [state, setState] = useState({
     page: 'accueil',
     config: {
@@ -1173,6 +1186,26 @@ const App = ({ apiKey, engine }) => {
   const updateState = (updates) => setState(prev => typeof updates === 'function' ? updates(prev) : { ...prev, ...updates });
 
   // ---- Sauvegarde locale du projet (pièces finales, vue 3D, plan, portes) ----
+  const [importItems, setImportItems] = useState([]);
+  const [import3d, setImport3d] = useState(null);
+  const [importType, setImportType] = useState('maison');
+  const [importBusy, setImportBusy] = useState(false);
+  const addImportFiles = async (files) => {
+    setImportBusy(true);
+    try {
+      const added = [];
+      for (const f of Array.from(files)) {
+        try { added.push({ id: `imp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, name: f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '), url: await fileToPngDataUrl(f) }); } catch (e) { console.warn('Image ignorée', f.name); }
+      }
+      setImportItems(prev => [...prev, ...added]);
+    } finally { setImportBusy(false); }
+  };
+  const openImportedProject = () => {
+    if (importItems.length < 2) return;
+    restoringRef.current = true;
+    setVue3d(import3d || null); setPlanPos({}); setLinks([]); setSelLink('');
+    setState(prev => ({ ...prev, imagesFinales: importItems.map(it => ({ id: it.id, piece: it.name || 'Pièce', url: it.url, prompt: 'Import' })), config: { ...prev.config, type: importType }, page: 'resultat' }));
+  };
   const [savedProject, setSavedProject] = useState(null);
   const sigRef = useRef(null);
   const restoringRef = useRef(false);
@@ -1477,16 +1510,50 @@ const App = ({ apiKey, engine }) => {
         React.createElement(Sparkles, { className: "text-blue-500 mb-8 animate-pulse", size: 80 }),
         React.createElement('h1', { className: "text-8xl md:text-[9rem] font-serif text-white mb-2 font-bold leading-none tracking-tighter animate-in" }, "Studio ", React.createElement('span', { className: "text-blue-500 italic" }, "ARCHITECTE")),
         React.createElement('p', { className: "text-blue-400 text-xl md:text-2xl font-bold mb-4 animate-in" }, "Donnez vie à vos projets immobiliers les plus fous."),
-        React.createElement('div', { className: "mb-8" }, engineBadge),
+        React.createElement('div', { className: "mb-8 flex items-center gap-4" }, engineBadge,
+          onLogout && React.createElement('button', { onClick: onLogout, className: "px-4 py-2 bg-white/10 text-slate-300 rounded-full text-sm font-bold hover:bg-white/20 transition-all" }, "🔑 Changer / oublier ma clé")),
         React.createElement('div', { className: "flex flex-col gap-6 mt-4 animate-in" },
           React.createElement('button', { onClick: handleStart, className: "px-20 py-10 bg-white text-slate-950 rounded-full font-black text-3xl hover:bg-blue-600 hover:text-white transition-all transform hover:scale-105 flex items-center gap-6 shadow-2xl" }, "Projet Complet ", React.createElement(Home, { size: 40 })),
           React.createElement('button', { onClick: () => { updateState(p => ({ ...p, config: { ...p.config, modeOptionnel: true } })); updateState({ page: 'mode-optionnel' }); }, className: "px-20 py-10 bg-blue-600 text-white rounded-full font-black text-3xl hover:bg-blue-700 transition-all transform hover:scale-105 flex items-center gap-6 shadow-2xl" }, "Pièce Unique ", React.createElement(Sparkles, { size: 40 })),
           React.createElement('button', { onClick: () => updateState({ page: 'mode-isole' }), className: "px-20 py-10 bg-slate-900 text-blue-400 border-4 border-blue-600 rounded-full font-black text-3xl hover:bg-blue-600 hover:text-white transition-all transform hover:scale-105 flex items-center gap-6 shadow-2xl" }, "ArchiSplit - Mode Isolé ", React.createElement(Scissors, { size: 40 })),
+          React.createElement('button', { onClick: () => updateState({ page: 'import' }), className: "px-20 py-10 bg-emerald-700 text-white rounded-full font-black text-3xl hover:bg-emerald-600 transition-all transform hover:scale-105" }, "📥 Importer mes pièces (plan 3D)"),
           savedProject && React.createElement('div', { className: "flex gap-3 justify-center" },
             React.createElement('button', { onClick: resumeProject, className: "px-12 py-6 bg-emerald-600 text-white rounded-full font-black text-2xl hover:bg-emerald-500 transition-all" }, `📂 Reprendre mon dernier projet (${savedProject.imagesFinales.length} pièces)`),
             React.createElement('button', { onClick: forgetProject, className: "px-6 py-6 bg-white/10 text-slate-300 rounded-full font-bold hover:bg-white/20 transition-all", title: "Effacer la sauvegarde locale" }, "Effacer")),
           React.createElement('button', { onClick: () => updateState({ page: 'mode-travaux' }), className: "px-20 py-10 bg-orange-600 text-white rounded-full font-black text-3xl hover:bg-orange-500 transition-all transform hover:scale-105 flex items-center gap-6 shadow-2xl" }, "Mode Travaux ", React.createElement(Hammer, { size: 40 }))
         )
+      )
+    ),
+
+    // PAGE IMPORT (pièces déjà générées)
+    state.page === 'import' && React.createElement('div', { className: "min-h-screen bg-slate-50 pb-40" },
+      React.createElement('header', { className: "p-8 border-b bg-white sticky top-0 z-30 flex justify-between items-center shadow-sm" },
+        React.createElement('button', { onClick: () => updateState({ page: 'accueil' }), className: "p-4 hover:bg-slate-100 rounded-full" }, React.createElement(ChevronLeft, { size: 24 })),
+        React.createElement('h2', { className: "text-2xl font-serif font-bold italic" }, "Importer mes pièces"),
+        engineBadge
+      ),
+      React.createElement('main', { className: "max-w-5xl mx-auto p-12 space-y-10" },
+        React.createElement('p', { className: "text-slate-600 text-lg text-center" }, "Tu as déjà généré ta maison ? Importe tes images, sans rien regénérer : tu accèdes directement au plan interactif, aux portes et à la vue 3D."),
+        React.createElement('div', { className: "flex gap-4 justify-center" },
+          [['maison', 'Villa'], ['appartement', 'Appartement']].map(([v, l]) => React.createElement('button', { key: v, onClick: () => setImportType(v), className: `px-8 py-4 rounded-2xl border-4 font-black ${importType === v ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white'}` }, l))),
+        React.createElement('label', { className: "block p-12 border-4 border-dashed border-slate-300 rounded-3xl text-center font-black text-xl text-slate-600 cursor-pointer hover:border-blue-500 bg-white" },
+          importBusy ? "Import en cours..." : "📥 Clique ici pour choisir tes images de pièces (plusieurs à la fois)",
+          React.createElement('input', { type: 'file', accept: 'image/*', multiple: true, className: 'hidden', onChange: e => { addImportFiles(e.target.files); e.target.value = ''; } })),
+        importItems.length > 0 && React.createElement('div', { className: "grid grid-cols-1 md:grid-cols-2 gap-6" },
+          importItems.map(it => React.createElement('div', { key: it.id, className: "bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm" },
+            React.createElement('img', { src: it.url, className: "w-full aspect-video object-cover", alt: it.name }),
+            React.createElement('div', { className: "p-4 flex gap-3" },
+              React.createElement('input', { value: it.name, onChange: e => setImportItems(prev => prev.map(x => x.id === it.id ? { ...x, name: e.target.value } : x)), placeholder: "Nom de la pièce (ex : Salon)", className: "flex-1 p-3 border border-slate-200 rounded-xl font-bold" }),
+              React.createElement('button', { onClick: () => setImportItems(prev => prev.filter(x => x.id !== it.id)), className: "px-4 bg-red-50 text-red-600 rounded-xl font-black" }, "✕"))))),
+        React.createElement('div', { className: "bg-white rounded-3xl border border-slate-200 p-8 space-y-4" },
+          React.createElement('div', { className: "font-black text-lg" }, "Ta vue 3D de la maison (facultatif)"),
+          React.createElement('p', { className: "text-slate-500" }, "Si tu en as déjà une, importe-la : elle servira de fond au plan, sans générer. Sinon, le plan s'affiche sur une grille."),
+          React.createElement('label', { className: "inline-block px-6 py-3 bg-slate-100 rounded-xl font-black cursor-pointer hover:bg-slate-200" }, import3d ? "✓ Vue 3D importée (changer)" : "📥 Importer ma vue 3D",
+            React.createElement('input', { type: 'file', accept: 'image/*', className: 'hidden', onChange: async e => { const f = e.target.files?.[0]; if (f) setImport3d(await fileToPngDataUrl(f)); e.target.value = ''; } })),
+          import3d && React.createElement('img', { src: import3d, className: "w-full max-w-md rounded-2xl border", alt: "Vue 3D" })),
+        React.createElement('div', { className: "text-center space-y-3" },
+          importItems.length < 2 && React.createElement('p', { className: "text-slate-500 font-bold" }, "Importe au moins 2 pièces pour ouvrir le plan."),
+          React.createElement('button', { onClick: openImportedProject, disabled: importItems.length < 2, className: "px-20 py-8 bg-blue-600 text-white rounded-full font-black text-3xl hover:bg-blue-700 disabled:opacity-40 shadow-xl" }, "Ouvrir le plan interactif"))
       )
     ),
 
@@ -2008,6 +2075,8 @@ const App = ({ apiKey, engine }) => {
         state.imagesFinales.length > 1 && React.createElement('div', { className: "space-y-8 bg-white/5 rounded-[4rem] border border-white/10 p-12" },
           React.createElement('h3', { className: "text-4xl font-black" }, "Vue 3D de la maison entière"),
           React.createElement('p', { className: "text-slate-400" }, "Une seule image 3D en coupe, toit retiré, avec toutes tes pièces et leur style. L'agencement est imaginé par l'IA."),
+          React.createElement('label', { className: "inline-block mr-4 px-6 py-5 bg-white/10 rounded-2xl font-black cursor-pointer hover:bg-white/20 transition-all" }, "📥 Importer ma vue 3D (gratuit)",
+            React.createElement('input', { type: 'file', accept: 'image/*', className: 'hidden', onChange: async e => { const f = e.target.files?.[0]; if (f) setVue3d(await fileToPngDataUrl(f)); e.target.value = ''; } })),
           React.createElement('button', { onClick: runVue3d, disabled: vue3dLoading, className: "px-10 py-5 bg-blue-600 rounded-2xl font-black hover:bg-blue-500 disabled:opacity-40 transition-all" }, vue3dLoading ? "Génération..." : (vue3d ? "Régénérer la vue 3D" : "Générer la vue 3D")),
           vue3dError && React.createElement('div', { className: "text-red-400 font-bold" }, vue3dError),
           vue3d && React.createElement('div', { className: "relative aspect-video rounded-3xl overflow-hidden border border-white/10 bg-slate-900" },
@@ -2075,10 +2144,19 @@ const App = ({ apiKey, engine }) => {
 };
 
 // ROOT
+const CRED_KEY = 'studio_architecte_cred';
 const Root = () => {
-  const [credentials, setCredentials] = React.useState(null);
-  if (!credentials) return React.createElement(ApiKeyGate, { onKeyValidated: (key, engine) => setCredentials({ key, engine }) });
-  return React.createElement(App, { apiKey: credentials.key, engine: credentials.engine });
+  const [credentials, setCredentials] = React.useState(() => {
+    try { const c = JSON.parse(localStorage.getItem(CRED_KEY) || 'null'); if (c?.key && c?.engine) return c; } catch (e) {}
+    return null;
+  });
+  const handleValidated = (key, engine, remember) => {
+    try { if (remember) localStorage.setItem(CRED_KEY, JSON.stringify({ key, engine })); else localStorage.removeItem(CRED_KEY); } catch (e) {}
+    setCredentials({ key, engine });
+  };
+  const handleLogout = () => { try { localStorage.removeItem(CRED_KEY); } catch (e) {} setCredentials(null); };
+  if (!credentials) return React.createElement(ApiKeyGate, { onKeyValidated: handleValidated });
+  return React.createElement(App, { apiKey: credentials.key, engine: credentials.engine, onLogout: handleLogout });
 };
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
