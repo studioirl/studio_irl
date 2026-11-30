@@ -595,6 +595,12 @@ html,body{overflow-x:hidden;width:100%;touch-action:pan-y pinch-zoom}
           <div class="vl" id="memList"></div>
         </div>
         <div class="box">
+          <h2>📊 Activité (30 derniers jours)</h2>
+          <p>Visible seulement par toi : quels studios sont utilisés, quelles vidéos de la formation sont ouvertes, et par qui.</p>
+          <div class="g2"><div><label>Studios et vidéos les plus utilisés</label><div class="vl" id="actTop"></div></div>
+          <div><label>Dernières activités</label><input id="actFilter" placeholder="Rechercher un membre ou un studio" style="margin-bottom:6px"><div class="vl" id="actList"></div></div></div>
+        </div>
+        <div class="box">
           <h2>🔑 Accès VIP</h2>
           <p>Les achats Stripe / PayPal ajoutent l'email automatiquement. Ici, ajoute à la main les anciens membres (un email par ligne, ou séparés par des virgules).</p>
           <textarea id="vipAdd" rows="4" placeholder="prenom@exemple.com&#10;autre@exemple.com"></textarea>
@@ -885,6 +891,7 @@ function renderLesson() {
   const v = $('#lessonView'); v.replaceChildren();
   const l = state.lessons.find(x => x.id === state.cur);
   if (!l) { v.append(el('div', { class: 'empty' }, (plateaux().find(x => x.key === state.pl) || { lessons: [] }).lessons.length ? 'Choisis une scène.' : 'Les vidéos de ce plateau arrivent bientôt. En attendant, rejoins la discussion 💬')); return; }
+  { const pl = plateaux().find(x => x.key === state.pl); logActivity('scene', ((pl && pl.name) || 'Plateau') + ' › ' + l.title); }
   const media = embed(l.video_url);
   if (media) v.append(el('div', { class: 'vid' }, media));
   else if (l.video_url) v.append(el('div', { class: 'body', style: 'margin-bottom:14px' }, 'Lien vidéo non valide.'));
@@ -925,8 +932,8 @@ async function boot() {
 let vipAll = [];
 async function openAdmin() {
   if (!state.admin) return;
-  await Promise.all([loadVip(), renderLessonAdmin(), renderAdminChallenges(), loadAdminMembers()]);
-  renderMembersBox();
+  await Promise.all([loadVip(), renderLessonAdmin(), renderAdminChallenges(), loadAdminMembers(), loadActivity()]);
+  renderMembersBox(); renderActivityBox();
   renderPlateauAdmin(); renderSalonAdmin();
 }
 async function loadVip() {
@@ -1026,6 +1033,13 @@ function lockedModal(p) {
   else nodes.push(el('p', { style: 'color:var(--mu)' }, 'Espace réservé : demande l’accès à Marie.'));
   nodes.push(el('div', { style: 'margin-top:14px' }, el('button', { class: 'btn2', onclick: closeModal }, 'Fermer')));
   openModal(...nodes);
+}
+
+function logActivity(kind, name) {
+  if (state.admin || !state.user) return;
+  name = String(name).slice(0, 150);
+  try { const k = 'act_' + kind + '_' + name; if (Date.now() - (+localStorage.getItem(k) || 0) < 18e5) return; localStorage.setItem(k, Date.now()); } catch (_) {}
+  sb.from('activity_log').insert({ kind, name }).then(() => {}, () => {});
 }
 
 /* ============ Nouveautés : points, messages privés, challenges, vidéos envoyées ============ */
@@ -1937,6 +1951,31 @@ function accessField(p) {
   refresh();
   return wrap;
 }
+
+
+/* ---------- Admin : activité ---------- */
+X.act = [];
+async function loadActivity() {
+  const { data, error } = await sb.rpc('admin_activity', { days: 30 });
+  X.act = Array.isArray(data) ? data : [];
+  if (error) toast('Erreur activité : ' + frErr(error));
+}
+function renderActivityBox() {
+  const top = $('#actTop'), list = $('#actList'); if (!top) return;
+  const by = new Map();
+  X.act.forEach(a => { const k = a.kind + '|' + a.name; const r = by.get(k) || { kind: a.kind, name: a.name, n: 0, who: new Set() }; r.n++; r.who.add(a.user_id); by.set(k, r); });
+  const rows = [...by.values()].sort((x, y) => y.n - x.n).slice(0, 30);
+  top.replaceChildren(...rows.map(r => el('div', { class: 'vi' }, el('span', {}, (r.kind === 'studio' ? '🎬 ' : '▶️ ') + r.name),
+    el('small', { style: 'color:var(--mu)' }, r.n + ' ouverture' + (r.n > 1 ? 's' : '') + ' · ' + r.who.size + ' membre' + (r.who.size > 1 ? 's' : '')))));
+  if (!rows.length) top.append(el('div', { class: 'empty' }, 'Rien pour l’instant. Les ouvertures apparaîtront ici.'));
+  const q = norm(($('#actFilter').value || '').trim());
+  const rec = X.act.filter(a => !q || norm((a.display_name || '') + ' ' + (a.email || '') + ' ' + a.name).includes(q)).slice(0, 150);
+  const fmt = d => new Date(d).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  list.replaceChildren(...rec.map(a => el('div', { class: 'vi' }, el('span', {}, (a.display_name || a.email) + ' · ' + (a.kind === 'studio' ? '🎬 ' : '▶️ ') + a.name),
+    el('small', { style: 'color:var(--mu)' }, fmt(a.created_at)))));
+  if (!rec.length) list.append(el('div', { class: 'empty' }, 'Aucune activité.'));
+}
+$('#actFilter').addEventListener('input', renderActivityBox);
 
 boot();
 if ('serviceWorker' in navigator && location.protocol === 'https:') { navigator.serviceWorker.register('sw.js').catch(function(){}); }
