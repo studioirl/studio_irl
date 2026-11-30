@@ -75,6 +75,16 @@ const VILLA_ROOMS_EXHAUSTIVE = [
   { id: 'Atelier', label: 'Atelier Bricolage', mandatory: false },
   { id: 'Dressing', label: 'Dressing', mandatory: false },
   { id: 'Vanity', label: 'Coin Coiffeuse', mandatory: false },
+  { id: 'Couloir', label: 'Couloir / Hall', mandatory: false },
+  { id: 'Couloir étage', label: 'Couloir étage (Palier)', mandatory: false },
+  { id: 'Véranda', label: 'Véranda', mandatory: false },
+  { id: 'Home cinéma', label: 'Home cinéma', mandatory: false },
+  { id: 'Bibliothèque', label: 'Bibliothèque', mandatory: false },
+  { id: 'Sauna', label: 'Sauna', mandatory: false },
+  { id: "Cuisine d'été", label: "Cuisine d'été", mandatory: false },
+  { id: 'Pool house', label: 'Pool house', mandatory: false },
+  { id: 'Local technique', label: 'Local technique', mandatory: false },
+  { id: 'Portes', label: 'Portes (entrée, chambres, cuisine…)', mandatory: false },
 ];
 const APPART_ROOMS_CHECKLIST = [
   { id: 'Entrée', label: 'Entrée', mandatory: false },
@@ -91,6 +101,10 @@ const APPART_ROOMS_CHECKLIST = [
   { id: 'Cellier', label: 'Cellier (Nourriture)', mandatory: false },
   { id: 'Buanderie', label: 'Buanderie', mandatory: false },
   { id: 'Cave à vin', label: 'Cave à vin', mandatory: false },
+  { id: 'Couloir', label: 'Couloir / Hall', mandatory: false },
+  { id: 'Home cinéma', label: 'Home cinéma', mandatory: false },
+  { id: 'Bibliothèque', label: 'Bibliothèque', mandatory: false },
+  { id: 'Portes', label: 'Portes (entrée, chambres, cuisine…)', mandatory: false },
 ];
 const HOUSE_STYLES = ['Moderne','Contemporain','Minimaliste','Méditerranéen','Colonial','Urbain Chic','Luxe'];
 const APPART_STYLES = ['Moderne','Contemporain','Scandinave','Minimaliste','Industriel','Haussmannien','Luxe','Japandi','Bohème Chic'];
@@ -172,6 +186,16 @@ const getAllPossibleCameraSlices = () => [
 // ============================================================
 // Tailles de référence par pièce
 const ROOM_SIZES = {
+  // Nouvelles pièces (clés spécifiques AVANT les clés génériques : 'Couloir étage' avant 'Couloir', "Cuisine d'été" avant 'Cuisine')
+  "Cuisine d'été": { maison: '15m²', appartement: null },
+  'Couloir étage': { maison: '10m²', appartement: null },
+  'Couloir': { maison: '12m²', appartement: '8m²' },
+  'Véranda': { maison: '25m²', appartement: null },
+  'Home cinéma': { maison: '25m²', appartement: '15m²' },
+  'Bibliothèque': { maison: '20m²', appartement: '10m²' },
+  'Sauna': { maison: '6m²', appartement: null },
+  'Pool house': { maison: '25m²', appartement: null },
+  'Local technique': { maison: '6m²', appartement: null },
   // Villas
   'Salon': { maison: '60m²', appartement: '25m²' },
   'Cuisine': { maison: '25m²', appartement: '12m²' },
@@ -197,6 +221,7 @@ const ROOM_SIZES = {
 };
 
 const getRoomSize = (piece, type) => {
+  if (piece.startsWith('Porte')) return null;
   for (const [key, sizes] of Object.entries(ROOM_SIZES)) {
     if (piece.includes(key)) return sizes[type] || null;
   }
@@ -208,6 +233,90 @@ const getPieceConstraints = (piece, type, subType, isEmpty, gardenType, decorati
     ? "Construction site temporary lighting (bare bulbs)"
     : "Large windows with abundant NATURAL DAYLIGHT ONLY — every ceiling light, pendant, chandelier/lustre, sconce and lamp is a dark UNLIT decorative fixture with ZERO glow, ZERO emission, ZERO warm light — daylight is the single light source in the entire image";
   const base = { mandatory: ["Visible wall light switch near door", lightingRule, "Fully finished ceiling, painted, no raw concrete visible anywhere"], forbidden: ["NO construction materials visible","NO cement bags","NO tools","NO scaffolding","NO unfinished surfaces", ...(isEmpty ? [] : ["NO glowing or lit light fixtures of any kind","NO glowing chandelier/lustre crystals","NO warm light halo around lamps or ceiling fixtures"])], context: "" };
+
+  // ---------- PORTES (vue de la porte elle-même, dans son contexte) ----------
+  if (piece.startsWith('Porte')) {
+    const label = `${piece} ${subType || ''}`;
+    let kind = "Interior solid door";
+    if (label.includes("entrée")) kind = "Heavy secure FRONT ENTRANCE door of the home, seen from inside the entrance hall, with lock, handle and small peephole";
+    else if (label.includes('Suite')) kind = "Elegant double-leaf or large solid door of the master suite";
+    else if (label.includes('Adulte')) kind = "Elegant solid interior door of the adults' bedroom";
+    else if (label.includes('Enfant')) kind = "Friendly light-colored solid interior door of a child's bedroom";
+    else if (label.includes('Adolescent')) kind = "Modern solid interior door of a teenager's bedroom";
+    else if (label.includes('Bébé')) kind = "Soft pale solid interior door of a baby's bedroom";
+    else if (label.includes('Amis')) kind = "Welcoming solid interior door of the guest bedroom";
+    else if (label.includes('Cuisine')) kind = "Interior door of the kitchen (solid door or glazed door with black steel frame)";
+    else if (label.includes('Salle de bain')) kind = "Solid interior door of the bathroom, with privacy lock";
+    else if (label.includes('WC')) kind = "Narrow solid interior door of the toilets, with privacy lock";
+    else if (label.includes('Bureau')) kind = "Interior door of the home office (solid or glazed)";
+    else if (label.includes('Salon')) kind = "Wide double glazed door of the living room";
+    if (isEmpty) {
+      base.mandatory = base.mandatory.filter(m => !m.includes('Fully finished ceiling'));
+      base.forbidden = base.forbidden.filter(f => !f.includes('unfinished'));
+      base.mandatory.push(`DOORWAY of: ${kind}`,"Straight-on view of the bare door OPENING in a raw concrete wall: concrete frame, NO door leaf installed yet, NO handle","Rough concrete floor continuing through the opening");
+      base.forbidden.push("NO door leaf","NO furniture","NO decoration");
+      base.context = `Raw concrete doorway (door not installed yet) — ${kind}`;
+    } else {
+      base.mandatory.push(`${kind}`,"Straight-on view of the CLOSED door in its wall, door leaf, frame, hinges and handle clearly visible in sharp detail","Baseboard, adjacent finished wall section and floor continuing in front of the door","Wall light switch next to the door");
+      base.forbidden.push("NO open door","NO people","NO text or signs on the door","NO furniture covering the door");
+      base.context = `Close architectural view of a closed door in its finished wall — ${kind}`;
+    }
+    return base;
+  }
+  if (piece === 'Couloir') {
+    base.mandatory.push(`Long ${type === 'maison' ? 'ground-floor hallway' : 'apartment hallway'} seen in deep perspective, connecting the rooms of the home`,"SEVERAL CLOSED INTERIOR DOORS visible along both walls","Console table with a small decorative object","Runner rug or continuous floor, framed empty picture frames on the walls","Natural light coming from the far end of the corridor");
+    base.forbidden.push("NO beds","NO sofas","NO kitchen elements","NO bathroom elements");
+    base.context = "Hallway/corridor linking the rooms, doors along the walls";
+    return base;
+  }
+  if (piece === 'Couloir étage') {
+    base.mandatory.push("Upper-floor landing and hallway seen in perspective","Staircase opening with safety banister on one side","CLOSED BEDROOM DOORS along the wall","Natural light from a window at the end of the hallway","Console table and framed empty pictures");
+    base.forbidden.push("NO beds","NO sofas","NO kitchen elements","NO bathroom elements");
+    base.context = "Upper floor landing connecting the staircase and the bedroom doors";
+    return base;
+  }
+  if (piece === 'Véranda') {
+    base.mandatory.push("Glass veranda of 25m² with slim aluminum frame and glass roof","Comfortable lounge area with sofa and armchairs","Dining table with chairs","Indoor plants allowed","Bright natural daylight");
+    base.forbidden.push("NO swimming pool","NO beds","NO kitchen appliances");
+    base.context = "Light-filled glass veranda extending the house";
+    return base;
+  }
+  if (piece === 'Home cinéma') {
+    base.mandatory.push("Dedicated home theater room","Very large projection screen on the front wall","Tiered row of large reclining cinema armchairs","Acoustic wall panels and thick curtains","Soft dark colors, daylight filtered by blackout curtains");
+    base.forbidden.push("NO beds","NO kitchen elements","NO glowing screen or glowing lights");
+    base.context = "Home cinema room with acoustic treatment";
+    return base;
+  }
+  if (piece === 'Bibliothèque') {
+    base.mandatory.push("Private library","Floor-to-ceiling bookshelves filled with books on several walls","Rolling ladder or library steps","Comfortable reading armchair with side table","Large reading desk or table");
+    base.forbidden.push("NO beds","NO kitchen elements","NO TV");
+    base.context = "Elegant home library with books from floor to ceiling";
+    return base;
+  }
+  if (piece === 'Sauna') {
+    base.mandatory.push("Private wooden sauna cabin of 6m²","Tiered wooden benches in light timber","Sauna stove with stones","Wooden walls and ceiling, small glass door","Folded towels and wooden bucket");
+    base.forbidden.push("NO swimming pool","NO bathtub","NO water running","NO sofas","NO beds");
+    base.context = "Interior of a wooden sauna cabin";
+    return base;
+  }
+  if (piece === "Cuisine d'été") {
+    base.mandatory.push("Covered OUTDOOR summer kitchen of 15m²","Built-in barbecue or plancha in stone or stainless steel","Stone worktop with outdoor sink and under-counter fridge","Bar counter with stools and an outdoor dining table","Open air, pergola or covered roof, daylight");
+    base.forbidden.push("NO swimming pool","NO beds","NO indoor sofas","NO food on surfaces");
+    base.context = "Covered outdoor kitchen on the terrace";
+    return base;
+  }
+  if (piece === 'Pool house') {
+    base.mandatory.push("Pool house annex of 25m² with large sliding glass doors","Lounge area with sofa and bar counter with stools","Pool towels storage and outdoor shower area","Bright natural daylight");
+    base.forbidden.push("NO swimming pool inside the room","NO beds");
+    base.context = "Pool house annex used as a relaxation and bar space";
+    return base;
+  }
+  if (piece === 'Local technique') {
+    base.mandatory.push("Technical room of 6m²","Water heater and boiler or heat pump unit","Electrical panel on the wall","Home automation / network cabinet","Ventilation ducts and organized piping");
+    base.forbidden.push("NO sofas","NO beds","NO decoration","NO kitchen elements");
+    base.context = "Technical room with utilities, tidy and clean";
+    return base;
+  }
 
   if (piece.includes('Extérieur Villa') || piece.includes('Exterieur Villa')) {
     base.mandatory.push(
@@ -246,13 +355,13 @@ const getPieceConstraints = (piece, type, subType, isEmpty, gardenType, decorati
     base.forbidden.push("NO shower","NO bathtub","NO toilet","NO beds");
     base.context = "Luxury vanity corner / coin coiffeuse";
   }
-  if (type === 'appartement' && piece.includes('Entrée immeuble')) {
+  if ((type === 'appartement' || type === 'studio') && piece.includes('Entrée immeuble')) {
     base.mandatory.push("EXTERIOR STREET-LEVEL VIEW of modern residential apartment building entrance","LARGE GLASS DOOR","DIGITAL INTERCOM SYSTEM clearly visible","VISIBLE MAILBOX WALL through the glass door","Sidewalk and street pavement visible in foreground","NO interior furniture visible from outside");
     base.forbidden.push("NO chairs, sofas, tables inside entrance area","NO people in shot","NO villa or house facade");
     base.context = "EXTERIOR STREET VIEW of modern French apartment building glass entrance door";
     return base;
   }
-  if (type === 'appartement' && piece.includes('Hall immeuble')) {
+  if ((type === 'appartement' || type === 'studio') && piece.includes('Hall immeuble')) {
     base.mandatory.push("INTERIOR ground floor entrance hall of apartment building","WALL OF MAILBOXES prominently displayed","ELEVATOR DOOR clearly visible","Clean polished floor","Minimal functional space");
     base.forbidden.push("ABSOLUTELY NO sofas, armchairs, benches","NO reception desk","NO people");
     base.context = "FUNCTIONAL APARTMENT BUILDING ENTRANCE HALL";
@@ -291,6 +400,17 @@ const getPieceConstraints = (piece, type, subType, isEmpty, gardenType, decorati
     }
     base.forbidden.push("NO water taps","NO sinks","NO showers","NO pools","NO jacuzzi");
     base.context = piece.includes('Suite') ? "Master suite 25m² on upper floor" : "Bedroom 14m² on upper floor";
+  }
+  if (piece === 'Studio Pièce principale') {
+    const surf = subType || '34 m²';
+    base.mandatory.push(`Studio apartment main room of ${surf}: ONE single multifunctional room combining the sleeping area and the living area`,"Double bed or convertible sofa-bed placed in a sleeping corner, delimited by a bookshelf, a curtain or a half-height partition","Compact sofa with a small coffee table","Small dining table with two chairs","TV on the wall or on a low unit","Compact wardrobe or open clothes rail","Space-saving smart furniture","Large window with abundant natural daylight");
+    base.forbidden.push("NO second bedroom","NO bathroom elements","NO full-size kitchen","NO bunk beds");
+    base.context = `Compact studio apartment main room of ${surf}, everything in a single open space`;
+  }
+  if (piece === 'Studio Coin cuisine') {
+    base.mandatory.push("Compact studio kitchenette of 4-6m²","Two-burner hob, small sink and under-counter fridge","Wall cabinets and a small worktop","Small bar counter or fold-down table with two stools","Space-saving layout");
+    base.forbidden.push("NO bed","NO sofa","NO full-size dining table","NO bathroom elements");
+    base.context = "Compact kitchenette of a studio apartment";
   }
   if (piece === 'Salon') {
     const s = decorationParams.salonOptions || {};
@@ -657,6 +777,37 @@ Deviation from this reference style is NOT acceptable.` });
   return await callVertexGenerate(apiKey, parts);
 };
 
+const generatePassageImage = async (engine, apiKey, fromImg, toImg) => {
+  const prompt = `Architectural interior photography, 4K, photorealistic. The camera stands at the threshold between two rooms of the same home and shows the PASSAGE from "${fromImg.piece}" to "${toImg.piece}": the open doorway or opening in the foreground, with "${toImg.piece}" visible through it.
+The first reference image is "${fromImg.piece}", the second reference image is "${toImg.piece}". Keep exactly the same floors, wall colors, materials, door style and decoration style as these two references so both spaces clearly belong to the same house.
+Natural daylight only, all light fixtures present but unlit. No people.`;
+  if (engine === 'kie') return await callKieGenerate(apiKey, prompt, [fromImg.url, toImg.url]);
+  const d = u => u.includes(',') ? u.split(',')[1] : u;
+  const parts = [
+    { inlineData: { data: d(fromImg.url), mimeType: 'image/png' } },
+    { inlineData: { data: d(toImg.url), mimeType: 'image/png' } },
+    { text: prompt }
+  ];
+  return await callVertexGenerate(apiKey, parts);
+};
+
+const generateHouseOverview = async (engine, apiKey, images, type) => {
+  const isVilla = type === 'maison';
+  const facade = images.find(i => i.piece.includes('Extérieur'));
+  const rooms = images.filter(i => !i.piece.includes('Extérieur')).slice(0, facade ? 7 : 8);
+  const refs = [facade, ...rooms].filter(Boolean);
+  const names = images.filter(i => !i.piece.includes('Extérieur')).map(i => i.piece).join(', ');
+  const prompt = `Photorealistic 3D architectural cutaway render of the whole ${isVilla ? 'villa' : 'apartment'}, seen from above at an isometric angle with the roof and the upper walls removed so that all interior rooms are visible at once, like a 3D floor plan.
+Rooms to show and connect with realistic corridors and doors: ${names}.
+The reference images show the real design of the rooms${facade ? ' and the facade of the house' : ''}: reproduce exactly their floors, wall colors, materials, furniture and decoration style in each corresponding room, so the whole house looks like one coherent project.
+Natural daylight only, all light fixtures unlit. No people.`;
+  if (engine === 'kie') return await callKieGenerate(apiKey, prompt, refs.map(r => r.url));
+  const d = u => u.includes(',') ? u.split(',')[1] : u;
+  const parts = refs.map(r => ({ inlineData: { data: d(r.url), mimeType: 'image/png' } }));
+  parts.push({ text: prompt });
+  return await callVertexGenerate(apiKey, parts);
+};
+
 const generateSliceImage = async (engine, apiKey, roomLabel, slice, originalImageUrl) => {
   const prompt = `ARCHI_SPLIT — DÉCOUPAGE RÉEL D'IMAGE\nOBJECTIF: GÉNÉRER UNE NOUVELLE IMAGE montrant UNIQUEMENT: ${slice.visible_volume}.\nREFERENCE IMAGE: C'est la pièce entière. Extraire une vue spécifique.\nRÈGLES: Gardez exactement les mêmes murs, meubles, objets et éclairage que dans l'image de référence (tous les luminaires restent ÉTEINTS, sans halo).\nCAMERA: Cadrage ${slice.depth}, FOV ${slice.camera_fov}°, Position ${slice.camera_position}.\nINTERDICTIONS: NE PAS ajouter d'objets, NE PAS modifier les textures, NE PAS allumer de luminaires.\nRÉSULTAT: Un plan technique zoomé et précis de cette zone.`;
 
@@ -811,6 +962,54 @@ const generateTravauxImage = async (engine, apiKey, sitePhoto, personPhotos, des
 // ============================================================
 // API KEY GATE — avec sélecteur de moteur
 // ============================================================
+// Illustration 3D (isométrique) de la page d'entrée
+const buildHouseSvg = () => {
+  const S = 25, C = 0.866, ox = 285, oy = 205;
+  const P = (x, y, z) => [ox + (x - y) * C * S, oy + (x + y) * 0.5 * S - z * S];
+  const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16); const f = v => Math.max(0, Math.min(255, Math.round(v * k))); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; };
+  const items = []; let up = false;
+  const box = (x, y, z, w, d, h, col, op = 1, kk) => {
+    const a = P(x, y, z + h), b = P(x + w, y, z + h), c = P(x + w, y + d, z + h), e = P(x, y + d, z + h);
+    const f1 = P(x + w, y, z), f2 = P(x + w, y + d, z), f3 = P(x, y + d, z);
+    const pts = q => q.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ');
+    items.push({ k: kk !== undefined ? kk : (up ? 18 + (x + w + y + d) * 0.01 : x + w + y + d + z + h * 0.01), s:
+      `<g opacity="${op}"><polygon points="${pts([e, c, f2, f3])}" fill="${shade(col, 0.78)}"/>` +
+      `<polygon points="${pts([b, c, f2, f1])}" fill="${shade(col, 0.58)}"/>` +
+      `<polygon points="${pts([a, b, c, e])}" fill="${shade(col, 1)}"/></g>` });
+  };
+  const floor = (x, y, z, w, d, col) => box(x, y, z, w, d, 0.12, col, 1, up ? 17.1 : -49);
+  const WALL = '#f1f5f9', TILE = '#cbd5e1';
+  // terrain
+  box(-1, -1, -0.4, 16.5, 10, 0.4, '#86c27a', 1, -100);
+  // pool
+  box(11.5, 1, -0.1, 3.5, 6, 0.1, '#e2e8f0', 1, -99); box(11.9, 1.4, -0.05, 2.7, 5.2, 0.07, '#38bdf8', 1, -98);
+  // rez-de-chaussée
+  box(0, 0, 0, 10, 8, 0.3, '#e2e8f0', 1, -50);
+  floor(0.3, 0.3, 0.3, 5.2, 4.2, '#d6b88c'); floor(5.5, 0.3, 0.3, 4.2, 4.2, '#e7d9c0');
+  floor(0.3, 4.5, 0.3, 5.2, 3.2, '#cbd5e1'); floor(5.5, 4.5, 0.3, 4.2, 3.2, '#d6b88c');
+  box(0, 0, 0.3, 0.3, 8, 3, WALL); box(0, 0, 0.3, 10, 0.3, 3, WALL);
+  box(5.4, 0.3, 0.3, 0.2, 4.2, 1.1, WALL); box(0.3, 4.4, 0.3, 9.4, 0.2, 1.1, WALL);
+  box(5.4, 4.5, 0.3, 0.2, 3.2, 1.1, WALL);
+  // meubles RDC : canapé, table basse, cuisine, table
+  box(1, 1.2, 0.42, 3, 1, 0.55, '#6366f1'); box(1.8, 2.8, 0.42, 1.4, 0.9, 0.3, '#b45309');
+  box(6, 0.6, 0.42, 3.4, 0.8, 0.9, '#94a3b8'); box(7, 2.6, 0.42, 1.8, 1.2, 0.5, '#a16207');
+  box(1.2, 5.3, 0.42, 1.2, 1.2, 0.35, '#f59e0b'); box(6.5, 5.4, 0.42, 2, 1.8, 0.35, '#94a3b8');
+  // étage (moitié arrière)
+  box(0, 0, 3.3, 10, 4.4, 0.3, '#e2e8f0', 1, 17.0); up = true;
+  floor(0.3, 0.3, 3.6, 4.6, 3.8, '#e9d5ff'); floor(4.9, 0.3, 3.6, 2.6, 3.8, '#bae6fd'); floor(7.5, 0.3, 3.6, 2.2, 3.8, '#fde68a');
+  box(0, 0, 3.6, 0.3, 4.4, 3, WALL); box(0, 0, 3.6, 10, 0.3, 3, WALL);
+  box(4.8, 0.3, 3.6, 0.2, 3.8, 1.1, WALL); box(7.4, 0.3, 3.6, 0.2, 3.8, 1.1, WALL); box(0.3, 4.1, 3.6, 9.4, 0.2, 1.1, WALL);
+  box(1, 1, 3.72, 2.4, 2, 0.5, '#a78bfa'); box(5.4, 1.4, 3.72, 1.4, 1.4, 0.5, '#38bdf8'); box(8, 1.2, 3.72, 1.5, 1.8, 0.5, '#f59e0b');
+  // toit flottant (en transparence)
+  box(-0.4, -0.4, 7.2, 10.8, 5.2, 0.3, '#475569', 0.28, 100);
+  // arbres
+  const tree = (x, y) => { const [a, b] = P(x, y, 0); items.push({ k: 30 + x * 0.01 + y * 0.01, s: `<rect x="${a - 3}" y="${b - 22}" width="6" height="22" fill="#78350f"/><circle cx="${a}" cy="${b - 34}" r="18" fill="#22a05a"/><circle cx="${a - 9}" cy="${b - 26}" r="12" fill="#2ebd6b"/>` }); };
+  tree(-0.5, 8.6); tree(12, 8.4); tree(15, 6);
+  items.sort((p, q) => p.k - q.k);
+  return `<svg viewBox="0 0 680 520" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto"><defs><radialGradient id="g" cx="50%" cy="60%" r="60%"><stop offset="0" stop-color="#1d4ed8" stop-opacity="0.45"/><stop offset="1" stop-color="#020617" stop-opacity="0"/></radialGradient></defs><rect width="680" height="520" fill="url(#g)"/>${items.map(i => i.s).join('')}</svg>`;
+};
+
+
 const ApiKeyGate = ({ onKeyValidated }) => {
   const [selectedEngine, setSelectedEngine] = React.useState('vertex');
   const [keyInput, setKeyInput] = React.useState('');
@@ -834,11 +1033,11 @@ const ApiKeyGate = ({ onKeyValidated }) => {
     : { placeholder: 'Colle ta clé kie.ai ici...', label: '🔑 Clé API kie.ai', note: '🍌 Nano Banana 2 · Génération asynchrone · 2 crédits/image' };
 
   return React.createElement('div', { className: "min-h-screen bg-slate-950 flex flex-col items-center justify-center p-6" },
-    React.createElement('div', { className: "w-full max-w-lg space-y-8 animate-in" },
+    React.createElement('div', { className: "w-full max-w-xl space-y-8 animate-in" },
       React.createElement('div', { className: "text-center space-y-4" },
-        React.createElement('div', { className: "text-6xl" }, "🏛️"),
         React.createElement('h1', { className: "text-5xl font-serif text-white italic" }, "Studio ARCHITECTE"),
-        React.createElement('p', { className: "text-blue-400 font-bold" }, "Choisissez votre moteur de génération")
+        React.createElement('p', { className: "text-blue-400 font-bold text-lg" }, "Construis la maison de tes rêves pour ton alter ego"),
+        React.createElement('div', { className: "w-full max-w-md mx-auto", dangerouslySetInnerHTML: { __html: buildHouseSvg() } })
       ),
       React.createElement('div', { className: "bg-slate-900 border border-white/10 rounded-3xl p-8 space-y-6" },
         // Engine selector
@@ -890,7 +1089,7 @@ const App = ({ apiKey, engine }) => {
   const [state, setState] = useState({
     page: 'accueil',
     config: {
-      type: '', appartementType: '', pieces: [], options: [],
+      type: '', appartementType: '', studioType: '', studioWcSeparate: false, pieces: [], options: [],
       nbChambres: 1, chambresDetail: ['Adulte'],
       jacuzziType: 'Aucun', poolType: 'Aucune', poolSecurityBarrier: false,
       nbBathrooms: 1, bathroomTypes: ['Douche'], nbToilets: 1,
@@ -907,6 +1106,31 @@ const App = ({ apiKey, engine }) => {
   });
 
   const [step, setStep] = useState(0);
+  const [parcours, setParcours] = useState([]);
+  const [parcoursFrom, setParcoursFrom] = useState('');
+  const [parcoursTo, setParcoursTo] = useState('');
+  const [parcoursLoading, setParcoursLoading] = useState(false);
+  const [parcoursError, setParcoursError] = useState('');
+  const [vue3d, setVue3d] = useState(null);
+  const [vue3dLoading, setVue3dLoading] = useState(false);
+  const [vue3dError, setVue3dError] = useState('');
+  const runVue3d = async () => {
+    setVue3dError(''); setVue3dLoading(true);
+    try { setVue3d(await generateHouseOverview(engine, apiKey, state.imagesFinales, state.config.type)); }
+    catch (err) { setVue3dError('Erreur : ' + (err?.message || 'génération impossible')); }
+    setVue3dLoading(false);
+  };
+  const runPassage = async () => {
+    const a = state.imagesFinales.find(i => i.id === parcoursFrom);
+    const b = state.imagesFinales.find(i => i.id === parcoursTo);
+    if (!a || !b || a.id === b.id) { setParcoursError('Choisis deux pièces différentes.'); return; }
+    setParcoursError(''); setParcoursLoading(true);
+    try {
+      const url = await generatePassageImage(engine, apiKey, a, b);
+      setParcours(prev => [...prev, { id: `p-${Date.now()}`, label: `${a.piece} → ${b.piece}`, url }]);
+    } catch (err) { setParcoursError('Erreur : ' + (err?.message || 'génération impossible')); }
+    setParcoursLoading(false);
+  };
   const [activeSplitId, setActiveSplitId] = useState(null);
   const [selectedSlices, setSelectedSlices] = useState([]);
   const [masterImageForSplit, setMasterImageForSplit] = useState(null);
@@ -935,7 +1159,9 @@ const App = ({ apiKey, engine }) => {
   const handleStart = () => { updateState(p => ({ ...p, config: { ...p.config, modeOptionnel: false } })); updateState({ page: 'construction' }); setStep(1); };
   const isVilla = state.config.type === 'maison';
   const isT5 = state.config.appartementType === 'T5';
-  const totalSteps = isVilla ? 8 : (isT5 ? 7 : 5);
+  const isStudio = state.config.type === 'studio';
+  const stdStep = isStudio ? null : step;
+  const totalSteps = isStudio ? 4 : (isVilla ? 8 : (isT5 ? 7 : 5));
 
   const nextStep = () => {
     setError(null);
@@ -980,7 +1206,7 @@ const App = ({ apiKey, engine }) => {
         plan.push({ name: 'Extérieur Villa' });
         if (state.config.poolType === 'Intérieure') plan.push({ name: 'Piscine Intérieure' });
         plan.push({ name: 'Escalier', sub: state.config.stairType });
-        state.config.pieces.forEach(p => { if (['Jardin','Garage','Terrasse','Dressing','Vanity','Escalier','Salle de jeu','Salle de sport'].includes(p)) return; plan.push({ name: p }); });
+        state.config.pieces.forEach(p => { if (['Jardin','Garage','Terrasse','Dressing','Vanity','Escalier','Salle de jeu','Salle de sport','Portes'].includes(p)) return; plan.push({ name: p }); });
         state.config.chambresDetail.forEach((t, i) => plan.push({ name: i === 0 ? 'Suite Parentale' : 'Chambre', sub: t }));
         state.config.bathroomTypes.forEach((t, i) => plan.push({ name: `Salle de bain ${i+1}`, sub: t }));
         for (let i = 0; i < state.config.nbToilets; i++) plan.push({ name: `WC ${i+1}` });
@@ -992,6 +1218,34 @@ const App = ({ apiKey, engine }) => {
         if (state.config.poolType === 'Extérieure') plan.push({ name: 'Piscine Extérieure' });
         if (state.config.jacuzziType !== 'Aucun') plan.push({ name: 'Jacuzzi', sub: state.config.jacuzziType });
         if (state.config.pieces.includes('Jardin')) plan.push({ name: 'Jardin' });
+        if (state.config.pieces.includes('Portes')) {
+          plan.push({ name: "Porte d'entrée" });
+          if (state.config.pieces.includes('Salon')) plan.push({ name: 'Porte Salon' });
+          if (state.config.pieces.includes('Cuisine')) plan.push({ name: 'Porte Cuisine' });
+          [...new Set(state.config.chambresDetail)].forEach(t => plan.push({ name: 'Porte Chambre', sub: t }));
+          if (state.config.bathroomTypes.length > 0) plan.push({ name: 'Porte Salle de bain' });
+          if (state.config.nbToilets > 0) plan.push({ name: 'Porte WC' });
+          if (state.config.pieces.includes('Bureau')) plan.push({ name: 'Porte Bureau' });
+        }
+      } else if (state.config.type === 'studio') {
+        const st = state.config.studioType;
+        plan.push({ name: 'Entrée immeuble (extérieur)' });
+        plan.push({ name: 'Hall immeuble (intérieur)' });
+        plan.push({ name: 'Ascenseur immeuble' });
+        if (state.config.pieces.includes('Entrée')) plan.push({ name: 'Entrée' });
+        if (st === 'S45') {
+          plan.push({ name: 'Salon' });
+          plan.push({ name: 'Cuisine' });
+          plan.push({ name: 'Chambre 1', sub: 'Adulte' });
+        } else {
+          plan.push({ name: 'Studio Pièce principale', sub: st === 'S20' ? '20 m²' : '34 m²' });
+          plan.push({ name: 'Studio Coin cuisine' });
+        }
+        plan.push({ name: "Salle d'eau 1", sub: state.config.bathroomTypes[0] || 'Douche' });
+        if (state.config.studioWcSeparate) plan.push({ name: 'WC 1' });
+        if (state.config.pieces.includes('Bureau')) plan.push({ name: 'Bureau' });
+        if (state.config.pieces.includes('Dressing')) plan.push({ name: 'Dressing', sub: state.config.dressingGender });
+        if (state.config.pieces.includes('Balcon')) plan.push({ name: 'Balcon', sub: 'Studio' });
       } else {
         plan.push({ name: 'Entrée immeuble (extérieur)' });
         plan.push({ name: 'Hall immeuble (intérieur)' });
@@ -1000,7 +1254,7 @@ const App = ({ apiKey, engine }) => {
           plan.push({ name: 'Escalier Duplex', sub: state.config.stairType });
           if (state.config.jacuzziType === 'Intérieur') plan.push({ name: 'Jacuzzi', sub: 'Intérieur' });
         }
-        state.config.pieces.forEach(p => { if (['Dressing','Vanity','Balcon','Terrasse fermée','Salle de jeu','Salle de sport'].includes(p)) return; plan.push({ name: p }); });
+        state.config.pieces.forEach(p => { if (['Dressing','Vanity','Balcon','Terrasse fermée','Salle de jeu','Salle de sport','Portes'].includes(p)) return; plan.push({ name: p }); });
         state.config.chambresDetail.forEach((t, i) => plan.push({ name: `Chambre ${i+1}`, sub: t }));
         state.config.bathroomTypes.forEach((t, i) => plan.push({ name: `Salle d'eau ${i+1}`, sub: t }));
         for (let i = 0; i < state.config.nbToilets; i++) plan.push({ name: `WC ${i+1}` });
@@ -1010,6 +1264,15 @@ const App = ({ apiKey, engine }) => {
         if (state.config.pieces.includes('Salle de sport')) plan.push({ name: 'Salle de sport' });
         if (state.config.pieces.includes('Balcon') && state.config.appartementType !== 'T5') plan.push({ name: 'Balcon', sub: state.config.appartementType });
         if (state.config.pieces.includes('Terrasse fermée') && state.config.appartementType === 'T5') plan.push({ name: 'Terrasse fermée T5' });
+        if (state.config.pieces.includes('Portes')) {
+          plan.push({ name: "Porte d'entrée" });
+          if (state.config.pieces.includes('Salon')) plan.push({ name: 'Porte Salon' });
+          if (state.config.pieces.includes('Cuisine')) plan.push({ name: 'Porte Cuisine' });
+          [...new Set(state.config.chambresDetail)].forEach(t => plan.push({ name: 'Porte Chambre', sub: t }));
+          if (state.config.bathroomTypes.length > 0) plan.push({ name: 'Porte Salle de bain' });
+          if (state.config.nbToilets > 0) plan.push({ name: 'Porte WC' });
+          if (state.config.pieces.includes('Bureau')) plan.push({ name: 'Porte Bureau' });
+        }
       }
       for (const item of plan) {
         updateState({ loadingMessage: `${engine === 'kie' ? '🍌' : '🔷'} Volume : ${item.name}...` });
@@ -1322,8 +1585,8 @@ const App = ({ apiKey, engine }) => {
           React.createElement('button', { onClick: () => updateState(p => ({ ...p, config: { ...p.config, type: 'appartement' } })), className: `p-12 rounded-3xl border-4 transition-all ${state.config.type === 'appartement' ? 'border-blue-600 bg-blue-50' : 'border-slate-200 bg-white'}` }, React.createElement(Building2, { size: 48, className: "mx-auto mb-4 text-blue-500" }), React.createElement('div', { className: "font-black text-2xl text-slate-900" }, "Appartement"))
         ),
         state.config.type && React.createElement('div', { className: "grid grid-cols-2 md:grid-cols-4 gap-6 animate-in" },
-          ['Salon','Cuisine','Chambre Adulte','Chambre Enfant','Chambre Adolescent','Chambre Bébé','Chambre Amis','Salle de bain','WC','Bureau','Dressing Femme','Dressing Homme','Salle de jeu','Salle de sport','Cellier','Buanderie','Cave à vin',...(state.config.type==='maison'?['Extérieur Villa','Garage','Jardin','Terrasse','Atelier','Piscine Intérieure','Piscine Extérieure']:['Balcon'])].map(piece => {
-            const MULTI = ['Salle de bain','Salle de jeu','Salle de sport','Cave à vin','Dressing Femme','Dressing Homme','Chambre Adulte','Chambre Enfant','Chambre Adolescent','Chambre Bébé','Chambre Amis','Extérieur Villa','Piscine Intérieure','Piscine Extérieure'];
+          ['Salon','Cuisine','Chambre Adulte','Chambre Enfant','Chambre Adolescent','Chambre Bébé','Chambre Amis','Salle de bain','WC','Bureau','Dressing Femme','Dressing Homme','Salle de jeu','Salle de sport','Cellier','Buanderie','Cave à vin','Couloir','Home cinéma','Bibliothèque',...(state.config.type==='maison'?['Couloir étage','Véranda','Sauna',"Cuisine d'été",'Pool house','Local technique','Extérieur Villa','Garage','Jardin','Terrasse','Atelier','Piscine Intérieure','Piscine Extérieure']:['Balcon']),"Porte d'entrée",'Porte Chambre Adulte','Porte Chambre Enfant','Porte Chambre Adolescent','Porte Chambre Bébé','Porte Chambre Amis','Porte Cuisine','Porte Salon','Porte Salle de bain','Porte WC','Porte Bureau'].map(piece => {
+            const MULTI = ['Couloir','Home cinéma','Bibliothèque','Couloir étage','Véranda','Sauna',"Cuisine d'été",'Pool house','Local technique',"Porte d'entrée",'Porte Chambre Adulte','Porte Chambre Enfant','Porte Chambre Adolescent','Porte Chambre Bébé','Porte Chambre Amis','Porte Cuisine','Porte Salon','Porte Salle de bain','Porte WC','Porte Bureau','Salle de bain','Salle de jeu','Salle de sport','Cave à vin','Dressing Femme','Dressing Homme','Chambre Adulte','Chambre Enfant','Chambre Adolescent','Chambre Bébé','Chambre Amis','Extérieur Villa','Piscine Intérieure','Piscine Extérieure'];
             const isMulti = MULTI.includes(piece);
             const pieceKey = isMulti ? piece : piece.split(' ')[0];
             const pieceType = isMulti ? '' : piece.split(' ').slice(1).join(' ');
@@ -1389,18 +1652,61 @@ const App = ({ apiKey, engine }) => {
       ),
       React.createElement('main', { className: "max-w-5xl mx-auto p-12 space-y-16" },
         error && React.createElement('div', { className: "p-8 bg-red-50 text-red-700 rounded-3xl flex items-center gap-6 border border-red-100" }, React.createElement(AlertCircle, { size: 32 }), React.createElement('p', { className: "font-bold" }, error)),
-        step === 1 && React.createElement('div', { className: "grid grid-cols-1 md:grid-cols-2 gap-10" },
+        step === 1 && React.createElement('div', { className: "grid grid-cols-1 md:grid-cols-3 gap-8" },
           React.createElement('button', { onClick: () => { updateState(p => ({ ...p, config: { ...p.config, type: 'maison' } })); nextStep(); }, className: "p-16 rounded-[3rem] border-4 border-slate-200 bg-white hover:border-blue-500 transition-all text-left shadow-sm" }, React.createElement(Home, { size: 64, className: "text-blue-500 mb-8" }), React.createElement('div', { className: "font-black text-4xl mb-4" }, "Villa R+1"), React.createElement('p', { className: "text-slate-500 text-xl" }, "Jardin, Garage, Piscine possible.")),
-          React.createElement('button', { onClick: () => { updateState(p => ({ ...p, config: { ...p.config, type: 'appartement' } })); nextStep(); }, className: "p-16 rounded-[3rem] border-4 border-slate-200 bg-white hover:border-blue-500 transition-all text-left shadow-sm" }, React.createElement(Building2, { size: 64, className: "text-blue-500 mb-8" }), React.createElement('div', { className: "font-black text-4xl mb-4" }, "Appartement"), React.createElement('p', { className: "text-slate-500 text-xl" }, "T3 à T5 Duplex. Immeuble urbain."))
+          React.createElement('button', { onClick: () => { updateState(p => ({ ...p, config: { ...p.config, type: 'appartement' } })); nextStep(); }, className: "p-16 rounded-[3rem] border-4 border-slate-200 bg-white hover:border-blue-500 transition-all text-left shadow-sm" }, React.createElement(Building2, { size: 64, className: "text-blue-500 mb-8" }), React.createElement('div', { className: "font-black text-4xl mb-4" }, "Appartement"), React.createElement('p', { className: "text-slate-500 text-xl" }, "T3 à T5 Duplex. Immeuble urbain.")),
+          React.createElement('button', { onClick: () => { updateState(p => ({ ...p, config: { ...p.config, type: 'studio', appartementType: '' } })); nextStep(); }, className: "p-16 rounded-[3rem] border-4 border-slate-200 bg-white hover:border-blue-500 transition-all text-left shadow-sm" }, React.createElement(LayoutGrid, { size: 64, className: "text-blue-500 mb-8" }), React.createElement('div', { className: "font-black text-4xl mb-4" }, "Studio"), React.createElement('p', { className: "text-slate-500 text-xl" }, "Petit logement en pièce unique, ou avec une chambre."))
         ),
-        step === 2 && React.createElement('div', { className: "space-y-12 text-center" },
+        isStudio && step === 2 && React.createElement('div', { className: "space-y-12 text-center" },
+          React.createElement('h3', { className: "text-5xl font-black" }, "Type de Studio"),
+          React.createElement('div', { className: "grid grid-cols-1 md:grid-cols-3 gap-8" },
+            [
+              { id: 'S20', titre: 'Studio 20 m²', desc: "Pièce unique compacte : coin nuit, kitchenette, salle d'eau.", chambre: false },
+              { id: 'S34', titre: 'Studio 34 m²', desc: "Grande pièce unique : coin nuit, cuisine ouverte, salle d'eau.", chambre: false },
+              { id: 'S45', titre: 'Studio 45 m² + chambre', desc: "Salon-cuisine, chambre séparée, salle d'eau et WC.", chambre: true }
+            ].map(st => React.createElement('button', {
+              key: st.id,
+              onClick: () => { updateState(p => ({ ...p, config: { ...p.config, studioType: st.id, appartementType: '', nbChambres: st.chambre ? 1 : 0, chambresDetail: st.chambre ? ['Adulte'] : [], studioWcSeparate: st.chambre, bathroomTypes: ['Douche'], nbBathrooms: 1 } })); nextStep(); },
+              className: "p-12 rounded-[3rem] border-4 border-slate-200 bg-white hover:border-blue-500 transition-all text-left shadow-sm space-y-4"
+            }, React.createElement(Building2, { size: 48, className: "text-blue-500" }), React.createElement('div', { className: "font-black text-3xl" }, st.titre), React.createElement('p', { className: "text-slate-500 text-lg" }, st.desc)))
+          )
+        ),
+        isStudio && step === 3 && React.createElement('div', { className: "space-y-12" },
+          React.createElement('h3', { className: "text-5xl font-black text-center" }, "Salle d'Eau & WC"),
+          React.createElement('div', { className: "flex justify-center gap-4 flex-wrap" },
+            BATHROOM_TYPES.map(bt => React.createElement('button', { key: bt.key, onClick: () => updateState(p => ({ ...p, config: { ...p.config, bathroomTypes: [bt.key] } })), className: `px-10 py-6 rounded-2xl border-4 font-black text-xl ${state.config.bathroomTypes[0]===bt.key ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white'}` }, bt.label))
+          ),
+          React.createElement('div', { className: "flex justify-center" },
+            React.createElement('button', { onClick: () => updateState(p => ({ ...p, config: { ...p.config, studioWcSeparate: !p.config.studioWcSeparate } })), className: `flex items-center gap-3 px-8 py-5 rounded-2xl border-4 font-bold transition-all ${state.config.studioWcSeparate ? 'border-blue-600 bg-blue-50 text-blue-600' : 'border-slate-200 bg-white text-slate-500'}` },
+              state.config.studioWcSeparate ? React.createElement(CheckCircle2, { size: 22 }) : React.createElement('div', { className: "w-5 h-5 rounded-full border-2 border-slate-300" }),
+              "WC séparé (sinon intégré à la salle d'eau)")
+          ),
+          React.createElement('div', { className: "flex justify-center" }, React.createElement('button', { onClick: nextStep, className: "px-24 py-8 bg-slate-950 text-white rounded-full font-bold" }, "Continuer"))
+        ),
+        isStudio && step === 4 && React.createElement('div', { className: "space-y-12" },
+          React.createElement('h3', { className: "text-5xl font-black text-center" }, "Espaces en plus"),
+          React.createElement('div', { className: "grid grid-cols-2 md:grid-cols-4 gap-6" },
+            [{ id: 'Entrée', label: 'Entrée' }, { id: 'Bureau', label: 'Coin bureau' }, { id: 'Dressing', label: 'Dressing' }, { id: 'Balcon', label: 'Balcon' }].map(room =>
+              React.createElement('button', { key: room.id, onClick: () => togglePiece(room.id), className: `p-8 rounded-3xl border-4 flex flex-col items-center gap-4 transition-all ${state.config.pieces.includes(room.id) ? 'border-blue-600 bg-blue-600 text-white shadow-lg' : 'border-slate-200 bg-white hover:border-slate-300'}` },
+                React.createElement(LayoutGrid, { size: 32 }),
+                React.createElement('span', { className: "font-black text-xs uppercase text-center" }, room.label),
+                state.config.pieces.includes(room.id) && React.createElement(CheckCircle2, { size: 20 })
+              )
+            )
+          ),
+          state.config.pieces.includes('Dressing') && React.createElement('div', { className: "flex justify-center gap-4" },
+            ['Femme', 'Homme'].map(g => React.createElement('button', { key: g, onClick: () => updateState(p => ({ ...p, config: { ...p.config, dressingGender: g } })), className: `px-10 py-5 rounded-2xl border-4 font-black ${state.config.dressingGender===g ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white'}` }, `Dressing ${g}`))
+          ),
+          React.createElement('div', { className: "flex justify-center" }, React.createElement('button', { onClick: runStructureGeneration, className: "px-24 py-8 bg-blue-600 text-white rounded-full font-black text-2xl shadow-xl hover:bg-blue-700" }, "Générer la Structure"))
+        ),
+        stdStep === 2 && React.createElement('div', { className: "space-y-12 text-center" },
           React.createElement('h3', { className: "text-5xl font-black" }, isVilla ? 'Nombre de Chambres' : 'Configuration Appartement'),
           React.createElement('div', { className: "flex justify-center flex-wrap gap-6" },
             isVilla ? [1,2,3,4,5].map(n => React.createElement('button', { key: n, onClick: () => { updateState(p => ({ ...p, config: { ...p.config, nbChambres: n, chambresDetail: Array(n).fill('Adulte') } })); nextStep(); }, className: "w-28 h-28 rounded-3xl border-4 text-4xl font-black hover:border-blue-600 transition-all" }, n))
             : ['T3','T4','T5'].map(t => React.createElement('button', { key: t, onClick: () => { const nb = t==='T3'?2:t==='T4'?3:4; updateState(p => ({ ...p, config: { ...p.config, appartementType: t, nbChambres: nb, chambresDetail: Array(nb).fill('Adulte') } })); nextStep(); }, className: "py-12 px-16 rounded-3xl border-4 text-4xl font-black hover:border-blue-600 transition-all" }, t))
           )
         ),
-        step === 3 && React.createElement('div', { className: "space-y-12" },
+        stdStep === 3 && React.createElement('div', { className: "space-y-12" },
           React.createElement('h3', { className: "text-5xl font-black text-center" }, "Type de Chambres"),
           React.createElement('div', { className: "grid grid-cols-1 md:grid-cols-2 gap-8" },
             state.config.chambresDetail.map((type, idx) =>
@@ -1414,7 +1720,7 @@ const App = ({ apiKey, engine }) => {
           ),
           React.createElement('div', { className: "flex justify-center" }, React.createElement('button', { onClick: nextStep, className: "px-20 py-8 bg-slate-950 text-white rounded-full font-bold text-2xl hover:bg-blue-600" }, "Continuer"))
         ),
-        step === 4 && React.createElement('div', { className: "space-y-12" },
+        stdStep === 4 && React.createElement('div', { className: "space-y-12" },
           React.createElement('h3', { className: "text-5xl font-black text-center" }, "Salles d'Eau & WC"),
           React.createElement('div', { className: "grid grid-cols-1 md:grid-cols-2 gap-10" },
             React.createElement('div', { className: "space-y-4" },
@@ -1438,7 +1744,7 @@ const App = ({ apiKey, engine }) => {
           ),
           React.createElement('div', { className: "flex justify-center" }, React.createElement('button', { onClick: nextStep, className: "px-24 py-8 bg-slate-950 text-white rounded-full font-bold" }, "Suivant"))
         ),
-        step === 5 && React.createElement('div', { className: "space-y-12" },
+        stdStep === 5 && React.createElement('div', { className: "space-y-12" },
           React.createElement('h3', { className: "text-5xl font-black text-center" }, "Pièces de Vie"),
           React.createElement('div', { className: "grid grid-cols-2 md:grid-cols-3 gap-6" },
             (isVilla ? VILLA_ROOMS_EXHAUSTIVE : APPART_ROOMS_CHECKLIST).map(room => {
@@ -1448,7 +1754,7 @@ const App = ({ apiKey, engine }) => {
                 if (!isT5 && room.id === 'Terrasse fermée') return null;
                 if (!isT5 && room.id === 'Salle de sport') return null;
                 if (state.config.appartementType === 'T3' && (room.id === 'Dressing' || room.id === 'Vanity')) return null;
-                if (['Piscine','Jardin','Atelier','Garage'].includes(room.id)) return null;
+                if (['Piscine','Jardin','Atelier','Garage','Couloir étage','Véranda','Sauna',"Cuisine d'été",'Pool house','Local technique'].includes(room.id)) return null;
               }
               return React.createElement('button', { key: room.id, onClick: () => !room.mandatory && togglePiece(room.id), className: `p-8 rounded-3xl border-4 flex flex-col items-center gap-4 transition-all ${state.config.pieces.includes(room.id) || room.mandatory ? 'border-blue-600 bg-blue-600 text-white shadow-lg' : 'border-slate-200 bg-white hover:border-slate-300'}` },
                 room.id === 'Garage' ? React.createElement(Box, { size: 32 }) : room.id === 'Jardin' ? React.createElement(Trees, { size: 32 }) : room.id === 'Dressing' ? React.createElement(LayoutGrid, { size: 32 }) : room.id === 'Salle de jeu' ? React.createElement(Gamepad2, { size: 32 }) : room.id === 'Salle de sport' ? React.createElement(Dumbbell, { size: 32 }) : React.createElement(LayoutGrid, { size: 32 }),
@@ -1459,7 +1765,7 @@ const App = ({ apiKey, engine }) => {
           ),
           React.createElement('div', { className: "flex justify-center" }, React.createElement('button', { onClick: nextStep, className: "px-24 py-8 bg-slate-950 text-white rounded-full font-black text-2xl hover:bg-blue-600 transition-colors shadow-xl" }, "Continuer"))
         ),
-        step === 5.1 && React.createElement('div', { className: "space-y-12" },
+        stdStep === 5.1 && React.createElement('div', { className: "space-y-12" },
           React.createElement('h3', { className: "text-5xl font-black text-center" }, "Configuration du Dressing"),
           React.createElement('div', { className: "max-w-2xl mx-auto grid grid-cols-2 gap-8" },
             React.createElement('button', { onClick: () => updateState(p => ({ ...p, config: { ...p.config, dressingGender: 'Femme' } })), className: `p-12 rounded-[3rem] border-4 flex flex-col items-center gap-6 transition-all ${state.config.dressingGender==='Femme' ? 'border-blue-600 bg-blue-600 text-white shadow-lg' : 'border-slate-200 bg-white hover:border-slate-300'}` }, React.createElement(Sparkles, { size: 56 }), React.createElement('div', { className: "font-black text-3xl" }, "Dressing Femme")),
@@ -1467,7 +1773,7 @@ const App = ({ apiKey, engine }) => {
           ),
           React.createElement('div', { className: "flex justify-center" }, React.createElement('button', { onClick: nextStep, className: "px-24 py-8 bg-slate-950 text-white rounded-full font-bold" }, "Continuer"))
         ),
-        step === 5.5 && React.createElement('div', { className: "space-y-12" },
+        stdStep === 5.5 && React.createElement('div', { className: "space-y-12" },
           React.createElement('h3', { className: "text-5xl font-black text-center" }, "Configuration du Salon"),
           React.createElement('div', { className: "max-w-4xl mx-auto space-y-8 bg-white p-12 rounded-3xl shadow-lg border" },
             React.createElement('div', { className: "space-y-4" },
@@ -1490,14 +1796,14 @@ const App = ({ apiKey, engine }) => {
           ),
           React.createElement('div', { className: "flex justify-center" }, React.createElement('button', { onClick: nextStep, className: "px-24 py-8 bg-slate-950 text-white rounded-full font-bold" }, "Continuer"))
         ),
-        step === 6 && (isVilla || isT5) && React.createElement('div', { className: "space-y-12" },
+        stdStep === 6 && (isVilla || isT5) && React.createElement('div', { className: "space-y-12" },
           React.createElement('h3', { className: "text-5xl font-black text-center" }, isVilla ? "Accès Étage" : "Escalier Duplex"),
           React.createElement('div', { className: "grid grid-cols-1 md:grid-cols-2 gap-10" },
             React.createElement('button', { onClick: () => { updateState(p => ({ ...p, config: { ...p.config, stairType: 'Classique' } })); nextStep(); }, className: "p-16 rounded-[3rem] border-4 flex flex-col items-center gap-6 hover:border-blue-500 bg-white shadow-sm" }, React.createElement(Layers, { size: 48, className: "text-blue-500" }), React.createElement('div', { className: "text-center font-black text-2xl" }, "Escalier Classique")),
             React.createElement('button', { onClick: () => { updateState(p => ({ ...p, config: { ...p.config, stairType: 'Escamotable' } })); nextStep(); }, className: "p-16 rounded-[3rem] border-4 flex flex-col items-center gap-6 hover:border-blue-500 bg-white shadow-sm" }, React.createElement(Construction, { size: 48, className: "text-blue-500" }), React.createElement('div', { className: "text-center font-black text-2xl" }, "Escalier Escamotable"))
           )
         ),
-        step === 7 && isVilla && React.createElement('div', { className: "space-y-12" },
+        stdStep === 7 && isVilla && React.createElement('div', { className: "space-y-12" },
           React.createElement('h3', { className: "text-5xl font-black text-center" }, "Équipements Extérieurs"),
           React.createElement('div', { className: "space-y-6" },
             React.createElement('h4', { className: "text-2xl font-bold text-center text-slate-600" }, "Piscine"),
@@ -1513,12 +1819,12 @@ const App = ({ apiKey, engine }) => {
           ),
           React.createElement('div', { className: "flex justify-center" }, React.createElement('button', { onClick: state.config.pieces.includes('Jardin') ? nextStep : runStructureGeneration, className: "px-24 py-8 bg-blue-600 text-white rounded-full font-black text-2xl shadow-xl hover:bg-blue-700" }, state.config.pieces.includes('Jardin') ? "Suivant" : "Générer la Structure"))
         ),
-        step === 7 && !isVilla && isT5 && React.createElement('div', { className: "space-y-12" },
+        stdStep === 7 && !isVilla && isT5 && React.createElement('div', { className: "space-y-12" },
           React.createElement('h3', { className: "text-5xl font-black text-center" }, "Jacuzzi Duplex"),
           React.createElement('div', { className: "flex flex-col gap-4 max-w-md mx-auto" }, ['Aucun','Intérieur'].map(t => React.createElement('button', { key: t, onClick: () => updateState(p => ({ ...p, config: { ...p.config, jacuzziType: t } })), className: `p-8 rounded-2xl border-4 font-black text-xl transition-all ${state.config.jacuzziType===t ? 'border-blue-600 bg-blue-600 text-white shadow-lg' : 'border-slate-200 bg-white'}` }, t === 'Aucun' ? 'Pas de Jacuzzi' : 'Jacuzzi Intérieur Rond'))),
           React.createElement('div', { className: "flex justify-center" }, React.createElement('button', { onClick: runStructureGeneration, className: "px-24 py-8 bg-blue-600 text-white rounded-full font-black text-2xl shadow-xl" }, "Lancer le Chantier"))
         ),
-        step === 8 && isVilla && React.createElement('div', { className: "space-y-12" },
+        stdStep === 8 && isVilla && React.createElement('div', { className: "space-y-12" },
           React.createElement('h3', { className: "text-5xl font-black text-center" }, "Aménagement Jardin"),
           React.createElement('div', { className: "grid grid-cols-1 md:grid-cols-2 gap-8" },
             [{ id:'Simple', label:'Herbe & Végétation', icon: Trees },{ id:'Jeux', label:'Espace Jeux Enfants', icon: Gamepad2 },{ id:'Mare', label:'Mare Naturelle', icon: Droplet },{ id:'Mixte', label:'Mixte (Jeux + Mare)', icon: Sparkles }].map(opt =>
@@ -1641,6 +1947,36 @@ const App = ({ apiKey, engine }) => {
             )
           )
         ),
+        state.imagesFinales.length > 1 && React.createElement('div', { className: "space-y-10 bg-white/5 rounded-[4rem] border border-white/10 p-12" },
+          React.createElement('h3', { className: "text-4xl font-black" }, "Parcours de la maison"),
+          React.createElement('p', { className: "text-slate-400" }, "Choisis deux pièces : l'image montre le passage de l'une à l'autre, avec le même style que tes rendus."),
+          React.createElement('div', { className: "flex flex-col md:flex-row gap-4 items-stretch" },
+            React.createElement('select', { value: parcoursFrom, onChange: e => setParcoursFrom(e.target.value), className: "flex-1 p-5 rounded-2xl bg-slate-900 border border-white/10 text-white font-bold" },
+              React.createElement('option', { value: '' }, "De…"),
+              state.imagesFinales.map(i => React.createElement('option', { key: i.id, value: i.id }, i.piece))),
+            React.createElement('select', { value: parcoursTo, onChange: e => setParcoursTo(e.target.value), className: "flex-1 p-5 rounded-2xl bg-slate-900 border border-white/10 text-white font-bold" },
+              React.createElement('option', { value: '' }, "Vers…"),
+              state.imagesFinales.map(i => React.createElement('option', { key: i.id, value: i.id }, i.piece))),
+            React.createElement('button', { onClick: runPassage, disabled: parcoursLoading || !parcoursFrom || !parcoursTo, className: "px-10 py-5 bg-blue-600 rounded-2xl font-black hover:bg-blue-500 disabled:opacity-40 transition-all" }, parcoursLoading ? "Génération..." : "Générer le passage")
+          ),
+          parcoursError && React.createElement('div', { className: "text-red-400 font-bold" }, parcoursError),
+          parcours.length > 0 && React.createElement('div', { className: "grid grid-cols-1 md:grid-cols-2 gap-8" },
+            parcours.map(pa => React.createElement('div', { key: pa.id, className: "space-y-3" },
+              React.createElement('div', { className: "relative aspect-video rounded-3xl overflow-hidden border border-white/10 bg-slate-900" },
+                React.createElement('img', { src: pa.url, className: "w-full h-full object-cover", alt: pa.label }),
+                React.createElement('button', { onClick: () => downloadBlob(pa.url, `Passage_${pa.label}.png`), className: "absolute top-4 right-4 p-3 bg-blue-600 rounded-xl" }, React.createElement(Download, { size: 18 }))),
+              React.createElement('div', { className: "font-black text-blue-400 text-xs uppercase tracking-widest" }, pa.label)))
+          )
+        ),
+        state.imagesFinales.length > 1 && React.createElement('div', { className: "space-y-8 bg-white/5 rounded-[4rem] border border-white/10 p-12" },
+          React.createElement('h3', { className: "text-4xl font-black" }, "Vue 3D de la maison entière"),
+          React.createElement('p', { className: "text-slate-400" }, "Une seule image 3D en coupe, toit retiré, avec toutes tes pièces et leur style. L'agencement est imaginé par l'IA."),
+          React.createElement('button', { onClick: runVue3d, disabled: vue3dLoading, className: "px-10 py-5 bg-blue-600 rounded-2xl font-black hover:bg-blue-500 disabled:opacity-40 transition-all" }, vue3dLoading ? "Génération..." : (vue3d ? "Régénérer la vue 3D" : "Générer la vue 3D")),
+          vue3dError && React.createElement('div', { className: "text-red-400 font-bold" }, vue3dError),
+          vue3d && React.createElement('div', { className: "relative aspect-video rounded-3xl overflow-hidden border border-white/10 bg-slate-900" },
+            React.createElement('img', { src: vue3d, className: "w-full h-full object-cover", alt: "Vue 3D de la maison" }),
+            React.createElement('button', { onClick: () => downloadBlob(vue3d, 'Vue_3D_maison.png'), className: "absolute top-4 right-4 p-3 bg-blue-600 rounded-xl" }, React.createElement(Download, { size: 18 })))
+        ),
         React.createElement('div', { className: "text-center py-20 bg-white/5 rounded-[5rem] border border-white/10 shadow-2xl mt-20" },
           React.createElement('h2', { className: "text-6xl font-serif font-bold italic mb-10" }, "Projet Finalisé."),
           React.createElement('button', {
@@ -1651,6 +1987,8 @@ const App = ({ apiKey, engine }) => {
                 zip.file(`${img.piece.replace(/\s+/g,'_')}_MASTER.png`, img.url.split(',')[1], { base64: true });
                 img.slices?.forEach(s => zip.file(`${img.piece.replace(/\s+/g,'_')}_SLICE_${s.id}.png`, s.url.split(',')[1], { base64: true }));
               });
+              if (vue3d) zip.file('VUE_3D_MAISON.png', vue3d.split(',')[1], { base64: true });
+              parcours.forEach((pa, i) => zip.file(`PASSAGE_${i+1}_${pa.label.replace(/[^\w]+/g,'_')}.png`, pa.url.split(',')[1], { base64: true }));
               const blob = await zip.generateAsync({ type: 'blob' });
               const blobUrl = URL.createObjectURL(blob);
               const a = document.createElement('a'); a.href = blobUrl; a.download = "Projet_Architecte_Full.zip";
