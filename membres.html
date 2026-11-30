@@ -340,6 +340,16 @@ html,body{overflow-x:hidden;width:100%;touch-action:pan-y pinch-zoom}
 .tile.hasimg small:last-child{padding-bottom:14px}
 .tile .tg{color:var(--mu);font-size:.88rem;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .tile.hasimg::after{display:none}
+
+/* Plateaux verrouillés + membres */
+.tile .lk{position:absolute;right:10px;top:26px;font-size:1.05rem;background:rgba(0,0,0,.55);border-radius:999px;padding:2px 7px;z-index:2}
+.tile.lockd{opacity:.6}
+.tile.hasimg .lk{top:30px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.stats .st{background:var(--bg2,#241830);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.stats .st b{display:block;font-size:1.5rem}
+.stats .st small{color:var(--mu)}
+.accf{margin-bottom:10px}
 </style>
 </head>
 <body>
@@ -578,6 +588,13 @@ html,body{overflow-x:hidden;width:100%;touch-action:pan-y pinch-zoom}
           <button class="btn" id="lessonNew" style="margin-top:6px">+ Ajouter une scène</button>
         </div>
         <div class="box">
+          <h2>👥 Membres</h2>
+          <p>Combien de personnes ont créé un compte, qui a l'accès VIP, qui est connecté en ce moment.</p>
+          <div class="stats" id="memStats"></div>
+          <input id="memFilter" placeholder="Rechercher un nom ou un email" style="max-width:320px;margin:10px 0">
+          <div class="vl" id="memList"></div>
+        </div>
+        <div class="box">
           <h2>🔑 Accès VIP</h2>
           <p>Les achats Stripe / PayPal ajoutent l'email automatiquement. Ici, ajoute à la main les anciens membres (un email par ligne, ou séparés par des virgules).</p>
           <textarea id="vipAdd" rows="4" placeholder="prenom@exemple.com&#10;autre@exemple.com"></textarea>
@@ -672,7 +689,7 @@ const COLORS = ['#ff6b6b', '#ff9a3c', '#f2b300', '#2fc4a0', '#4dabf7', '#9b6bff'
 const colorOf = n => COLORS[Math.abs(n | 0) % COLORS.length];
 function hashColor(str) { let h = 0; for (const c of String(str)) h = (h * 31 + c.charCodeAt(0)) | 0; return colorOf(h); }
 
-const state = { cat: null, pl: null, plRows: [], tab: 'scenes', user: null, vip: false, admin: false, ready: false, recovery: /type=recovery/.test(location.hash + location.search), lessons: [], done: new Set(), cur: null, chatInit: false };
+const state = { access: new Set(), cat: null, pl: null, plRows: [], tab: 'scenes', user: null, vip: false, admin: false, ready: false, recovery: /type=recovery/.test(location.hash + location.search), lessons: [], done: new Set(), cur: null, chatInit: false };
 let sb = null;
 
 /* ---------- Connexion ---------- */
@@ -784,6 +801,7 @@ async function loadLessons() {
   if (error) { toast('Erreur : ' + frErr(error)); return; }
   const pr = await sb.from('progress').select('lesson_id');
   const pq = await sb.from('plateaux').select('*').order('pos').order('name');
+  const acc = await sb.rpc('accessible_plateaux'); state.access = new Set(Array.isArray(acc.data) ? acc.data.map(r => r.plateau_id) : []);
   state.plRows = pq.data || [];
   state.lessons = data || [];
   state.done = new Set((pr.data || []).map(r => r.lesson_id));
@@ -797,7 +815,7 @@ const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '
 function plateaux() {
   const cats = [];
   state.plRows.forEach(p => { if (!cats.includes(p.category)) cats.push(p.category); });
-  return state.plRows.map((p, i) => ({ key: p.id, idx: i, name: p.name, category: p.category, emoji: p.emoji || '🎬', description: p.description || '', tagline: p.tagline || '', image: p.image_url || '', color: colorOf(cats.indexOf(p.category)), lessons: state.lessons.filter(l => l.plateau_id === p.id) }));
+  return state.plRows.map((p, i) => ({ key: p.id, idx: i, name: p.name, category: p.category, emoji: p.emoji || '🎬', description: p.description || '', tagline: p.tagline || '', image: p.image_url || '', locked: !!p.locked, price: p.price_label || '', salesUrl: p.sales_url || '', cta: p.cta_label || '', allowed: !p.locked || state.admin || state.access.has(p.id), color: colorOf(cats.indexOf(p.category)), lessons: state.lessons.filter(l => l.plateau_id === p.id) }));
 }
 function renderPlateaux() {
   const g = $('#plGrid'); g.replaceChildren();
@@ -816,12 +834,13 @@ function renderPlateaux() {
     list.filter(p => p.category === cat).forEach(p => {
       const pub = p.lessons.filter(l => l.published !== false);
       const done = pub.filter(l => state.done.has(l.id)).length;
-      grid.append(el('button', { class: 'tile' + (p.image ? ' hasimg' : ''), style: '--c:' + p.color, onclick: () => openPlateau(p.key) },
+      grid.append(el('button', { class: 'tile' + (p.image ? ' hasimg' : '') + (p.locked && !p.allowed ? ' lockd' : ''), style: '--c:' + p.color, onclick: () => openPlateau(p.key) },
+        p.locked ? el('span', { class: 'lk' }, '🔒') : null,
         p.image ? el('img', { class: 'cov', src: p.image, alt: '', loading: 'lazy' }) : el('span', { class: 'ico' }, p.emoji),
         el('span', { class: 'nm' }, p.name),
         p.tagline ? el('span', { class: 'tg' }, p.tagline) : null,
-        el('small', {}, pub.length ? pub.length + ' vidéo' + (pub.length > 1 ? 's' : '') + (done ? ' · ' + done + ' vue' + (done > 1 ? 's' : '') : '') : 'Bientôt'),
-        pub.length ? el('span', { class: 'tp' }, el('i', { style: 'width:' + Math.round(done / pub.length * 100) + '%' })) : null));
+        el('small', {}, p.locked && !p.allowed ? (p.price ? '🔒 ' + p.price : 'Espace réservé') : pub.length ? pub.length + ' vidéo' + (pub.length > 1 ? 's' : '') + (done ? ' · ' + done + ' vue' + (done > 1 ? 's' : '') : '') : 'Bientôt'),
+        pub.length && p.allowed ? el('span', { class: 'tp' }, el('i', { style: 'width:' + Math.round(done / pub.length * 100) + '%' })) : null));
     });
     g.append(grid);
   });
@@ -830,6 +849,7 @@ $('#plSearch').addEventListener('input', renderPlateaux);
 function openPlateau(key, tab) {
   state.pl = key;
   const p = plateaux().find(x => x.key === key);
+  if (p.locked && !p.allowed) { state.pl = null; lockedModal(p); return; }
   const next = p.lessons.find(l => !state.done.has(l.id)) || p.lessons[0];
   state.cur = next ? next.id : null;
   renderPlateaux(); setTab(tab || 'scenes');
@@ -905,7 +925,8 @@ async function boot() {
 let vipAll = [];
 async function openAdmin() {
   if (!state.admin) return;
-  await Promise.all([loadVip(), renderLessonAdmin(), renderAdminChallenges()]);
+  await Promise.all([loadVip(), renderLessonAdmin(), renderAdminChallenges(), loadAdminMembers()]);
+  renderMembersBox();
   renderPlateauAdmin(); renderSalonAdmin();
 }
 async function loadVip() {
@@ -996,6 +1017,17 @@ $('#lessonNew').addEventListener('click', () => {
   form.scrollIntoView({ behavior: 'smooth', block: 'center' });
 });
 
+function lockedModal(p) {
+  const nodes = [el('h2', {}, '🔒 ' + p.name)];
+  if (p.tagline) nodes.push(el('p', {}, p.tagline));
+  if (p.price) nodes.push(el('p', { style: 'font-size:1.6rem;font-weight:800;margin:10px 0' }, p.price));
+  if (/^https?:\/\//i.test(p.salesUrl)) nodes.push(el('a', { class: 'btn', href: p.salesUrl, target: '_blank', rel: 'noopener noreferrer', style: 'display:inline-block;text-decoration:none' }, (p.cta || 'Accéder au studio') + ' ↗'),
+    el('p', { style: 'color:var(--mu);font-size:.9rem;margin-top:10px' }, 'Après ton achat, utilise le même email que celui de ton compte ici : Marie débloque ton accès.'));
+  else nodes.push(el('p', { style: 'color:var(--mu)' }, 'Espace réservé : demande l’accès à Marie.'));
+  nodes.push(el('div', { style: 'margin-top:14px' }, el('button', { class: 'btn2', onclick: closeModal }, 'Fermer')));
+  openModal(...nodes);
+}
+
 /* ============ Nouveautés : points, messages privés, challenges, vidéos envoyées ============ */
 const X = { members: new Map(), board: [], myPts: 0, dm: { msgs: [], with: null, chan: null, ready: false }, ch: { chan: null } };
 const firstName = id => (X.members.get(id) || 'Membre');
@@ -1031,9 +1063,11 @@ async function initExtras() {
   await Promise.all([loadBoard(), dmRefreshBadge()]);
   subscribeDm();
   initAnnounce();
+  startPresence();
 }
 function resetExtras() {
   if (sb) { if (X.dm.chan) sb.removeChannel(X.dm.chan); }
+  if (sb && X.pres) { sb.removeChannel(X.pres); } X.pres = null; X.online = new Set();
   X.dm = { msgs: [], with: null, chan: null, ready: false };
   X.members = new Map(); X.board = []; X.myPts = 0;
   const b = $('#dmBadge'); if (b) b.hidden = true;
@@ -1453,8 +1487,12 @@ const plateauForm = (p) => {
     ['emoji', 'Emoji', 'text'], ['name', 'Nom du plateau (ex. Studio Capture)', 'text'],
     ['category', 'Catégorie (même nom = même rubrique sur la page d’accueil)', 'text'], ['pos', 'Ordre', 'number'],
     ['tagline', 'Phrase courte (affichée sur la vignette)', 'text'],
+    ['price_label', 'Prix affiché si le plateau est verrouillé (ex. 47 €)', 'text'],
+    ['sales_url', 'Lien de la page de vente (https://…)', 'text'],
+    ['cta_label', 'Texte du bouton (ex. Accéder au studio)', 'text'],
     ['description', 'Texte du plateau (affiché aux membres au-dessus des vidéos ; bouton-lien : [Nom](https://…) )', 'textarea']
   ], 'plateaux', 'name', { emoji: '🎬', category: (state.plRows[state.plRows.length - 1] || {}).category || 'Général', pos: (state.plRows.length ? Math.max(...state.plRows.map(r => r.pos)) + 1 : 1) });
+  d.querySelector('.edf').prepend(accessField(p));
   d.querySelector('.edf').prepend(coverField(p));
   return d;
 };
@@ -1811,6 +1849,94 @@ $('#annSend').addEventListener('click', async () => {
   ANN.cur = data; await sb.from('announcement_reads').upsert({ user_id: state.user.id, last_id: data.id });
   btn.disabled = false;
 });
+
+
+/* ---------- Présence (qui est connecté) ---------- */
+X.online = new Set(); X.adm = []; X.pres = null;
+function startPresence() {
+  if (X.pres || !sb.channel) return;
+  const ch = sb.channel('online-members', { config: { presence: { key: state.user.id } } });
+  ch.on('presence', { event: 'sync' }, () => {
+    try { X.online = new Set(Object.keys(ch.presenceState() || {})); } catch (_) { X.online = new Set(); }
+    if (state.admin && !$('#v-admin').hidden) renderMembersBox();
+  }).subscribe(async (s) => { if (s === 'SUBSCRIBED') { try { await ch.track({ at: Date.now() }); } catch (_) {} } });
+  X.pres = ch;
+}
+
+/* ---------- Admin : liste des membres ---------- */
+async function loadAdminMembers() {
+  const { data, error } = await sb.rpc('admin_members');
+  X.adm = Array.isArray(data) ? data : [];
+  if (error) toast('Erreur membres : ' + frErr(error));
+}
+const fmtDate = d => d ? new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : 'jamais';
+function renderMembersBox() {
+  const stats = $('#memStats'), list = $('#memList'); if (!stats) return;
+  const all = X.adm, now = Date.now();
+  const vipAccounts = all.filter(m => m.is_vip).length;
+  const day = all.filter(m => m.last_sign_in_at && now - new Date(m.last_sign_in_at) < 864e5).length;
+  const week = all.filter(m => m.last_sign_in_at && now - new Date(m.last_sign_in_at) < 7 * 864e5).length;
+  const cell = (n, l) => el('div', { class: 'st' }, el('b', {}, String(n)), el('small', {}, l));
+  stats.replaceChildren(cell(all.length, 'comptes créés'), cell(vipAccounts, 'avec accès VIP'), cell(typeof vipAll !== 'undefined' ? vipAll.length : '–', 'emails VIP ajoutés'),
+    cell(X.online.size, '🟢 en ligne maintenant'), cell(day, 'vus aujourd’hui (24 h)'), cell(week, 'vus cette semaine'));
+  const q = norm(($('#memFilter').value || '').trim());
+  const rows = all.filter(m => !q || norm((m.display_name || '') + ' ' + (m.email || '')).includes(q)).slice(0, 300);
+  list.replaceChildren(...rows.map(m => el('div', { class: 'vi' },
+    el('span', {}, (X.online.has(m.id) ? '🟢 ' : '') + (m.display_name || '—') + ' · ' + m.email),
+    el('small', { style: 'color:var(--mu)' }, (m.is_vip ? 'VIP' : 'sans accès') + ' · vu ' + fmtDate(m.last_sign_in_at)))));
+  if (!rows.length) list.append(el('div', { class: 'empty' }, 'Aucun membre.'));
+}
+$('#memFilter').addEventListener('input', renderMembersBox);
+
+/* ---------- Admin : plateau verrouillé + personnes autorisées ---------- */
+function accessField(p) {
+  const wrap = el('div', { class: 'accf' });
+  if (!p.id) { wrap.append(el('small', { style: 'color:var(--mu)' }, 'Enregistre d’abord le plateau : tu pourras ensuite le verrouiller et choisir qui y entre.')); return wrap; }
+  const chk = el('input', { type: 'checkbox' }); chk.checked = !!p.locked;
+  const panel = el('div', { style: 'margin-top:8px' }); panel.hidden = !p.locked;
+  const msg = el('small', { style: 'display:block;color:var(--mu);margin-top:4px' });
+  wrap.append(el('label', { class: 'chk' }, chk, '🔒 Plateau verrouillé (seules les personnes autorisées ci-dessous y entrent)'), panel);
+  const emailOf = e => { const m = X.adm.find(x => (x.email || '').toLowerCase() === e); return m && m.display_name ? m.display_name + ' · ' + e : e; };
+  const listEl = el('div', { class: 'vl', style: 'max-height:220px' });
+  const dl = el('datalist', { id: 'dl-' + p.id }, ...X.adm.map(m => el('option', { value: m.email }, (m.display_name || '') )));
+  const inp = el('input', { placeholder: 'Nom ou email (plusieurs : sépare par des virgules)', list: 'dl-' + p.id });
+  const add = el('button', { class: 'btn2 sm', type: 'button', style: 'margin-top:6px' }, 'Autoriser');
+  async function refresh() {
+    const { data, error } = await sb.from('plateau_access').select('email').eq('plateau_id', p.id).order('email');
+    if (error) { msg.textContent = 'Erreur : ' + frErr(error); return; }
+    listEl.replaceChildren(...(data || []).map(r => el('div', { class: 'vi' }, el('span', {}, emailOf(r.email)),
+      el('button', { class: 'btn2 sm', type: 'button', onclick: async () => {
+        const d = await sb.from('plateau_access').delete().eq('plateau_id', p.id).eq('email', r.email);
+        if (d.error) { toast('Erreur : ' + frErr(d.error)); return; } refresh(); } }, 'Retirer'))));
+    if (!(data || []).length) listEl.append(el('div', { class: 'empty' }, 'Personne pour l’instant (toi, l’admin, tu entres toujours).'));
+    msg.textContent = (data || []).length + ' personne(s) autorisée(s)';
+  }
+  add.addEventListener('click', async () => {
+    const toks = inp.value.split(/[,;\n]+/).map(t => t.trim()).filter(Boolean);
+    const emails = [], unknown = [];
+    toks.forEach(t => {
+      if (t.includes('@')) { emails.push(t.toLowerCase()); return; }
+      const hits = X.adm.filter(m => norm(m.display_name || '') === norm(t));
+      if (hits.length === 1) emails.push(hits[0].email.toLowerCase()); else unknown.push(t);
+    });
+    const warn = unknown.length ? 'Nom inconnu ou en double : ' + unknown.join(', ') + ' (utilise l’email). ' : '';
+    if (warn) { msg.textContent = warn; if (!emails.length) return; }
+    if (!emails.length) return;
+    const { error } = await sb.from('plateau_access').upsert(emails.map(email => ({ plateau_id: p.id, email })), { onConflict: 'plateau_id,email' });
+    if (error) { msg.textContent = 'Erreur : ' + frErr(error); return; }
+    inp.value = ''; await refresh(); msg.textContent = warn + emails.length + ' ajouté(s) ✓';
+  });
+  chk.addEventListener('change', async () => {
+    const { error } = await sb.from('plateaux').update({ locked: chk.checked }).eq('id', p.id);
+    if (error) { toast('Erreur : ' + frErr(error)); chk.checked = !chk.checked; return; }
+    p.locked = chk.checked; panel.hidden = !chk.checked;
+    const row = state.plRows.find(r => r.id === p.id); if (row) row.locked = p.locked;
+    toast(p.locked ? '🔒 Plateau verrouillé' : 'Plateau ouvert à tous les VIP'); renderPlateaux();
+  });
+  panel.append(listEl, dl, inp, add, msg);
+  refresh();
+  return wrap;
+}
 
 boot();
 if ('serviceWorker' in navigator && location.protocol === 'https:') { navigator.serviceWorker.register('sw.js').catch(function(){}); }
