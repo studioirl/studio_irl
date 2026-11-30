@@ -311,11 +311,24 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
 
 /* Jamais plus large que l'écran (iPhone) */
 html,body{max-width:100%;overflow-x:hidden;overscroll-behavior-x:none}
-html{overflow-x:clip}
 main,#app,#v-lessons,#plHome,#plView,#plScenes,article,.lessons>*{min-width:0;max-width:100%}
 .vid,.vid iframe,.vid video,.body img,.body video{max-width:100%}
 .body,.lt,.m .tx,.hero h1,.hero p{overflow-wrap:anywhere}
 @media(max-width:860px){.lessons{grid-template-columns:minmax(0,1fr)}}
+
+/* iPhone : le défilement latéral reste dans les menus/filtres, jamais dans la page */
+html,body{overflow-x:hidden;width:100%;touch-action:pan-y pinch-zoom}
+.nav,.chips{max-width:100%;contain:paint;touch-action:pan-x pan-y}
+#app,main{overflow-x:clip}
+
+/* Annonces & notifications */
+.ann{display:flex;align-items:center;gap:14px;justify-content:space-between;background:linear-gradient(135deg,#3a1d4d,#241830);border:1px solid #e0b85a;border-radius:var(--r);padding:14px 16px;margin-bottom:16px;box-shadow:var(--shadow)}
+.ann.soft{border-color:#4a3a5c;background:var(--card)}
+.ann .at{min-width:0;overflow-wrap:anywhere}
+.ann .at b{display:block;margin:2px 0}
+.ann .at div{color:var(--mu);font-size:.92rem;white-space:pre-wrap}
+.ann .btn{flex:none}
+@media(max-width:600px){.ann{flex-direction:column;align-items:stretch}}
 </style>
 </head>
 <body>
@@ -395,6 +408,14 @@ main,#app,#v-lessons,#plHome,#plView,#plScenes,article,.lessons>*{min-width:0;ma
     <button class="btn2 sm" id="logout">Déconnexion</button>
   </header>
   <main>
+    <div id="annBanner" class="ann" hidden>
+      <div class="at"><span class="kicker">📣 Nouvelle annonce</span><b id="annTitle"></b><div id="annBody"></div></div>
+      <button class="btn sm" id="annOk">J'ai lu</button>
+    </div>
+    <div id="notifBar" class="ann soft" hidden>
+      <div class="at"><b>🔔 Reçois les annonces sur ton téléphone</b><div id="notifHint"></div></div>
+      <button class="btn sm" id="notifBtn">Activer les notifications</button>
+    </div>
     <!-- LEÇONS -->
     <div id="v-lessons">
       <div class="hero">
@@ -518,6 +539,15 @@ main,#app,#v-lessons,#plHome,#plView,#plScenes,article,.lessons>*{min-width:0;ma
           <div id="goldAdmin"></div>
         </div>
         <div class="box">
+          <h2>📣 Annonce importante</h2>
+          <p>Affiche un bandeau « Nouvelle annonce » en haut du site pour tous les membres, jusqu'à ce qu'ils cliquent « J'ai lu ». Tu peux aussi envoyer une notification sur les téléphones (pour ceux qui ont installé l'appli et accepté les notifications).</p>
+          <input id="annT" placeholder="Titre (ex. Live ce soir à 20h)" maxlength="120">
+          <textarea id="annB" rows="3" placeholder="Message (facultatif)" style="margin-top:8px"></textarea>
+          <label style="display:flex;gap:8px;align-items:center;margin:10px 0"><input type="checkbox" id="annPush" checked style="width:auto"> Envoyer aussi une notification sur les téléphones</label>
+          <button class="btn" id="annSend">Publier l'annonce</button>
+          <div class="msg" id="annMsg"></div>
+        </div>
+        <div class="box">
           <h2>💬 Salons du tchat</h2>
           <p>Note de service, Salle de projection, Régie, Hors plateau… Crée les tiens. « Lecture seule » : seule toi peux écrire dedans.</p>
           <div id="salonAdmin"></div>
@@ -558,6 +588,7 @@ const CONFIG = {
   SUPABASE_URL: 'https://xhzcowaylsejztxfnfho.supabase.co',        // ex. https://abcdxyz.supabase.co
   SUPABASE_ANON_KEY: 'sb_publishable_bHuZIz4gwNrgFq8IPn0c9Q_9cHBXVRq',   // clé « anon / public » (Project Settings > API)
   SALES_URL: '',           // adresse de ta page de vente (bouton « Obtenir l'accès »)
+  VAPID_PUBLIC_KEY: 'BDaJYB50HKrARp9yuCgQrciuRQbpq57_Vr8FFIs9NW-fBePWUkoKt5aF8CdVAy3QoQHazNwMfEYKBAUMLq7LTTQ',   // clé publique des notifications (voir le guide)
   SITE_NAME: 'Studio IRL'
 };
 /* ================================== */
@@ -979,6 +1010,7 @@ async function initExtras() {
   await loadMembers();
   await Promise.all([loadBoard(), dmRefreshBadge()]);
   subscribeDm();
+  initAnnounce();
 }
 function resetExtras() {
   if (sb) { if (X.dm.chan) sb.removeChannel(X.dm.chan); }
@@ -1629,6 +1661,77 @@ const salonForm = (s) => simpleForm('salon', s, [
   ['readonly', 'Lecture seule (seule toi peux écrire, ex. Note de service)', 'checkbox'], ['pos', 'Ordre', 'number']
 ], 'salons', 'name', { emoji: '💬', pos: 9, readonly: false });
 $('#salonNew').addEventListener('click', () => { const f = salonForm({}); $('#salonAdmin').append(f); f.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+
+
+/* ---------- Annonces + notifications téléphone ---------- */
+const ANN = { cur: null };
+async function initAnnounce() {
+  $('#annBanner').hidden = true;
+  const [a, r] = await Promise.all([
+    sb.from('announcements').select('*').order('id', { ascending: false }).limit(1),
+    sb.from('announcement_reads').select('last_id').eq('user_id', state.user.id).maybeSingle()
+  ]);
+  const last = a.data && a.data[0]; ANN.cur = last || null;
+  if (last && last.id > ((r.data && r.data.last_id) || 0)) {
+    $('#annTitle').textContent = last.title; $('#annBody').textContent = last.body || ''; $('#annBanner').hidden = false;
+  }
+  refreshNotifBar();
+}
+$('#annOk').addEventListener('click', async () => {
+  if (!ANN.cur) return;
+  $('#annBanner').hidden = true;
+  await sb.from('announcement_reads').upsert({ user_id: state.user.id, last_id: ANN.cur.id, updated_at: new Date().toISOString() });
+});
+const pushOk = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const isStandalone = () => window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+function b64ToU8(b) { const p = '='.repeat((4 - b.length % 4) % 4), s = atob((b + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...s].map(c => c.charCodeAt(0))); }
+async function refreshNotifBar() {
+  const bar = $('#notifBar'), btn = $('#notifBtn'), hint = $('#notifHint');
+  bar.hidden = true;
+  if (!CONFIG.VAPID_PUBLIC_KEY || location.protocol !== 'https:') return;
+  if (!pushOk()) {
+    if (isIOS() && !isStandalone()) { hint.textContent = "Sur iPhone : installe d'abord l'appli (Partager → Sur l'écran d'accueil), ouvre-la depuis l'icône, puis active les notifications ici."; btn.hidden = true; bar.hidden = false; }
+    return;
+  }
+  if (Notification.permission === 'denied') return;
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    if (await reg.pushManager.getSubscription() && Notification.permission === 'granted') return;
+  } catch (e) { return; }
+  hint.textContent = 'Un petit bip quand Marie publie une annonce importante.'; btn.hidden = false; bar.hidden = false;
+}
+$('#notifBtn').addEventListener('click', async () => {
+  const btn = $('#notifBtn'); btn.disabled = true;
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') { toast('Notifications refusées : tu peux les réactiver dans les réglages du téléphone.'); btn.disabled = false; return; }
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(CONFIG.VAPID_PUBLIC_KEY) });
+    const j = sub.toJSON();
+    const { error } = await sb.from('push_subscriptions').upsert({ endpoint: j.endpoint, user_id: state.user.id, p256dh: j.keys.p256dh, auth: j.keys.auth });
+    if (error) throw error;
+    toast('🔔 Notifications activées !'); $('#notifBar').hidden = true;
+  } catch (e) { toast('Impossible d’activer : ' + frErr(e)); }
+  btn.disabled = false;
+});
+$('#annSend').addEventListener('click', async () => {
+  const title = $('#annT').value.trim(), body = $('#annB').value.trim();
+  if (!title) { setMsg('#annMsg', 'Écris au moins un titre.', 'err'); return; }
+  const btn = $('#annSend'); btn.disabled = true; setMsg('#annMsg', 'Publication…');
+  const { data, error } = await sb.from('announcements').insert({ title, body: body || null }).select().single();
+  if (error) { setMsg('#annMsg', 'Erreur : ' + frErr(error), 'err'); btn.disabled = false; return; }
+  let txt = 'Annonce publiée : le bandeau s’affiche pour tous les membres.';
+  if ($('#annPush').checked) {
+    const r = await sb.functions.invoke('push-announcement', { body: { id: data.id } });
+    if (r.error || !r.data || r.data.ok === false) txt += ' ⚠️ Les notifications téléphone n’ont pas pu partir (la fonction n’est pas encore installée sur Supabase ?).';
+    else txt += ' Notifications envoyées : ' + r.data.sent + ' téléphone(s).';
+  }
+  setMsg('#annMsg', txt, 'ok'); $('#annT').value = ''; $('#annB').value = '';
+  ANN.cur = data; await sb.from('announcement_reads').upsert({ user_id: state.user.id, last_id: data.id });
+  btn.disabled = false;
+});
 
 boot();
 if ('serviceWorker' in navigator && location.protocol === 'https:') { navigator.serviceWorker.register('sw.js').catch(function(){}); }
