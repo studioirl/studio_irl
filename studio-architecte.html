@@ -1098,7 +1098,7 @@ const App = ({ apiKey, engine }) => {
       houseStyle: '', furnitureStyle: FURNITURE_STYLES[0], wallColor: WALL_COLORS[0],
       tvOption: 'Murale',
       salonOptions: { tv: 'Murale', cadres: true, plantes: true, meubleDecoratif: true, tableaux: true },
-      dressingGender: 'Femme', modeOptionnel: false, pieceOptionnelle: '', typePieceOptionnelle: ''
+      dressingGender: 'Femme', modeOptionnel: false, pieceOptionnelle: '', typePieceOptionnelle: '', piecesMulti: []
     },
     imagesVides: [], modeDecoration: 'description', descriptionsPieces: [],
     descriptionDecoration: '', photosReference: [], imagesFinales: [],
@@ -1579,10 +1579,10 @@ const App = ({ apiKey, engine }) => {
         engineBadge
       ),
       React.createElement('main', { className: "max-w-6xl mx-auto p-12 space-y-16" },
-        React.createElement('div', { className: "text-center space-y-4" }, React.createElement('h3', { className: "text-5xl font-black" }, "Quelle pièce veux-tu créer ?"), React.createElement('p', { className: "text-slate-500 text-xl" }, "Sélectionne UNE pièce à générer en mode 4K")),
+        React.createElement('div', { className: "text-center space-y-4" }, React.createElement('h3', { className: "text-5xl font-black" }, "Quelle pièce veux-tu créer ?"), React.createElement('p', { className: "text-slate-500 text-xl" }, "Sélectionne une ou plusieurs pièces à générer en mode 4K")),
         React.createElement('div', { className: "grid grid-cols-2 gap-8 max-w-3xl mx-auto" },
-          React.createElement('button', { onClick: () => updateState(p => ({ ...p, config: { ...p.config, type: 'maison' } })), className: `p-12 rounded-3xl border-4 transition-all ${state.config.type === 'maison' ? 'border-blue-600 bg-blue-50' : 'border-slate-200 bg-white'}` }, React.createElement(Home, { size: 48, className: "mx-auto mb-4 text-blue-500" }), React.createElement('div', { className: "font-black text-2xl text-slate-900" }, "Villa")),
-          React.createElement('button', { onClick: () => updateState(p => ({ ...p, config: { ...p.config, type: 'appartement' } })), className: `p-12 rounded-3xl border-4 transition-all ${state.config.type === 'appartement' ? 'border-blue-600 bg-blue-50' : 'border-slate-200 bg-white'}` }, React.createElement(Building2, { size: 48, className: "mx-auto mb-4 text-blue-500" }), React.createElement('div', { className: "font-black text-2xl text-slate-900" }, "Appartement"))
+          React.createElement('button', { onClick: () => updateState(p => ({ ...p, config: { ...p.config, type: 'maison', piecesMulti: [], pieceOptionnelle: '', typePieceOptionnelle: '' } })), className: `p-12 rounded-3xl border-4 transition-all ${state.config.type === 'maison' ? 'border-blue-600 bg-blue-50' : 'border-slate-200 bg-white'}` }, React.createElement(Home, { size: 48, className: "mx-auto mb-4 text-blue-500" }), React.createElement('div', { className: "font-black text-2xl text-slate-900" }, "Villa")),
+          React.createElement('button', { onClick: () => updateState(p => ({ ...p, config: { ...p.config, type: 'appartement', piecesMulti: [], pieceOptionnelle: '', typePieceOptionnelle: '' } })), className: `p-12 rounded-3xl border-4 transition-all ${state.config.type === 'appartement' ? 'border-blue-600 bg-blue-50' : 'border-slate-200 bg-white'}` }, React.createElement(Building2, { size: 48, className: "mx-auto mb-4 text-blue-500" }), React.createElement('div', { className: "font-black text-2xl text-slate-900" }, "Appartement"))
         ),
         state.config.type && React.createElement('div', { className: "grid grid-cols-2 md:grid-cols-4 gap-6 animate-in" },
           ['Salon','Cuisine','Chambre Adulte','Chambre Enfant','Chambre Adolescent','Chambre Bébé','Chambre Amis','Salle de bain','WC','Bureau','Dressing Femme','Dressing Homme','Salle de jeu','Salle de sport','Cellier','Buanderie','Cave à vin','Couloir','Home cinéma','Bibliothèque',...(state.config.type==='maison'?['Couloir étage','Véranda','Sauna',"Cuisine d'été",'Pool house','Local technique','Extérieur Villa','Garage','Jardin','Terrasse','Atelier','Piscine Intérieure','Piscine Extérieure']:['Balcon']),"Porte d'entrée",'Porte Chambre Adulte','Porte Chambre Enfant','Porte Chambre Adolescent','Porte Chambre Bébé','Porte Chambre Amis','Porte Cuisine','Porte Salon','Porte Salle de bain','Porte WC','Porte Bureau'].map(piece => {
@@ -1590,17 +1590,15 @@ const App = ({ apiKey, engine }) => {
             const isMulti = MULTI.includes(piece);
             const pieceKey = isMulti ? piece : piece.split(' ')[0];
             const pieceType = isMulti ? '' : piece.split(' ').slice(1).join(' ');
-            const isSelected = isMulti
-              ? state.config.pieceOptionnelle === piece
-              : state.config.pieceOptionnelle === pieceKey && state.config.typePieceOptionnelle === pieceType;
+            const isSelected = (state.config.piecesMulti || []).some(x => x.label === piece);
             return React.createElement('button', {
               key: piece,
               onClick: () => {
-                if (isMulti) {
-                  updateState(p => ({ ...p, config: { ...p.config, pieceOptionnelle: piece, typePieceOptionnelle: '' } }));
-                } else {
-                  updateState(p => ({ ...p, config: { ...p.config, pieceOptionnelle: pieceKey, typePieceOptionnelle: pieceType } }));
-                }
+                updateState(p => {
+                  const cur = p.config.piecesMulti || [];
+                  const next = cur.some(x => x.label === piece) ? cur.filter(x => x.label !== piece) : [...cur, { label: piece, key: pieceKey, type: pieceType }];
+                  return { ...p, config: { ...p.config, piecesMulti: next, pieceOptionnelle: next.length ? next[next.length - 1].key : '', typePieceOptionnelle: next.length ? next[next.length - 1].type : '' } };
+                });
               },
               className: `p-8 rounded-3xl border-4 flex flex-col items-center gap-4 transition-all ${isSelected ? 'border-blue-600 bg-blue-600 text-white shadow-lg' : 'border-slate-200 bg-white hover:border-slate-300 text-slate-700'}`
             },
@@ -1610,8 +1608,9 @@ const App = ({ apiKey, engine }) => {
           }
           )
         ),
-        state.config.pieceOptionnelle && React.createElement('div', { className: "text-center animate-in space-y-8" },
-          state.config.pieceOptionnelle === 'Jardin' && React.createElement('div', { className: "space-y-4" },
+        (state.config.piecesMulti || []).length > 0 && React.createElement('div', { className: "text-center animate-in space-y-8" },
+          React.createElement('p', { className: "font-black text-slate-600" }, `${state.config.piecesMulti.length} pièce(s) sélectionnée(s) : ${state.config.piecesMulti.map(x => x.label).join(', ')}`),
+          state.config.piecesMulti.some(x => x.key === 'Jardin') && React.createElement('div', { className: "space-y-4" },
             React.createElement('p', { className: "font-black text-xl text-slate-700" }, "Type de jardin"),
             React.createElement('div', { className: "flex flex-wrap gap-4 justify-center" },
               [{ id:'Simple', label:'Jardin simple', icon: Trees }, { id:'Jeux', label:'Espace Jeux', icon: Gamepad2 }, { id:'Mare', label:'Avec mare', icon: Droplet }, { id:'Mixte', label:'Jeux + Mare', icon: Sparkles }].map(opt =>
@@ -1621,7 +1620,7 @@ const App = ({ apiKey, engine }) => {
               )
             )
           ),
-          state.config.pieceOptionnelle?.includes('Piscine') && React.createElement('button', { onClick: () => updateState(p => ({ ...p, config: { ...p.config, poolSecurityBarrier: !p.config.poolSecurityBarrier } })), className: `mx-auto flex items-center gap-3 px-8 py-4 rounded-2xl border-4 font-bold transition-all ${state.config.poolSecurityBarrier ? 'border-blue-600 bg-blue-50 text-blue-600' : 'border-slate-200 bg-white text-slate-500'}` },
+          state.config.piecesMulti.some(x => x.key.includes('Piscine')) && React.createElement('button', { onClick: () => updateState(p => ({ ...p, config: { ...p.config, poolSecurityBarrier: !p.config.poolSecurityBarrier } })), className: `mx-auto flex items-center gap-3 px-8 py-4 rounded-2xl border-4 font-bold transition-all ${state.config.poolSecurityBarrier ? 'border-blue-600 bg-blue-50 text-blue-600' : 'border-slate-200 bg-white text-slate-500'}` },
             state.config.poolSecurityBarrier ? React.createElement(CheckCircle2, { size: 22 }) : React.createElement('div', { className: "w-5 h-5 rounded-full border-2 border-slate-300" }),
             "Barrière de sécurité (option)"
           ),
@@ -1630,15 +1629,18 @@ const App = ({ apiKey, engine }) => {
             onClick: async () => {
               setError(null); updateState({ loading: true });
               try {
-                const gardenType = state.config.pieceOptionnelle === 'Jardin' ? (state.config.gardenType || 'Simple') : 'Simple';
-                const pieceName = state.config.pieceOptionnelle;
-                const pieceSubType = state.config.typePieceOptionnelle;
-                const url = await generateImage(engine, apiKey, pieceName, state.config.type, pieceSubType, true, { poolSecurityBarrier: state.config.poolSecurityBarrier }, gardenType);
-                updateState({ imagesVides: [{ id: `${pieceName}-${Date.now()}`, piece: pieceName + (pieceSubType ? ` (${pieceSubType})` : ''), url, prompt: 'Raw' }], page: 'decoration', loading: false });
+                const resultsMulti = [];
+                for (const sel of state.config.piecesMulti) {
+                  const gardenType = sel.key === 'Jardin' ? (state.config.gardenType || 'Simple') : 'Simple';
+                  updateState({ loadingMessage: `${engine === 'kie' ? '🍌' : '🔷'} Volume : ${sel.label}...` });
+                  const url = await generateImage(engine, apiKey, sel.key, state.config.type, sel.type, true, { poolSecurityBarrier: state.config.poolSecurityBarrier }, gardenType);
+                  resultsMulti.push({ id: `${sel.key}-${Date.now()}-${resultsMulti.length}`, piece: sel.key + (sel.type ? ` (${sel.type})` : ''), url, prompt: 'Raw' });
+                }
+                updateState({ imagesVides: resultsMulti, page: 'decoration', loading: false });
               } catch (err) { setError("Erreur : " + err?.message); updateState({ loading: false }); }
             },
             className: "px-32 py-12 bg-blue-600 text-white rounded-full font-black text-4xl hover:bg-blue-700 shadow-2xl transform hover:scale-105 transition-all"
-          }, "Générer cette pièce")
+          }, state.config.piecesMulti.length > 1 ? `Générer ces ${state.config.piecesMulti.length} pièces` : "Générer cette pièce")
         )
       )
     ),
