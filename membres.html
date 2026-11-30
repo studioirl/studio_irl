@@ -329,6 +329,17 @@ html,body{overflow-x:hidden;width:100%;touch-action:pan-y pinch-zoom}
 .ann .at div{color:var(--mu);font-size:.92rem;white-space:pre-wrap}
 .ann .btn{flex:none}
 @media(max-width:600px){.ann{flex-direction:column;align-items:stretch}}
+
+.body a.linkbtn{display:inline-block;margin:6px 0;text-decoration:none;color:#1a1204}
+
+/* Vignettes avec photo (on garde la bande de clap) */
+.tile.hasimg{padding:16px 0 0}
+.tile.hasimg .cov{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;margin-top:16px;border-bottom:3px solid var(--c)}
+.tile.hasimg .nm,.tile.hasimg .tg,.tile.hasimg small{padding:0 14px}
+.tile.hasimg .tp{width:calc(100% - 28px);margin:6px 14px 14px}
+.tile.hasimg small:last-child{padding-bottom:14px}
+.tile .tg{color:var(--mu);font-size:.88rem;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tile.hasimg::after{display:none}
 </style>
 </head>
 <body>
@@ -439,6 +450,7 @@ html,body{overflow-x:hidden;width:100%;touch-action:pan-y pinch-zoom}
       </div>
       <div id="plView" hidden>
         <div class="plhead"><button class="btn2 sm" id="plBack">← Tous les plateaux</button><span class="no" id="plNo"></span><h2 id="plTitle"></h2></div>
+        <div id="plIntro" class="body" hidden style="margin-bottom:14px"></div>
         <div class="tabs" id="plTabs" style="max-width:360px"><button data-t="scenes" class="on">🎬 Vidéos</button><button data-t="chat">💬 Discussion</button></div>
         <div id="plScenes">
           <div class="lessons">
@@ -621,13 +633,19 @@ function frErr(e) {
 }
 function linkify(text) {
   const frag = document.createDocumentFragment();
-  const re = /(https?:\/\/[^\s<]+)/g;
+  // [Texte du lien](https://…) devient un bouton ; une adresse https://… seule reste un lien cliquable
+  const re = /\[([^\]\n]{1,80})\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<]+)/g;
   let last = 0, m;
   while ((m = re.exec(text))) {
     if (m.index > last) frag.append(text.slice(last, m.index));
-    const url = m[1].replace(/[.,;:!?)]+$/, '');
-    frag.append(el('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, url));
-    last = m.index + url.length;
+    if (m[2]) {
+      frag.append(el('a', { class: 'btn linkbtn', href: m[2], target: '_blank', rel: 'noopener noreferrer' }, m[1] + ' ↗'));
+      last = m.index + m[0].length;
+    } else {
+      const url = m[3].replace(/[.,;:!?)]+$/, '');
+      frag.append(el('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, url));
+      last = m.index + url.length;
+    }
     re.lastIndex = last;
   }
   if (last < text.length) frag.append(text.slice(last));
@@ -779,7 +797,7 @@ const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '
 function plateaux() {
   const cats = [];
   state.plRows.forEach(p => { if (!cats.includes(p.category)) cats.push(p.category); });
-  return state.plRows.map((p, i) => ({ key: p.id, idx: i, name: p.name, category: p.category, emoji: p.emoji || '🎬', color: colorOf(cats.indexOf(p.category)), lessons: state.lessons.filter(l => l.plateau_id === p.id) }));
+  return state.plRows.map((p, i) => ({ key: p.id, idx: i, name: p.name, category: p.category, emoji: p.emoji || '🎬', description: p.description || '', tagline: p.tagline || '', image: p.image_url || '', color: colorOf(cats.indexOf(p.category)), lessons: state.lessons.filter(l => l.plateau_id === p.id) }));
 }
 function renderPlateaux() {
   const g = $('#plGrid'); g.replaceChildren();
@@ -798,9 +816,10 @@ function renderPlateaux() {
     list.filter(p => p.category === cat).forEach(p => {
       const pub = p.lessons.filter(l => l.published !== false);
       const done = pub.filter(l => state.done.has(l.id)).length;
-      grid.append(el('button', { class: 'tile', style: '--c:' + p.color, onclick: () => openPlateau(p.key) },
-        el('span', { class: 'ico' }, p.emoji),
+      grid.append(el('button', { class: 'tile' + (p.image ? ' hasimg' : ''), style: '--c:' + p.color, onclick: () => openPlateau(p.key) },
+        p.image ? el('img', { class: 'cov', src: p.image, alt: '', loading: 'lazy' }) : el('span', { class: 'ico' }, p.emoji),
         el('span', { class: 'nm' }, p.name),
+        p.tagline ? el('span', { class: 'tg' }, p.tagline) : null,
         el('small', {}, pub.length ? pub.length + ' vidéo' + (pub.length > 1 ? 's' : '') + (done ? ' · ' + done + ' vue' + (done > 1 ? 's' : '') : '') : 'Bientôt'),
         pub.length ? el('span', { class: 'tp' }, el('i', { style: 'width:' + Math.round(done / pub.length * 100) + '%' })) : null));
     });
@@ -832,6 +851,7 @@ function renderNav() {
   if (!p) return;
   $('#plNo').textContent = p.category.toUpperCase();
   $('#plTitle').textContent = p.emoji + ' ' + p.name;
+  const intro = $('#plIntro'); intro.replaceChildren(); intro.hidden = !p.description; if (p.description) intro.append(linkify(p.description));
   $('#plView').style.setProperty('--c', p.color);
   $('.lessons', $('#plScenes')).classList.toggle('solo', !p.lessons.length);
   p.lessons.forEach((l, i) => {
@@ -964,7 +984,7 @@ function lessonForm(l) {
       el('div', { class: 'g2' }, fld('Titre de la scène', f.title), fld('Plateau', f.plateau_id), fld('N° de la scène', f.pos)),
       el('div', { class: 'g2' }, fld('Vidéo (lien, ou « storage:… » après envoi)', f.video_url), el('span'), el('label', { class: 'chk', style: 'align-self:end' }, f.published, 'Publiée')),
       up.node,
-      fld('Texte de la scène', f.body),
+      fld('Texte de la scène (pour un bouton-lien écris : [Ouvrir Studio Capture](https://…) )', f.body),
       el('div', { class: 'row' }, save, del)));
   return d;
 }
@@ -1428,10 +1448,59 @@ function renderPlateauAdmin() {
   const box = $('#plAdmin'); box.replaceChildren();
   state.plRows.forEach(p => box.append(plateauForm(p)));
 }
-const plateauForm = (p) => simpleForm('plateau', p, [
-  ['emoji', 'Emoji', 'text'], ['name', 'Nom du plateau (ex. Studio Capture)', 'text'],
-  ['category', 'Catégorie (même nom = même rubrique sur la page d’accueil)', 'text'], ['pos', 'Ordre', 'number']
-], 'plateaux', 'name', { emoji: '🎬', category: (state.plRows[state.plRows.length - 1] || {}).category || 'Général', pos: (state.plRows.length ? Math.max(...state.plRows.map(r => r.pos)) + 1 : 1) });
+const plateauForm = (p) => {
+  const d = simpleForm('plateau', p, [
+    ['emoji', 'Emoji', 'text'], ['name', 'Nom du plateau (ex. Studio Capture)', 'text'],
+    ['category', 'Catégorie (même nom = même rubrique sur la page d’accueil)', 'text'], ['pos', 'Ordre', 'number'],
+    ['tagline', 'Phrase courte (affichée sur la vignette)', 'text'],
+    ['description', 'Texte du plateau (affiché aux membres au-dessus des vidéos ; bouton-lien : [Nom](https://…) )', 'textarea']
+  ], 'plateaux', 'name', { emoji: '🎬', category: (state.plRows[state.plRows.length - 1] || {}).category || 'Général', pos: (state.plRows.length ? Math.max(...state.plRows.map(r => r.pos)) + 1 : 1) });
+  d.querySelector('.edf').prepend(coverField(p));
+  return d;
+};
+function coverField(p) {
+  const wrap = el('div', {});
+  wrap.append(el('label', {}, 'Photo de la vignette'));
+  if (!p.id) { wrap.append(el('small', { style: 'color:var(--mu)' }, 'Enregistre d’abord le plateau, puis ajoute sa photo.')); return wrap; }
+  const prev = el('img', { style: 'max-width:200px;border-radius:10px;display:' + (p.image_url ? 'block' : 'none') + ';margin:6px 0', src: p.image_url || '' });
+  const file = el('input', { type: 'file', accept: 'image/*' });
+  const rm = el('button', { class: 'btn2 sm', type: 'button', style: 'margin-left:8px' }, 'Retirer la photo');
+  const msg = el('small', { style: 'display:block;color:var(--mu)' });
+  const setUrl = async (url) => {
+    const { error } = await sb.from('plateaux').update({ image_url: url }).eq('id', p.id);
+    if (error) { msg.textContent = 'Erreur : ' + frErr(error); return false; }
+    p.image_url = url; prev.src = url || ''; prev.style.display = url ? 'block' : 'none'; return true;
+  };
+  file.addEventListener('change', async () => {
+    const f = file.files[0]; if (!f) return;
+    msg.textContent = 'Envoi de la photo…';
+    try {
+      const blob = await resizeImage(f, 900);
+      const path = p.id + '-' + Date.now() + '.jpg';
+      const up = await sb.storage.from('covers').upload(path, blob, { contentType: 'image/jpeg', upsert: true });
+      if (up.error) throw up.error;
+      const url = sb.storage.from('covers').getPublicUrl(path).data.publicUrl;
+      if (await setUrl(url)) { msg.textContent = 'Photo enregistrée ✓'; await loadLessons(); renderPlateaux(); }
+    } catch (err) { msg.textContent = 'Erreur : ' + frErr(err); }
+    file.value = '';
+  });
+  rm.addEventListener('click', async () => { if (await setUrl(null)) { msg.textContent = 'Photo retirée.'; await loadLessons(); renderPlateaux(); } });
+  wrap.append(prev, file, rm, msg);
+  return wrap;
+}
+function resizeImage(file, max) {
+  return new Promise((ok, no) => {
+    const img = new Image(), u = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(u); c.toBlob(b => b ? ok(b) : no(new Error('Image illisible')), 'image/jpeg', 0.85);
+    };
+    img.onerror = () => { URL.revokeObjectURL(u); no(new Error('Image illisible (format non pris en charge)')); };
+    img.src = u;
+  });
+}
 $('#plNew').addEventListener('click', () => { const f = plateauForm({}); $('#plAdmin').append(f); f.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
 
 
@@ -1686,27 +1755,37 @@ const pushOk = () => 'serviceWorker' in navigator && 'PushManager' in window && 
 const isStandalone = () => window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
 function b64ToU8(b) { const p = '='.repeat((4 - b.length % 4) % 4), s = atob((b + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...s].map(c => c.charCodeAt(0))); }
+async function getReg() {
+  let r = await navigator.serviceWorker.getRegistration();
+  if (!r) r = await navigator.serviceWorker.register('sw.js');
+  if (!r.active) await Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error('Le service de l’appli ne démarre pas : ferme et rouvre l’appli.')), 6000))]);
+  return r;
+}
 async function refreshNotifBar() {
   const bar = $('#notifBar'), btn = $('#notifBtn'), hint = $('#notifHint');
   bar.hidden = true;
-  if (!CONFIG.VAPID_PUBLIC_KEY || location.protocol !== 'https:') return;
+  if (location.protocol !== 'https:') return;
+  const say = (t, showBtn) => { hint.textContent = t; btn.hidden = !showBtn; bar.hidden = false; };
+  if (!CONFIG.VAPID_PUBLIC_KEY) { say('Clé de notification manquante dans le site.', false); return; }
   if (!pushOk()) {
-    if (isIOS() && !isStandalone()) { hint.textContent = "Sur iPhone : installe d'abord l'appli (Partager → Sur l'écran d'accueil), ouvre-la depuis l'icône, puis active les notifications ici."; btn.hidden = true; bar.hidden = false; }
+    say(isIOS() && !isStandalone()
+      ? "Sur iPhone : installe d'abord l'appli (Partager → Sur l'écran d'accueil), ouvre-la depuis l'icône, puis active les notifications ici."
+      : "Ce téléphone ou cette fenêtre ne permet pas les notifications.", false);
     return;
   }
-  if (Notification.permission === 'denied') return;
+  if (Notification.permission === 'denied') { say('Notifications bloquées : Réglages du téléphone → Notifications → Studio IRL → Autoriser.', false); return; }
   try {
-    const reg = await navigator.serviceWorker.ready;
-    if (await reg.pushManager.getSubscription() && Notification.permission === 'granted') return;
-  } catch (e) { return; }
-  hint.textContent = 'Un petit bip quand Marie publie une annonce importante.'; btn.hidden = false; bar.hidden = false;
+    const reg = await getReg();
+    if (Notification.permission === 'granted' && await reg.pushManager.getSubscription()) return;
+  } catch (e) {}
+  say('Un petit bip quand Marie publie une annonce importante.', true);
 }
 $('#notifBtn').addEventListener('click', async () => {
   const btn = $('#notifBtn'); btn.disabled = true;
   try {
     const perm = await Notification.requestPermission();
     if (perm !== 'granted') { toast('Notifications refusées : tu peux les réactiver dans les réglages du téléphone.'); btn.disabled = false; return; }
-    const reg = await navigator.serviceWorker.ready;
+    const reg = await getReg();
     let sub = await reg.pushManager.getSubscription();
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(CONFIG.VAPID_PUBLIC_KEY) });
     const j = sub.toJSON();
