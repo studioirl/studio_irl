@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Studio Diaporama</title>
+<style>
+:root{--bg:#0f0f14;--card:#1a1a23;--line:#2b2b38;--txt:#f2f2f7;--mut:#9a9aae;--acc:#a855f7;--acc2:#ec4899}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:16px 16px 48px}
+.wrap{max-width:560px;margin:0 auto}
+h1{font-size:26px;margin:8px 0 2px}
+.sub{color:var(--mut);font-size:14px;margin-bottom:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+.card h2{font-size:16px;margin:0 0 12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:12px;padding:13px 16px;font-size:15px;font-weight:600;color:#fff;background:linear-gradient(135deg,var(--acc),var(--acc2));cursor:pointer;width:100%}
+.btn.sec{background:#2b2b38}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0}
+.row label{font-size:14px;flex:1}
+.row .val{color:var(--mut);font-size:13px;min-width:44px;text-align:right}
+.row input[type=range]{flex:1.4;accent-color:var(--acc)}
+select{background:#2b2b38;color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:9px;font-size:14px;flex:1.4}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.th{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:#000}
+.th img{width:100%;height:100%;object-fit:cover;display:block}
+.th .n{position:absolute;top:4px;left:4px;background:rgba(0,0,0,.65);border-radius:8px;font-size:11px;padding:2px 6px}
+.th .ctl{position:absolute;left:0;right:0;bottom:0;display:flex;background:rgba(0,0,0,.65)}
+.th .ctl button{flex:1;border:0;background:none;color:#fff;padding:7px 0;font-size:14px;cursor:pointer}
+.th .ctl button:disabled{opacity:.3}
+.hint{color:var(--mut);font-size:13px;margin-top:8px;line-height:1.4}
+.pv{display:flex;flex-direction:column;align-items:center;gap:10px}
+#cv{width:min(100%,270px);aspect-ratio:9/16;border-radius:14px;background:#000;border:1px solid var(--line)}
+.bar{height:8px;border-radius:6px;background:#2b2b38;overflow:hidden;margin-top:12px;display:none}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--acc2))}
+#status{font-size:14px;color:var(--mut);margin-top:10px;min-height:20px}
+#result{display:none;margin-top:14px}
+#result video{width:min(100%,270px);aspect-ratio:9/16;border-radius:14px;background:#000;display:block;margin:0 auto 12px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.file{display:none}
+.mus{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;color:var(--mut)}
+.mus span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mus button{background:#2b2b38;color:#fff;border:0;border-radius:8px;padding:6px 10px;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Studio Diaporama</h1>
+  <div class="sub">Tes photos en vidéo, prête pour Instagram. 100 % gratuit, tout se passe sur ton téléphone.</div>
+
+  <div class="card">
+    <h2>1. Tes photos</h2>
+    <input id="files" class="file" type="file" accept="image/*" multiple>
+    <button class="btn" id="add">+ Ajouter des photos</button>
+    <div class="grid" id="grid"></div>
+    <div class="hint" id="count">Aucune photo pour l'instant.</div>
+  </div>
+
+  <div class="card">
+    <h2>2. Réglages</h2>
+    <div class="row"><label for="dur">Durée par photo</label><input id="dur" type="range" min="1" max="10" step="0.5" value="3"><span class="val" id="durV">3 s</span></div>
+    <div class="row"><label for="tr">Durée de la transition</label><input id="tr" type="range" min="0" max="1.5" step="0.1" value="0.6"><span class="val" id="trV">0,6 s</span></div>
+    <div class="row"><label for="type">Transition</label>
+      <select id="type"><option value="fade">Fondu</option><option value="slide">Glissement</option><option value="zoom">Zoom</option></select></div>
+    <div class="row"><label for="fit">Cadrage</label>
+      <select id="fit"><option value="cover">Remplir l'écran</option><option value="contain">Photo entière (fond flou)</option></select></div>
+    <div class="row"><label for="kb">Zoom lent sur chaque photo</label><input id="kb" type="checkbox" checked></div>
+    <div class="row" style="display:block">
+      <label>Musique (optionnel)</label>
+      <input id="music" class="file" type="file" accept="audio/*">
+      <button class="btn sec" id="musicBtn" style="margin-top:8px">♪ Choisir une musique</button>
+      <div class="mus" id="musInfo" style="display:none"><span id="musName"></span><button id="musDel">Retirer</button></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>3. Aperçu</h2>
+    <div class="pv">
+      <canvas id="cv"></canvas>
+      <input id="scrub" type="range" min="0" max="1" step="0.01" value="0" style="width:min(100%,270px);accent-color:var(--acc)">
+      <div class="hint" id="total"></div>
+      <button class="btn sec" id="play" style="width:min(100%,270px)">▶ Aperçu</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>4. Créer la vidéo</h2>
+    <button class="btn" id="export" disabled>Créer la vidéo</button>
+    <div class="bar" id="bar"><i id="barI"></i></div>
+    <div id="status"></div>
+    <div id="result">
+      <video id="outV" controls playsinline></video>
+      <div class="two">
+        <button class="btn" id="share">Enregistrer / Partager</button>
+        <button class="btn sec" id="dl">Télécharger</button>
+      </div>
+      <div class="hint">Sur iPhone et Android, « Enregistrer / Partager » ouvre le menu pour sauvegarder la vidéo dans ta galerie ou l'envoyer directement sur Instagram.</div>
+    </div>
+    <div class="hint">Garde cette page ouverte et l'écran allumé pendant la création : la vidéo se fabrique en temps réel (autant de secondes que la durée du diaporama).</div>
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const W = 1080, H = 1920, MAXS = 1800;
+const canvas = $('#cv'); canvas.width = W; canvas.height = H;
+const ctx = canvas.getContext('2d');
+
+let items = [], audioBuf = null, ac = null;
+let busy = false, playing = false, rafId = 0, curT = 0, pvSrc = null;
+let outBlob = null, outName = 'diaporama.mp4';
+
+const getAC = () => (ac = ac || new (window.AudioContext || window.webkitAudioContext)());
+const fmt = n => String(n).replace('.', ',');
+
+function cfg() {
+  return { dur: +$('#dur').value, tr: +$('#tr').value, type: $('#type').value, kb: $('#kb').checked, fit: $('#fit').value };
+}
+function timeline() {
+  const c = cfg(), n = items.length;
+  let tr = n < 2 ? 0 : Math.min(c.tr, c.dur * 0.5);
+  return { ...c, tr, n, total: n ? n * c.dur - (n - 1) * tr : 0 };
+}
+
+/* ---------- Chargement des photos ---------- */
+async function loadImg(file) {
+  let bmp;
+  try { bmp = await createImageBitmap(file); }
+  catch (e) {
+    bmp = await new Promise((res, rej) => {
+      const im = new Image(); const u = URL.createObjectURL(file);
+      im.onload = () => res(im); im.onerror = rej; im.src = u;
+    });
+  }
+  const iw = bmp.naturalWidth || bmp.width, ih = bmp.naturalHeight || bmp.height;
+  const k = Math.min(1, MAXS / Math.max(iw, ih));
+  const c = document.createElement('canvas');
+  c.width = Math.round(iw * k); c.height = Math.round(ih * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  if (bmp.close) bmp.close();
+  const bg = document.createElement('canvas'); bg.width = 54; bg.height = 96;
+  const bx = bg.getContext('2d'), bs = Math.max(54 / c.width, 96 / c.height);
+  bx.drawImage(c, (54 - c.width * bs) / 2, (96 - c.height * bs) / 2, c.width * bs, c.height * bs);
+  const t = document.createElement('canvas'); t.width = t.height = 160;
+  const ts = Math.max(160 / c.width, 160 / c.height);
+  t.getContext('2d').drawImage(c, (160 - c.width * ts) / 2, (160 - c.height * ts) / 2, c.width * ts, c.height * ts);
+  return { img: c, bg, thumb: t.toDataURL('image/jpeg', 0.7), name: file.name };
+}
+
+$('#add').onclick = () => $('#files').click();
+$('#files').onchange = async e => {
+  const files = [...e.target.files]; e.target.value = '';
+  if (!files.length) return;
+  setStatus('Chargement des photos…');
+  let bad = 0;
+  for (const f of files) {
+    try { items.push(await loadImg(f)); } catch (err) { bad++; }
+  }
+  setStatus(bad ? bad + " photo(s) n'ont pas pu être lues (format non pris en charge)." : '');
+  clearResult(); renderList(); updateAll();
+};
+
+function renderList() {
+  const g = $('#grid'); g.innerHTML = '';
+  items.forEach((it, i) => {
+    const d = document.createElement('div'); d.className = 'th';
+    d.innerHTML = '<img alt=""><span class="n">' + (i + 1) + '</span><div class="ctl"><button data-a="l">◀</button><button data-a="x">✕</button><button data-a="r">▶</button></div>';
+    d.querySelector('img').src = it.thumb;
+    d.querySelector('[data-a=l]').disabled = i === 0;
+    d.querySelector('[data-a=r]').disabled = i === items.length - 1;
+    d.querySelectorAll('button').forEach(b => b.onclick = () => {
+      if (busy) return;
+      const a = b.dataset.a;
+      if (a === 'x') items.splice(i, 1);
+      else { const j = a === 'l' ? i - 1 : i + 1; [items[i], items[j]] = [items[j], items[i]]; }
+      clearResult(); renderList(); updateAll();
+    });
+    g.appendChild(d);
+  });
+  $('#count').textContent = items.length ? items.length + " photo(s). Utilise ◀ ▶ pour changer l'ordre." : "Aucune photo pour l'instant.";
+}
+
+/* ---------- Rendu ---------- */
+function drawSlide(it, alpha, ox, scale) {
+  const { fit } = cfg();
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(ox, 0);
+  ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+  const iw = it.img.width, ih = it.img.height;
+  if (fit === 'contain') {
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(it.bg, 0, 0, W, H);
+    ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fillRect(0, 0, W, H);
+  }
+  const base = fit === 'cover' ? Math.max(W / iw, H / ih) : Math.min(W / iw, H / ih);
+  const s = base * scale, dw = iw * s, dh = ih * s;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(it.img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+  ctx.restore();
+}
+
+function render(t) {
+  const T = timeline();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  if (!T.n) {
+    ctx.fillStyle = '#6b6b80'; ctx.font = 'bold 56px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('Ajoute des photos', W / 2, H / 2);
+    return;
+  }
+  t = Math.max(0, Math.min(t, T.total - 0.001));
+  for (let i = 0; i < T.n; i++) {
+    const s = i * (T.dur - T.tr), local = t - s;
+    if (local < 0 || local > T.dur) continue;
+    let scale = T.kb ? 1 + 0.08 * (local / T.dur) : 1, alpha = 1, ox = 0;
+    if (i > 0 && T.tr > 0 && local < T.tr) {
+      let q = local / T.tr; q = q * q * (3 - 2 * q);
+      if (T.type === 'slide') ox = (1 - q) * W;
+      else if (T.type === 'zoom') { alpha = q; scale *= 1 + (1 - q) * 0.25; }
+      else alpha = q;
+    }
+    drawSlide(items[i], alpha, ox, scale);
+  }
+}
+
+function updateAll() {
+  const T = timeline();
+  $('#durV').textContent = fmt(T.dur) + ' s';
+  $('#trV').textContent = fmt(+$('#tr').value) + ' s';
+  $('#total').textContent = T.n ? 'Durée totale : ' + fmt(T.total.toFixed(1)) + ' s' : '';
+  $('#scrub').max = T.total || 1;
+  if (!playing) { curT = Math.min(curT, T.total); $('#scrub').value = curT; render(curT); }
+  $('#export').disabled = !T.n || busy;
+}
+['dur', 'tr', 'type', 'fit', 'kb'].forEach(id => $('#' + id).addEventListener('input', () => { clearResult(); updateAll(); }));
+
+/* ---------- Musique ---------- */
+$('#musicBtn').onclick = () => $('#music').click();
+$('#music').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try {
+    const buf = await f.arrayBuffer();
+    audioBuf = await getAC().decodeAudioData(buf);
+    $('#musName').textContent = f.name; $('#musInfo').style.display = 'flex';
+    clearResult();
+  } catch (err) { audioBuf = null; setStatus("Cette musique n'a pas pu être lue."); }
+};
+$('#musDel').onclick = () => { audioBuf = null; $('#musInfo').style.display = 'none'; clearResult(); };
+
+function playAudio(a, dest, total, offset = 0) {
+  const src = a.createBufferSource(); src.buffer = audioBuf; src.loop = true;
+  const g = a.createGain(), now = a.currentTime, remain = total - offset;
+  g.gain.setValueAtTime(1, now);
+  if (remain > 1.6) { g.gain.setValueAtTime(1, now + remain - 1.5); g.gain.linearRampToValueAtTime(0, now + remain); }
+  src.connect(g); g.connect(dest);
+  src.start(now, offset % audioBuf.duration);
+  return src;
+}
+
+/* ---------- Aperçu ---------- */
+function stopPlay() {
+  playing = false; cancelAnimationFrame(rafId);
+  if (pvSrc) { try { pvSrc.stop(); } catch (e) {} pvSrc = null; }
+  $('#play').textContent = '▶ Aperçu';
+}
+$('#play').onclick = () => {
+  if (busy) return;
+  if (playing) { stopPlay(); return; }
+  const T = timeline(); if (!T.n) return;
+  if (curT >= T.total - 0.05) curT = 0;
+  playing = true; $('#play').textContent = '⏸ Pause';
+  if (audioBuf) { const a = getAC(); a.resume(); pvSrc = playAudio(a, a.destination, T.total, curT); }
+  const t0 = performance.now() - curT * 1000;
+  const tick = () => {
+    if (!playing) return;
+    curT = (performance.now() - t0) / 1000;
+    if (curT >= T.total) { stopPlay(); curT = 0; $('#scrub').value = 0; render(0); return; }
+    render(curT); $('#scrub').value = curT;
+    rafId = requestAnimationFrame(tick);
+  };
+  tick();
+};
+$('#scrub').oninput = e => { stopPlay(); curT = +e.target.value; render(curT); };
+
+/* ---------- Export ---------- */
+function setStatus(m) { $('#status').textContent = m; }
+function clearResult() {
+  $('#result').style.display = 'none'; outBlob = null;
+  const v = $('#outV'); if (v.src) { URL.revokeObjectURL(v.src); v.removeAttribute('src'); }
+}
+function pickMime() {
+  const list = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/mp4',
+    'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+  return list.find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || '';
+}
+function loadScript(src) {
+  return new Promise((res, rej) => {
+    const s = document.createElement('script'); s.src = src; s.onload = res;
+    s.onerror = () => rej(new Error('Chargement impossible : ' + src)); document.head.appendChild(s);
+  });
+}
+async function toBlobURL(url, type) {
+  const r = await fetch(url); if (!r.ok) throw new Error('Téléchargement impossible');
+  return URL.createObjectURL(new Blob([await r.blob()], { type }));
+}
+async function convertToMp4(blob) {
+  const base = 'https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/umd';
+  const core = 'https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd';
+  if (!window.FFmpegWASM) await loadScript(base + '/ffmpeg.js');
+  const ff = new FFmpegWASM.FFmpeg();
+  ff.on('progress', ({ progress }) => setStatus('Conversion en MP4… ' + Math.round(Math.max(0, Math.min(1, progress)) * 100) + ' %'));
+  await ff.load({
+    classWorkerURL: await toBlobURL(base + '/814.ffmpeg.js', 'text/javascript'),
+    coreURL: await toBlobURL(core + '/ffmpeg-core.js', 'text/javascript'),
+    wasmURL: await toBlobURL(core + '/ffmpeg-core.wasm', 'application/wasm')
+  });
+  await ff.writeFile('in.webm', new Uint8Array(await blob.arrayBuffer()));
+  await ff.exec(['-i', 'in.webm', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-r', '30', '-c:a', 'aac', '-movflags', '+faststart', 'out.mp4']);
+  const out = await ff.readFile('out.mp4');
+  return new Blob([out.buffer], { type: 'video/mp4' });
+}
+
+$('#export').onclick = async () => {
+  const T = timeline(); if (!T.n || busy) return;
+  if (!window.MediaRecorder || !canvas.captureStream) { setStatus('Ton navigateur ne permet pas de créer la vidéo. Essaie avec Chrome (Android) ou Safari à jour (iPhone).'); return; }
+  stopPlay(); clearResult(); busy = true; $('#export').disabled = true; $('#add').disabled = true;
+  $('#bar').style.display = 'block'; $('#barI').style.width = '0%';
+  let wl = null; try { wl = await navigator.wakeLock.request('screen'); } catch (e) {}
+  let src = null;
+  try {
+    const stream = canvas.captureStream(30);
+    let dest = null;
+    if (audioBuf) {
+      const a = getAC(); await a.resume(); dest = a.createMediaStreamDestination();
+      stream.addTrack(dest.stream.getAudioTracks()[0]);
+    }
+    const mime = pickMime();
+    const rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 8000000 } : {});
+    const chunks = [];
+    rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    const done = new Promise(r => rec.onstop = r);
+    const tail = 0.3, full = T.total + tail;
+    render(0); rec.start(500);
+    if (dest) src = playAudio(getAC(), dest, full);
+    const t0 = performance.now();
+    await new Promise(res => {
+      const tick = () => {
+        const t = (performance.now() - t0) / 1000;
+        render(Math.min(t, T.total));
+        $('#barI').style.width = Math.min(100, t / full * 100) + '%';
+        setStatus('Création de la vidéo… ' + Math.min(Math.round(t), Math.round(full)) + ' / ' + Math.round(full) + ' s');
+        if (t >= full) return res();
+        requestAnimationFrame(tick);
+      };
+      tick();
+    });
+    rec.stop(); await done;
+    if (src) { try { src.stop(); } catch (e) {} }
+    const type = (rec.mimeType || mime || 'video/webm').split(';')[0];
+    let blob = new Blob(chunks, { type });
+    if (type.includes('mp4')) outName = 'diaporama.mp4';
+    else {
+      setStatus("Conversion en MP4… (première fois : téléchargement de l'outil, ~30 Mo)");
+      try { blob = await convertToMp4(blob); outName = 'diaporama.mp4'; }
+      catch (err) { outName = 'diaporama.webm'; setStatus('Conversion MP4 impossible ici : la vidéo est en WebM (' + err.message + ').'); }
+    }
+    outBlob = blob;
+    const v = $('#outV'); v.src = URL.createObjectURL(blob);
+    $('#result').style.display = 'block';
+    $('#barI').style.width = '100%';
+    if (outName.endsWith('.mp4')) setStatus("C'est prêt ! Ta vidéo est en MP4.");
+  } catch (err) {
+    setStatus('Erreur pendant la création : ' + (err && err.message ? err.message : err));
+  } finally {
+    if (src) { try { src.stop(); } catch (e) {} }
+    if (wl) { try { wl.release(); } catch (e) {} }
+    busy = false; $('#add').disabled = false; updateAll();
+  }
+};
+
+$('#dl').onclick = () => {
+  if (!outBlob) return;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(outBlob); a.download = outName;
+  document.body.appendChild(a); a.click(); a.remove();
+};
+$('#share').onclick = async () => {
+  if (!outBlob) return;
+  const file = new File([outBlob], outName, { type: outBlob.type });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  $('#dl').click();
+};
+
+renderList(); updateAll();
+</script>
+</body>
+</html>
