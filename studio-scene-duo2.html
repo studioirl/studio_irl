@@ -35,10 +35,11 @@ body { min-height: 100vh; background: radial-gradient(circle at top right, #0a19
 .splash-logo svg { width:24px; height:24px; color:var(--bg); }
 .splash-title { font-size:clamp(48px,10vw,72px); font-weight:900; text-transform:uppercase; font-style:italic; letter-spacing:-0.03em; line-height:0.9; color:white; text-shadow:0 0 20px rgba(255,255,255,0.2); margin-bottom:32px; }
 .splash-desc { font-size:16px; font-weight:300; color:var(--text2); line-height:1.7; font-style:italic; margin-bottom:48px; border-left:1px solid var(--border2); padding-left:20px; text-align:left; }
-.engine-selector { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:20px; }
+.engine-selector { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-bottom:20px; }
 .engine-btn { padding:16px 12px; border:1px solid var(--border2); border-radius:14px; background:rgba(255,255,255,0.04); cursor:pointer; font-family:'Inter',sans-serif; font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.1em; color:var(--text3); transition:all 0.2s; display:flex; flex-direction:column; align-items:center; gap:6px; }
 .engine-btn:hover { border-color:var(--border3); color:var(--text2); }
 .engine-btn.active-vertex { background:rgba(255,255,255,0.12); border-color:white; color:white; }
+.engine-btn.active-aistudio { background:rgba(59,130,246,0.12); border-color:rgb(59,130,246); color:rgb(147,197,253); }
 .engine-btn.active-kie { background:rgba(34,197,94,0.12); border-color:rgb(34,197,94); color:rgb(134,239,172); }
 .engine-btn .engine-sub { font-size:9px; opacity:0.6; font-weight:600; letter-spacing:0.05em; }
 .api-label { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.3em; color:var(--text3); margin-bottom:8px; text-align:left; }
@@ -211,6 +212,7 @@ body { min-height: 100vh; background: radial-gradient(circle at top right, #0a19
     <p class="api-label" style="margin-bottom:10px;">Moteur de generation (texte + image)</p>
     <div class="engine-selector">
       <button class="engine-btn active-vertex" id="btn-vertex" onclick="selectEngine('vertex')"><span>Vertex AI</span><span class="engine-sub">Cle AQ...</span></button>
+      <button class="engine-btn" id="btn-aistudio" onclick="selectEngine('aistudio')"><span>Google AI Studio</span><span class="engine-sub">Cle AIza...</span></button>
       <button class="engine-btn" id="btn-kie" onclick="selectEngine('kie')"><span>kie.ai</span><span class="engine-sub">Nano Banana 2</span></button>
     </div>
     <p class="api-label" id="keyLabel">Cle API Vertex AI (Express Mode)</p>
@@ -365,6 +367,7 @@ body { min-height: 100vh; background: radial-gradient(circle at top right, #0a19
 var MODEL_ANALYSIS = 'gemini-3.8-flash';
 var MODEL_IMAGE = 'gemini-3.1-flash-image';
 var API_KEY_VERTEX = '';
+var API_KEY_AISTUDIO = '';
 var API_KEY_KIE = '';
 var selectedEngine = 'vertex';
 var referenceImage = null;
@@ -406,11 +409,26 @@ function showSuccess(msg) {
   setTimeout(function() { box.style.display = 'none'; }, 3000);
 }
 
+// Requete Google : Vertex AI (Express Mode) ou Google AI Studio selon le moteur choisi
+function googleRequest(model) {
+  if (selectedEngine === 'aistudio') {
+    return {
+      url: 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': API_KEY_AISTUDIO }
+    };
+  }
+  return {
+    url: 'https://aiplatform.googleapis.com/v1/publishers/google/models/' + model + ':generateContent?key=' + encodeURIComponent(API_KEY_VERTEX),
+    headers: { 'Content-Type': 'application/json' }
+  };
+}
+
 async function vertexCall(model, contents, generationConfig) {
-  var url = 'https://aiplatform.googleapis.com/v1/publishers/google/models/' + model + ':generateContent?key=' + encodeURIComponent(API_KEY_VERTEX);
+  var gr = googleRequest(model);
+  var url = gr.url;
   var res = await fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: gr.headers,
     body: JSON.stringify({ contents: contents, generationConfig: generationConfig })
   });
   if (!res.ok) {
@@ -420,7 +438,7 @@ async function vertexCall(model, contents, generationConfig) {
   return res.json();
 }
 
-// kie.ai texte (Gemini 2.5 Flash via endpoint OpenAI-compatible) - meme cle que l'image kie.ai
+// kie.ai texte (Gemini 3.8 Flash via endpoint OpenAI-compatible) - meme cle que l'image kie.ai
 async function kieTextCall(parts) {
   var content = [];
   for (var i = 0; i < parts.length; i++) {
@@ -428,10 +446,10 @@ async function kieTextCall(parts) {
     if (p.text) content.push({ type: 'text', text: p.text });
     if (p.inlineData) content.push({ type: 'image_url', image_url: { url: 'data:' + p.inlineData.mimeType + ';base64,' + p.inlineData.data } });
   }
-  var res = await fetch('https://api.kie.ai/gemini-2.5-flash/v1/chat/completions', {
+  var res = await fetch('https://api.kie.ai/gemini-3-8-flash-openai/v1/chat/completions', {
     method: 'POST',
     headers: { 'Authorization': 'Bearer ' + API_KEY_KIE, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messages: [{ role: 'user', content: content }], stream: false, reasoning_effort: 'none', max_tokens: 4096 })
+    body: JSON.stringify({ messages: [{ role: 'user', content: content }], stream: false, reasoning_effort: 'low', max_tokens: 4096 })
   });
   var rawBody = await res.text();
   var d = {};
@@ -474,20 +492,21 @@ async function textCall(parts, generationConfig) {
 function selectEngine(engine) {
   selectedEngine = engine;
   document.getElementById('btn-vertex').className = 'engine-btn' + (engine === 'vertex' ? ' active-vertex' : '');
+  document.getElementById('btn-aistudio').className = 'engine-btn' + (engine === 'aistudio' ? ' active-aistudio' : '');
   document.getElementById('btn-kie').className = 'engine-btn' + (engine === 'kie' ? ' active-kie' : '');
-  document.getElementById('keyLabel').textContent = engine === 'kie' ? 'Cle API kie.ai' : 'Cle API Vertex AI (Express Mode)';
-  document.getElementById('apiKeyInput').placeholder = engine === 'kie' ? 'kie_...' : 'AQ...';
+  document.getElementById('keyLabel').textContent = engine === 'kie' ? 'Cle API kie.ai' : engine === 'aistudio' ? 'Cle API Google AI Studio' : 'Cle API Vertex AI (Express Mode)';
+  document.getElementById('apiKeyInput').placeholder = engine === 'kie' ? 'kie_...' : engine === 'aistudio' ? 'AIza...' : 'AQ...';
 }
 
 function enterApp() {
   var key = document.getElementById('apiKeyInput').value.trim();
   var errEl = document.getElementById('splash-error');
   if (!key) { errEl.textContent = 'Entrez votre cle API.'; errEl.style.display = 'block'; return; }
-  if (selectedEngine === 'kie') { API_KEY_KIE = key; } else { API_KEY_VERTEX = key; }
+  if (selectedEngine === 'kie') { API_KEY_KIE = key; } else if (selectedEngine === 'aistudio') { API_KEY_AISTUDIO = key; } else { API_KEY_VERTEX = key; }
   errEl.style.display = 'none';
   document.getElementById('splash').style.display = 'none';
   document.getElementById('app').classList.add('visible');
-  document.getElementById('engineLabel').textContent = selectedEngine === 'kie' ? 'kie.ai - Nano Banana 2' : 'Vertex AI - Gemini';
+  document.getElementById('engineLabel').textContent = selectedEngine === 'kie' ? 'kie.ai - Nano Banana 2' : selectedEngine === 'aistudio' ? 'Google AI Studio - Gemini' : 'Vertex AI - Gemini';
   document.getElementById('engineLabel').className = 'brand-engine' + (selectedEngine === 'kie' ? ' kie' : '');
 }
 document.getElementById('apiKeyInput').addEventListener('keydown', function(e) { if (e.key === 'Enter') enterApp(); });
@@ -711,8 +730,9 @@ async function renderPlanVertex(id) {
   var lastErr;
   for (var attempt = 0; attempt <= waitTimes.length; attempt++) {
     try {
-      var url = 'https://aiplatform.googleapis.com/v1/publishers/google/models/' + MODEL_IMAGE + ':generateContent?key=' + encodeURIComponent(API_KEY_VERTEX);
-      var res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      var gr = googleRequest(MODEL_IMAGE);
+      var url = gr.url;
+      var res = await fetch(url, { method: 'POST', headers: gr.headers, body: JSON.stringify(body) });
       if (!res.ok) {
         var d; try { d = await res.json(); } catch(e) {}
         throw new Error((d && d.error && d.error.message) || 'HTTP ' + res.status);
