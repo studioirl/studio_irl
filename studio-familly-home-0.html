@@ -245,6 +245,43 @@ details.sfh-plan>summary::-webkit-details-marker{display:none}
 .pl-fi img{width:74px;height:98px;object-fit:cover;border-radius:10px;border:1px solid var(--border2);display:block}
 .pl-fi div{font-size:8px;line-height:1.25;color:var(--text2);margin-top:3px;text-align:center}
 
+
+/* ===== PANORAMA ===== */
+#panoView{display:none;position:relative;z-index:5;min-height:100vh;background:var(--bg);padding:12px 12px 60px;color:var(--text)}
+.pn-head{display:flex;align-items:center;justify-content:space-between;gap:8px;max-width:760px;margin:0 auto 12px}
+.pn-title{font-family:'Syne',sans-serif;font-size:15px;font-weight:800;letter-spacing:.08em;color:var(--text);text-align:center}
+.pn-title span{color:var(--accent)}
+.pn-wrap{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:12px;min-width:0}
+.pn-card{background:var(--glass);border:1px solid var(--border);border-radius:24px;padding:18px;min-width:0}
+.pn-h{font-family:'Syne',sans-serif;font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.12em;margin-bottom:10px;display:flex;align-items:center;gap:10px}
+.pn-n{color:var(--accent);font-size:11px}
+.pn-pills{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}
+.pn-pill{padding:8px 12px;border-radius:999px;border:1px solid var(--border2);background:rgba(255,255,255,.04);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--text2);cursor:pointer}
+.pn-pill.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.pn-badges{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.pn-badges span{font-size:9px;font-weight:700;letter-spacing:.1em;color:var(--text2);border:1px solid var(--border2);border-radius:999px;padding:5px 9px}
+.pn-gen{width:100%;padding:15px;font-size:12px;margin-top:6px}
+.pn-status{font-size:11px;line-height:1.5;color:var(--text2);margin:10px 0;min-height:14px}
+.pn-status.ok{color:#86efac}.pn-status.err{color:#fca5a5;font-weight:700}
+.pn-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.angle-card{background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:16px;padding:8px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.angle-stage{width:100%;border-radius:12px;overflow:hidden;background:#111;display:flex;align-items:center;justify-content:center}
+.angle-stage img{width:100%;height:100%;object-fit:cover;display:block}
+.angle-placeholder{font-size:10px;color:var(--text3);text-align:center;padding:10px}
+.angle-spin{width:26px;height:26px;border-radius:50%;border:3px solid var(--border2);border-top-color:var(--accent);animation:pnspin 1s linear infinite}
+@keyframes pnspin{to{transform:rotate(360deg)}}
+.angle-caption{display:flex;justify-content:space-between;gap:6px;font-size:10px;color:var(--text2)}
+.angle-status.ok{color:#86efac}.angle-status.err{color:#fca5a5}
+.pn-history{display:flex;gap:8px;overflow-x:auto;margin-top:12px;padding-bottom:6px}
+.pn-hthumb{width:64px;height:80px;object-fit:cover;border-radius:10px;border:1px solid var(--border2);cursor:pointer;flex:0 0 auto}
+@media(max-width:380px){.pn-grid{grid-template-columns:1fr}}
+
+/* Anti-débordement */
+.studio-main>*{min-width:0}
+details.sfh-plan{min-width:0;max-width:100%;box-sizing:border-box;overflow:hidden}
+.pl-pend div{overflow-wrap:anywhere}
+.sfh-input{box-sizing:border-box;max-width:100%}
+
 /* Live Photo */
 .output-panel .dl-btn{z-index:6}
 .live-main{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:pan-y;cursor:pointer}
@@ -317,6 +354,11 @@ function showModeGrid() {
           <h2 style="font-size:22px;font-family:'Syne',sans-serif;font-weight:800;text-transform:uppercase;color:white;margin-bottom:10px">Famille</h2>
           <button class="mode-card-btn">Entrer</button>
         </div>
+      </div>
+      <div class="mode-card" onclick="sfhPano.openFromSplash()" style="grid-column:1/-1;background:linear-gradient(135deg,#0f2a2a,#16213e);aspect-ratio:unset;position:relative;min-height:130px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:18px">
+        <h2 style="font-size:22px;font-family:'Syne',sans-serif;font-weight:800;text-transform:uppercase;color:white">🔭 Panorama</h2>
+        <div style="font-size:11px;color:rgba(255,255,255,.7);text-align:center;max-width:420px">Une pièce de ta maison sous 6 angles, décor et lumière verrouillés, avec tes personnes.</div>
+        <button class="mode-card-btn">Entrer</button>
       </div>
     </div>
     <div id="splashError" style="color:#fca5a5;font-size:11px;font-weight:700;margin-top:12px;display:none"></div>
@@ -1002,7 +1044,7 @@ async function callVertex(actionOverride,isFinalStep){
   const _c=window.__sfhCustom||null;
   const prompt=_c?_c.prompt:buildPrompt(actionOverride,isFinalStep);
   const parts=[];
-  parts.push({text:SYSTEM_PROMPT+'\n\n'+prompt});
+  parts.push({text:(_c&&_c.raw?'':SYSTEM_PROMPT+'\n\n')+prompt});
   if(_c){_c.images.forEach(im=>{if(im.label)parts.push({text:im.label});parts.push(makeImagePart(im.data));});}
   else{
   const _lock=state.lockRoom!==false&&!!state.roomImg;
@@ -1090,7 +1132,7 @@ async function callKie(actionOverride,isFinalStep){
     input:{
       prompt,
       aspect_ratio:state.aspectRatio,
-      resolution:'1K',
+      resolution:'4K',
       output_format:'jpg',
       image_input:imageUrls
     }
@@ -1475,18 +1517,21 @@ setInterval(()=>{
 async function addHistory(kind,frames,meta){
   try{
     await HOME.init;
-    const comp=[];for(const f of frames)comp.push({label:f.label||'',img:await compress(f.dataUrl,1280,.85)});
+    const comp=[];for(const f of frames)comp.push({label:f.label||'',img:await compress(f.dataUrl,1920,.9)});
     const item={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),ts:Date.now(),kind,room:(meta&&meta.room)||(state.room&&state.room.label)||'',engine:selectedEngine,frames:comp};
-    HOME.history.unshift(item);HOME.history=HOME.history.slice(0,HIST_MAX);
+    curHistId=item.id;HOME.history.unshift(item);HOME.history=HOME.history.slice(0,HIST_MAX);
     await saveHistory();renderHistory();
   }catch(e){}
 }
+let curHistId=null;
+async function attachClip(blob){const it=HOME.history.find(h=>h.id===curHistId);if(!it)return;it.clip=blob;await saveHistory();renderHistory();}
 function reopenHistory(id){
-  const it=HOME.history.find(h=>h.id===id);if(!it)return;
+  const it=HOME.history.find(h=>h.id===id);if(!it)return;curHistId=id;
   const fr=it.frames.map(f=>({label:f.label,dataUrl:f.img}));
   if(it.kind==='live'&&fr.length===3)showLive(fr,it.engine);
   else if(fr.length>1)showResultStoryboard(fr,it.engine);
   else showResult(fr[0].dataUrl,it.engine);
+  if(it.clip&&it.clip.size)showClipOverlay(it.clip);
   const p=$('#outputPanel');if(p&&p.scrollIntoView)p.scrollIntoView({behavior:'smooth',block:'start'});
 }
 function renderHistory(){
@@ -1497,7 +1542,7 @@ function renderHistory(){
   HOME.history.forEach(it=>{
     const d=el('div','sfh-hist-item');const idx=it.kind==='live'?1:it.frames.length-1;
     const im=el('img','th');im.src=it.frames[idx].img;d.appendChild(im);
-    const bd={live:'LIVE',story:'×'+it.frames.length,parcours:'🚪 ×'+it.frames.length}[it.kind];if(bd)d.appendChild(el('div','sfh-hist-badge',bd));
+    const bd={live:'LIVE',story:'×'+it.frames.length,parcours:'🚪 ×'+it.frames.length}[it.kind];if(bd||it.clip)d.appendChild(el('div','sfh-hist-badge',(bd||'')+(it.clip?' 🎞':'')));
     d.appendChild(el('div','sfh-hist-cap',(it.room?it.room+'<br>':'')+fmtDate(it.ts)));
     const x=el('button','sfh-hist-x','✕');x.type='button';x.onclick=async e=>{e.stopPropagation();HOME.history=HOME.history.filter(h=>h.id!==it.id);await saveHistory();renderHistory();};d.appendChild(x);
     d.onclick=()=>reopenHistory(it.id);g.appendChild(d);
@@ -1556,7 +1601,7 @@ function renderHome(){
 async function addPassage(f){
   try{
     const nm=(prompt('Nom de ce passage (ex. Porte salon → cuisine, Couloir des chambres) :','')||'').trim()||'Passage '+(HOME.passages.length+1);
-    const raw=await fileToDataURL(f);const r=await compress(raw,1024,.82);
+    const raw=await fileToDataURL(f);const r=await compress(raw,1600,.88);
     const ps={id:'ps'+Date.now(),label:nm.slice(0,40),img:r};HOME.passages.push(ps);await savePassages();toast(ps.label+' enregistré ✓');return ps;
   }catch(err){toast('Photo illisible, réessaie.');return null;}
 }
@@ -1570,7 +1615,7 @@ function roomTile(key,label,icon){
   inp.addEventListener('change',async e=>{
     const f=e.target.files[0];if(!f)return;
     try{
-      const raw=await fileToDataURL(f);const r=await compress(raw,1024,.82);
+      const raw=await fileToDataURL(f);const r=await compress(raw,1600,.88);
       HOME.rooms[key]=r;await saveRooms();
       if(key===storeKeyForCurrentRoom()){state.roomImg=r;roomImgSource='home';setRoomPreview(r);lastRoomImg=r;refreshRoomRow();}
       renderHome();renderPlan();toast(label+' enregistrée ✓');
@@ -1614,7 +1659,7 @@ function showLive(frames,engine){
   const pill=el('button','live-pill','<span class="dot"></span> LIVE');pill.type='button';panel.appendChild(pill);
   panel.appendChild(el('div','live-hint','Maintiens l\'image appuyée'));
   const cb=el('button','dl-btn live-clip-btn','🎞 Créer l\'animation');cb.type='button';panel.appendChild(cb);
-  cb.onclick=async()=>{cb.disabled=true;const lbl=cb.textContent;cb.textContent='Création…';try{showClipOverlay(await makeClip(frames));}catch(e){toast(e.message||'Création impossible');}finally{cb.disabled=false;cb.textContent=lbl;}};
+  cb.onclick=async()=>{cb.disabled=true;const lbl=cb.textContent;cb.textContent='Création…';try{const _b=await makeClip(frames);showClipOverlay(_b);attachClip(_b);}catch(e){toast(e.message||'Création impossible');}finally{cb.disabled=false;cb.textContent=lbl;}};
   frames.forEach(f=>{const i=new Image();i.src=f.dataUrl;});
   let token=0;
   const show=i=>{ghost.src=frames[i].dataUrl;ghost.style.opacity='1';};
@@ -1679,10 +1724,20 @@ function derivePending(){
 }
 const joinRoles=l=>l.length<=1?(l[0]||''):l.slice(0,-1).join(', ')+' et '+l[l.length-1];
 function tapRoom(key){
-  if(!PL.selected.size){plErr('Sélectionne d\'abord un personnage, puis touche la pièce.');return;}
+  if(!PL.selected.size){
+    const pd=derivePending();
+    if(pd.length){plErr('');pd.forEach(m=>m.ids.forEach(id=>{PL.positions[id]=key;}));renderPlan();return;}
+    plErr('Touche d\'abord un personnage (le rond en haut), puis la pièce où il va.');return;}
   plErr('');
   if(!PL.base)PL.base={...PL.positions};
-  PL.selected.forEach(id=>{PL.positions[id]=key;});
+  const ids=[...PL.selected];
+  if(ids.every(id=>!PL.positions[id])){
+    // 1er tap = pièce de départ, le personnage reste sélectionné pour le 2e tap (arrivée)
+    ids.forEach(id=>{PL.positions[id]=key;PL.base[id]=key;});
+    plErr('① Départ : '+roomLabelOf(key)+'. ② Touche maintenant la pièce d\'arrivée.');
+    renderPlan();return;
+  }
+  ids.forEach(id=>{PL.positions[id]=key;});
   PL.selected.clear();renderPlan();
 }
 function plErr(m){const e=$('#plErr');if(!e)return;e.textContent=m||'';e.classList.toggle('show',!!m);}
@@ -1698,7 +1753,7 @@ function renderPlan(){
     body.appendChild(el('div','sfh-note','Enregistre au moins <b>2 pièces</b> dans « Ma maison » pour jouer avec le plan : les personnages passeront d\'une pièce à l\'autre, image après image.'));
     const b=el('button','sfh-btn primary','🏡 Ouvrir Ma maison');b.type='button';b.onclick=openHome;body.appendChild(b);return;
   }
-  body.appendChild(el('div','sfh-note','① Touche un ou plusieurs personnages · ② touche la pièce où ils vont · ③ génère le passage et l\'arrivée.'));
+  body.appendChild(el('div','sfh-note','① Touche un ou plusieurs personnages · ② touche la pièce de départ, puis la pièce d\'arrivée · ③ génère le passage et l\'arrivée.'));
   // Personnages
   const tray=el('div','pl-tray');
   pawns.forEach(p=>{
@@ -1728,15 +1783,19 @@ function renderPlan(){
   if(pend.length){
     const pe=el('div','pl-pend');
     pend.forEach(m=>{const dv=el('div',null,'➜ '+joinRoles(m.ids.map(id=>(pawns.find(p=>p.id===id)||{}).label))+' : '+(m.from?roomLabelOf(m.from):'départ ?')+' → '+roomLabelOf(m.to));
+      const ld=el('div',null,'');ld.style.cssText='margin-top:6px;display:flex;align-items:center;gap:6px;font-size:10px;color:#c4b5fd';ld.appendChild(document.createTextNode('Va vers :'));
+      const sd=document.createElement('select');sd.className='sfh-input';sd.style.cssText='margin:0;padding:7px 9px;width:auto;flex:1;min-width:0';
+      rooms.forEach(r=>{const o=document.createElement('option');o.value=r.key;o.textContent=roomLabelOf(r.key);if(r.key===m.to)o.selected=true;sd.appendChild(o);});
+      sd.onchange=()=>{m.ids.forEach(id=>{PL.positions[id]=sd.value;});renderPlan();};ld.appendChild(sd);dv.appendChild(ld);
       const lb=el('div',null,'');lb.style.cssText='margin-top:6px;display:flex;align-items:center;gap:6px;font-size:10px;color:#c4b5fd';lb.appendChild(document.createTextNode('Part de :'));
-      const sl=document.createElement('select');sl.className='sfh-input';sl.style.cssText='margin:0;padding:7px 9px;width:auto;flex:1';
+      const sl=document.createElement('select');sl.className='sfh-input';sl.style.cssText='margin:0;padding:7px 9px;width:auto;flex:1;min-width:0';
       const o0=document.createElement('option');o0.value='';o0.textContent='— (apparaît directement) —';sl.appendChild(o0);
       rooms.forEach(r=>{if(r.key===m.to)return;const o=document.createElement('option');o.value=r.key;o.textContent=roomLabelOf(r.key);if(r.key===m.from)o.selected=true;sl.appendChild(o);});
       sl.onchange=()=>{if(!PL.base)PL.base={};m.ids.forEach(id=>{if(sl.value)PL.base[id]=sl.value;else delete PL.base[id];});renderPlan();};
       lb.appendChild(sl);dv.appendChild(lb);
       if(m.from){
         const l2=el('div',null,'');l2.style.cssText='margin-top:6px;display:flex;align-items:center;gap:6px;font-size:10px;color:#c4b5fd';l2.appendChild(document.createTextNode('Porte / couloir :'));
-        const s2=document.createElement('select');s2.className='sfh-input';s2.style.cssText='margin:0;padding:7px 9px;width:auto;flex:1';
+        const s2=document.createElement('select');s2.className='sfh-input';s2.style.cssText='margin:0;padding:7px 9px;width:auto;flex:1;min-width:0';
         const q0=document.createElement('option');q0.value='';q0.textContent='Générée par l\'IA';s2.appendChild(q0);
         const cur=passageFor(m.from,m.to);
         HOME.passages.forEach(q=>{const o=document.createElement('option');o.value=q.id;o.textContent=q.label;if(cur&&cur.id===q.id)o.selected=true;s2.appendChild(o);});
@@ -1787,23 +1846,23 @@ function planPrompts(kind,ctx){
   const lockENp=lk?'Room lock (absolute priority): furniture, objects, windows and doors exactly where they are in the attached room photos; nothing moves, nothing rotates, nothing is added or removed.'+lays.map(x=>'\nLayout — '+x).join(''):'';
   let fr,en;
   if(kind==='seuil'){
-    fr=['SCÈNE DE VIE CONTINUE DANS LA MAISON — PASSAGE ENTRE DEUX PIÈCES.',`${roles} quittent ${ctx.A.label} pour aller vers ${ctx.B.label} : on les voit franchir la porte ou l'ouverture qui relie les deux pièces, en mouvement.`,`DÉCOR : ${ctx.A.label} (photo jointe) au premier plan, ${ctx.B.label} (photo jointe) entrevue au fond. Reproduire les pièces à l'identique.`,ctx.ps?`PASSAGE : la scène se déroule exactement dans le lieu de la photo du passage jointe (porte, couloir) ; la reproduire à l'identique, ne rien inventer d'autre.`:'',lockFRp,...c.lines,contFr,notes].filter(Boolean).join('\n');
-    en=['Continuous home life scene — passage between two rooms.',`${rolesEn} leave ${ctx.A.label} heading to ${ctx.B.label}: we see them walking through the door or opening that connects the two rooms, in motion.`,`Setting: ${ctx.A.label} (photo attached) in the foreground, ${ctx.B.label} (photo attached) glimpsed in the background. Reproduce the rooms exactly.`,ctx.ps?'Passage: the scene takes place exactly in the place shown in the attached passage photo (door, hallway); reproduce it exactly, invent nothing else.':'',lockENp,contEn,notesEn,`Season: ${state.season}. Weather: ${state.weather}. Time of day: ${state.dayMoment}.`].filter(Boolean).join('\n');
+    fr=['SCÈNE DE VIE CONTINUE DANS LA MAISON — DÉPART VERS UNE AUTRE PIÈCE.',`${roles} quittent ${ctx.A.label} pour aller vers ${ctx.B.label} : on les voit en mouvement, bien visibles en plan moyen, en train de franchir une porte ou une ouverture de ce lieu.`,ctx.ps?`DÉCOR : exactement le lieu de la photo jointe (porte, couloir) ; la reproduire à l'identique, ne rien inventer d'autre.`:`DÉCOR : exactement le lieu de la photo jointe (${ctx.A.label}), reproduit à l'identique.`,`UNE SEULE photo d'UN SEUL lieu, d'un seul tenant : jamais de collage, jamais deux images superposées ou côte à côte, jamais deux pièces dans le même cadre.`,lockFRp,...c.lines,contFr,notes].filter(Boolean).join('\n');
+    en=['Continuous home life scene — leaving for another room.',`${rolesEn} leave ${ctx.A.label} heading to ${ctx.B.label}: we see them in motion, clearly visible in a medium shot, walking through a door or opening of this place.`,ctx.ps?'Setting: exactly the place shown in the attached photo (door, hallway); reproduce it exactly, invent nothing else.':`Setting: exactly the place shown in the attached photo (${ctx.A.label}), reproduced exactly.`,'ONE single photograph of ONE single place, in one piece: never a collage, never two images stacked or side by side, never two rooms in the same frame.',lockENp,contEn,notesEn,`Season: ${state.season}. Weather: ${state.weather}. Time of day: ${state.dayMoment}.`].filter(Boolean).join('\n');
   }else{
     const move=ctx.A?`${roles} viennent d'entrer dans cette pièce depuis ${ctx.A.label}.`:`${roles} se trouvent dans cette pièce.`;
     const moveEn=ctx.A?`${rolesEn} have just walked into this room from ${ctx.A.label}.`:`${rolesEn} are in this room.`;
-    fr=['SCÈNE DE VIE CONTINUE DANS LA MAISON — ARRIVÉE.',`PIÈCE : ${ctx.B.label} — reproduire à l'identique la photo de la pièce jointe (murs, meubles, objets, lumière).`,`DÉPLACEMENT : ${move}`,`DÉJÀ DANS LA PIÈCE : ${presentFr}`,PL.action?`ACTION : ${PL.action}`:'',lockFRp,...c.lines,c.angle,contFr,notes].filter(Boolean).join('\n');
-    en=['Continuous home life scene — arrival.',`Room: ${ctx.B.label} — reproduce the attached room photo exactly (walls, furniture, objects, light).`,`Movement: ${moveEn}`,`Already in the room: ${presentEn}`,PL.action?`Action: ${PL.action}`:'',lockENp,contEn,notesEn,`Season: ${state.season}. Weather: ${state.weather}. Time of day: ${state.dayMoment}.`].filter(Boolean).join('\n');
+    fr=['SCÈNE DE VIE CONTINUE DANS LA MAISON — ARRIVÉE.',`PIÈCE : ${ctx.B.label} — reproduire à l'identique la photo de la pièce jointe (murs, meubles, objets, lumière).`,`DÉPLACEMENT : ${move}`,`Les personnages sont bien visibles, en plan moyen, au premier plan de la pièce.`,`DÉJÀ DANS LA PIÈCE : ${presentFr}`,PL.action?`ACTION : ${PL.action}`:'',lockFRp,...c.lines,c.angle,contFr,notes].filter(Boolean).join('\n');
+    en=['Continuous home life scene — arrival.',`Room: ${ctx.B.label} — reproduce the attached room photo exactly (walls, furniture, objects, light).`,`Movement: ${moveEn}`,'The people are clearly visible, in a medium shot, in the foreground of the room.',`Already in the room: ${presentEn}`,PL.action?`Action: ${PL.action}`:'',lockENp,contEn,notesEn,`Season: ${state.season}. Weather: ${state.weather}. Time of day: ${state.dayMoment}.`].filter(Boolean).join('\n');
   }
   return {fr,en};
 }
 async function planImages(kind,ctx,prev){
   const imgs=[];
-  const pv=prev?await compress(prev,1024,.85):null;
+  const pv=prev?await compress(prev,1536,.9):null;
   if(kind==='seuil'){
-    imgs.push({data:HOME.rooms[ctx.A.key],label:'PHOTO DE LA PIÈCE DE DÉPART ('+ctx.A.label+') :'});
-    imgs.push({data:HOME.rooms[ctx.B.key],label:'PHOTO DE LA PIÈCE D\'ARRIVÉE ('+ctx.B.label+') :'});
-    const ps=passageFor(ctx.A.key,ctx.B.key);if(ps)imgs.push({data:ps.img,label:'PHOTO RÉELLE DU PASSAGE (porte / couloir) :'});
+    const ps=passageFor(ctx.A.key,ctx.B.key);
+    if(ps)imgs.push({data:ps.img,label:'PHOTO DU LIEU (porte / couloir) — la scène se passe exactement ici :'});
+    else imgs.push({data:HOME.rooms[ctx.A.key],label:'PHOTO DU LIEU ('+ctx.A.label+') — la scène se passe exactement ici :'});
   }else imgs.push({data:HOME.rooms[ctx.B.key],label:'PHOTO DE LA PIÈCE ('+ctx.B.label+') :'});
   if(pv)imgs.push({data:pv,label:'IMAGE PRÉCÉDENTE DU PARCOURS (continuité) :'});
   const people=kind==='seuil'?ctx.movers:[...ctx.movers,...ctx.present];
@@ -1835,7 +1894,14 @@ async function plGenerate(){
       }
     }
     showResultStoryboard(frames.map(f=>({label:f.label,dataUrl:f.dataUrl})),selectedEngine);
-    for(const f of frames){PL.timeline.push({id:Date.now()+Math.random(),kind:f.kind,label:f.kind==='seuil'?f.from+' → '+f.room:f.room,img:await compress(f.dataUrl,1280,.85)});}
+    if(frames.length>=2){const board=$('.dish-storyboard');if(board){
+      const bb=el('button','sfh-btn primary','🎞 Créer l\'animation du parcours');bb.type='button';bb.style.alignSelf='stretch';
+      bb.onclick=async()=>{bb.disabled=true;const t0=bb.textContent;bb.textContent='Création de la vidéo…';
+        try{const n=frames.length;const blob=await makeClip(frames.map(f=>({dataUrl:f.dataUrl})),{seq:frames.map((_,i)=>i),hold:frames.map(()=>1200),fade:450,ref:n-1});showClipOverlay(blob);attachClip(blob);}
+        catch(e){toast('Animation impossible : '+(e.message||e));}
+        bb.disabled=false;bb.textContent=t0;};
+      board.insertBefore(bb,board.firstChild);}}
+    for(const f of frames){PL.timeline.push({id:Date.now()+Math.random(),kind:f.kind,label:f.kind==='seuil'?f.from+' → '+f.room:f.room,img:await compress(f.dataUrl,1920,.9)});}
     PL.base=null;
     await addHistory('parcours',frames.map(f=>({label:f.label,dataUrl:f.dataUrl})),{room:pend.map(m=>(m.from?roomLabelOf(m.from)+' → ':'')+roomLabelOf(m.to)).join(' · ')});
   }catch(e){plErr(e.message||'Erreur de génération.');}
@@ -1895,10 +1961,72 @@ function pickMime(){
   const c=['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
   for(const m of c){try{if(MediaRecorder.isTypeSupported(m))return m;}catch(e){}}return '';
 }
-async function makeClip(frames){
+function renderClipAt(cx,w,h,imgs,seq,hold,fade,t){
+  const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
+  const last=seq.length-1;
+  const draw=(q,alpha,tt,H)=>{
+    const im=imgs[seq[q]];
+    const t0=H-(q>0?fade:0),dur=hold[q]+(q>0?fade:0)+(q<last?fade:0);
+    const p=ease((tt-t0)/dur);
+    const z=1+0.07*p,r=Math.max(w/im.naturalWidth,h/im.naturalHeight)*z;
+    const dw=im.naturalWidth*r,dh=im.naturalHeight*r;
+    const dx=(q%2?1:-1)*0.015*w*p;
+    cx.globalAlpha=alpha;cx.drawImage(im,(w-dw)/2+dx,(h-dh)/2,dw,dh);cx.globalAlpha=1;
+  };
+  cx.fillStyle='#000';cx.fillRect(0,0,w,h);
+  let H=0;
+  for(let q=0;q<=last;q++){
+    if(t<H+hold[q]){draw(q,1,t,H);return;}
+    if(q<last&&t<H+hold[q]+fade){draw(q,1,t,H);draw(q+1,ease((t-H-hold[q])/fade),t,H+hold[q]+fade);return;}
+    H+=hold[q]+fade;
+  }
+  draw(last,1,t,H-hold[last]-fade);
+}
+async function makeClipMp4(frames,opts){
+  // Encodage image par image (WebCodecs + mp4-muxer) : fiable sur iPhone, pas d'attente en temps réel
+  if(!window.VideoEncoder||!window.Mp4Muxer)throw new Error('no-webcodecs');
+  const imgs=await Promise.all(frames.map(f=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('Image illisible'));i.src=f.dataUrl;})));
+  const k=imgs[opts.ref!==undefined?opts.ref:1];let w=k.naturalWidth,h=k.naturalHeight;const sc=Math.min(1,1080/Math.max(w,h));
+  w=Math.max(2,Math.round(w*sc/2)*2);h=Math.max(2,Math.round(h*sc/2)*2);
+  let cfg=null;
+  for(const codec of ['avc1.640028','avc1.4d0028','avc1.42001f']){
+    const c={codec,width:w,height:h,bitrate:6000000,framerate:30};
+    try{const r=await VideoEncoder.isConfigSupported(c);if(r&&r.supported){cfg=c;break;}}catch(e){}
+  }
+  if(!cfg)throw new Error('no-h264');
+  const cv=document.createElement('canvas');cv.width=w;cv.height=h;const cx=cv.getContext('2d');
+  const drawFit=(im,a)=>{const r=Math.max(w/im.naturalWidth,h/im.naturalHeight);const dw=im.naturalWidth*r,dh=im.naturalHeight*r;cx.globalAlpha=a;cx.drawImage(im,(w-dw)/2,(h-dh)/2,dw,dh);cx.globalAlpha=1;};
+  const seq=opts.seq||[0,1,2,1],hold=opts.hold||[650,500,650,650],fade=opts.fade||260;
+  const total=hold.reduce((a,b)=>a+b,0)+fade*(seq.length-1);
+  const muxer=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:'avc',width:w,height:h},fastStart:'in-memory'});
+  let encErr=null;
+  const enc=new VideoEncoder({output:(chunk,meta)=>muxer.addVideoChunk(chunk,meta),error:e=>{encErr=e;}});
+  enc.configure(cfg);
+  const fps=30,n=Math.ceil(total/1000*fps)+1;
+  for(let i=0;i<n;i++){
+    renderClipAt(cx,w,h,imgs,seq,hold,fade,Math.min(total,i*1000/fps));
+    const vf=new VideoFrame(cv,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});
+    enc.encode(vf,{keyFrame:i%30===0});vf.close();
+    if(encErr)throw encErr;
+    if(enc.encodeQueueSize>8)await new Promise(r=>setTimeout(r,0));
+  }
+  await enc.flush();enc.close();
+  if(encErr)throw encErr;
+  muxer.finalize();
+  const blob=new Blob([muxer.target.buffer],{type:'video/mp4'});
+  if(!blob.size)throw new Error('vide');
+  return blob;
+}
+async function makeClip(frames,opts){opts=opts||{};
+  try{return await makeClipMp4(frames,opts);}catch(e){console.warn('mp4 webcodecs indisponible',e&&e.message||e);}
+  const blob=await makeClipRec(frames,opts);
+  if(!blob||!blob.size)throw new Error('La vidéo est vide : ton navigateur ne sait pas la créer. Utilise « Tout enregistrer » pour garder les images.');
+  return blob;
+}
+async function makeClipRec(frames,opts){opts=opts||{};
   if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream)throw new Error('Ce navigateur ne sait pas créer de vidéo.');
   const imgs=await Promise.all(frames.map(f=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('Image illisible'));i.src=f.dataUrl;})));
-  const k=imgs[1];let w=k.naturalWidth,h=k.naturalHeight;const sc=Math.min(1,1080/Math.max(w,h));
+  const k=imgs[opts.ref!==undefined?opts.ref:1];let w=k.naturalWidth,h=k.naturalHeight;const sc=Math.min(1,1080/Math.max(w,h));
   w=Math.max(2,Math.round(w*sc/2)*2);h=Math.max(2,Math.round(h*sc/2)*2);
   const cv=document.createElement('canvas');cv.width=w;cv.height=h;const cx=cv.getContext('2d');
   const drawFit=(im,a)=>{const r=Math.max(w/im.naturalWidth,h/im.naturalHeight);const dw=im.naturalWidth*r,dh=im.naturalHeight*r;cx.globalAlpha=a;cx.drawImage(im,(w-dw)/2,(h-dh)/2,dw,dh);cx.globalAlpha=1;};
@@ -1906,18 +2034,13 @@ async function makeClip(frames){
   const rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:8000000}:{videoBitsPerSecond:8000000});
   const chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
   const done=new Promise(res=>{rec.onstop=()=>res(new Blob(chunks,{type:(rec.mimeType||mime||'video/webm')}));});
-  const seq=[0,1,2,1],hold=[650,500,650,650],fade=260;
+  const seq=opts.seq||[0,1,2,1],hold=opts.hold||[650,500,650,650],fade=opts.fade||260;
   const total=hold.reduce((a,b)=>a+b,0)+fade*(seq.length-1);
-  drawFit(imgs[0],1);rec.start();
+  drawFit(imgs[0],1);rec.start(100);
   const t0=performance.now();
   await new Promise(res=>{
     (function tick(){
-      const t=performance.now()-t0;let acc=0,drawn=false;
-      for(let s=0;s<seq.length&&!drawn;s++){
-        if(t<acc+hold[s]){drawFit(imgs[seq[s]],1);drawn=true;break;}
-        acc+=hold[s];
-        if(s<seq.length-1){if(t<acc+fade){drawFit(imgs[seq[s]],1);drawFit(imgs[seq[s+1]],(t-acc)/fade);drawn=true;break;}acc+=fade;}
-      }
+      const t=performance.now()-t0;renderClipAt(cx,w,h,imgs,seq,hold,fade,Math.min(t,total));
       if(t>=total){drawFit(imgs[seq[seq.length-1]],1);res();return;}
       requestAnimationFrame(tick);
     })();
@@ -1953,6 +2076,7 @@ function injectUI(){
   // bouton nav app + header setup
   const nb=$('.nav-badges');
   if(nb&&!$('#sfhNavHome')){const b=el('button','back-btn','🏡 Ma maison');b.id='sfhNavHome';b.type='button';b.style.marginLeft='8px';b.onclick=openHome;nb.appendChild(b);}
+  if(nb&&!$('#sfhNavPano')){const b2=el('button','back-btn','🔭 Panorama');b2.id='sfhNavPano';b2.type='button';b2.style.marginLeft='8px';b2.onclick=()=>window.sfhPano.open('app');nb.appendChild(b2);}
   const sh=$('.setup-header');
   if(sh&&!$('#sfhSetupHome')){const sp=sh.lastElementChild;const b=el('button','back-btn','🏡 Ma maison');b.id='sfhSetupHome';b.type='button';b.onclick=openHome;if(sp&&sp.tagName==='DIV'&&!sp.className)sh.replaceChild(b,sp);else sh.appendChild(b);}
   // ligne photo pièce
@@ -2022,6 +2146,643 @@ window.showApp=function(){
   injectUI();applyStoredRoomPhoto();renderHistory();renderPlan();return r;
 };
 
+
+// ==================== MODE PANORAMA (2 en 1, relié à la maison) ====================
+(function(){
+"use strict";
+var P={roomImage:null,roomKey:'',roomLabel:'',people:[],format:'4:5',fileType:'png',includeInserts:false,generating:false,lastResults:[],mode:'auto',placeStay:true,results:[],angleList:[],ctxPromise:null,historyId:null,lockBrief:null,from:'splash'};
+var MAX_AVATARS=6;
+var DB_NAME='studio_panorama_db',DB_STORE='history';
+
+  var ANGLES = [
+    {
+      id:'principale',
+      label:'Vue principale',
+      camera:"Reprends exactement le point de vue et le cadrage de la photo originale : c'est la même image, la pièce ne bouge pas d'un millimètre.",
+      avatar:"Les personnes sont ajoutées dans cette image, à des endroits réels de la pièce visible (assises sur le canapé, debout près de la table, appuyées contre un mur...), jamais devant un fond différent."
+    },
+    {
+      id:'opposee',
+      label:'Mur opposé (180°)',
+      camera:"Le photographe reste au même endroit que sur la photo originale et pivote sur lui-même de 180° : il voit maintenant le mur et les éléments qui étaient dans son dos, dans la même pièce.",
+      avatar:"Les personnes se trouvent à cet endroit réel de la pièce, dans une action propre à cette zone, différente de la vue principale."
+    },
+    {
+      id:'horaire',
+      label:'Vue à 90° (sens horaire)',
+      camera:"Le photographe reste au même endroit que sur la photo originale et pivote de 90° vers la droite : il voit le mur latéral droit de la même pièce. Les éléments en bord de cadre de la photo originale doivent se retrouver à leur place.",
+      avatar:"Les personnes se trouvent à cet endroit réel de la pièce, dans une action propre à ce coin, différente des vues précédentes."
+    },
+    {
+      id:'antihoraire',
+      label:'Vue à 90° (sens antihoraire)',
+      camera:"Le photographe reste au même endroit que sur la photo originale et pivote de 90° vers la gauche : il voit le mur latéral gauche de la même pièce. Les éléments en bord de cadre de la photo originale doivent se retrouver à leur place.",
+      avatar:"Les personnes se trouvent à cet endroit réel de la pièce, dans une action propre à ce coin, différente des vues précédentes."
+    },
+    {
+      id:'ensemble',
+      label:"Angle large — vue d'ensemble",
+      camera:"Le photographe se place dans un coin de la pièce et cadre large pour montrer l'agencement complet de la même pièce, avec les meubles de la photo originale à leurs places.",
+      avatar:"Les personnes apparaissent plus petites, à des endroits réels de la pièce cohérents avec leur parcours dans les vues précédentes."
+    },
+    {
+      id:'hauteur',
+      label:'Vue en plongée (point haut)',
+      camera:"La caméra est positionnée en hauteur, en légère plongée, comme si elle regardait la même pièce depuis un angle haut du plafond, sans inventer d'architecture absente de la photo originale.",
+      avatar:"Les avatars sont visibles depuis cet angle surélevé, dans une posture et une action cohérentes avec cette perspective."
+    }
+  ];
+
+  var INSERT_ANGLES = [
+    {
+      id:'insert-mains',
+      label:'Plan de coupe — détail',
+      camera:"Gros plan serré sur un détail de la scène cohérent avec l'action en cours (mains, objet manipulé, détail du décor proche de l'avatar) — cadrage resserré façon insert de montage, jamais un plan large.",
+      avatar:"Le détail montré doit être directement lié à l'action que les avatars sont en train de faire dans la séquence — pas un élément choisi au hasard."
+    },
+    {
+      id:'insert-regard',
+      label:'Plan de coupe — ce qu\u2019elle regarde',
+      camera:"Plan resserré sur ce que l'avatar principal est en train de regarder ou d'observer dans la pièce à ce moment de la séquence — point de vue subjectif rapproché, cohérent avec sa position dans les autres vues.",
+      avatar:"Cadre uniquement l'objet ou la zone regardée, pas nécessairement l'avatar lui-même dans ce plan."
+    }
+  ];
+
+/* ---------------- Historique (même base que le studio Panorama autonome) ---------------- */
+function openDB(){
+  return new Promise(function(resolve,reject){
+    var req=indexedDB.open(DB_NAME,1);
+    req.onupgradeneeded=function(){var db=req.result;if(!db.objectStoreNames.contains(DB_STORE))db.createObjectStore(DB_STORE,{keyPath:'id',autoIncrement:true});};
+    req.onsuccess=function(){resolve(req.result);};
+    req.onerror=function(){reject(req.error);};
+  });
+}
+function saveToHistory(coverDataUrl,fullSet,id){
+  return openDB().then(function(db){
+    return new Promise(function(res){
+      var tx=db.transaction(DB_STORE,'readwrite');
+      var st=tx.objectStore(DB_STORE);
+      var obj={coverDataUrl:coverDataUrl,fullSet:fullSet,ts:Date.now()};
+      if(id)obj.id=id;
+      var newId=null;
+      var req=st.put(obj);
+      req.onsuccess=function(){newId=req.result;};
+      // on ne garde que les 12 derniers
+      var keys=st.getAllKeys();
+      keys.onsuccess=function(){var ks=keys.result||[];ks.slice(0,Math.max(0,ks.length-12)).forEach(function(k){st.delete(k);});};
+      tx.oncomplete=function(){res(newId);};
+      tx.onerror=function(){res(null);};
+    });
+  }).catch(function(e){console.warn('IndexedDB save failed',e);return null;});
+}
+function loadHistory(){
+  return openDB().then(function(db){
+    return new Promise(function(resolve){
+      var tx=db.transaction(DB_STORE,'readonly');
+      var items=[];
+      var req=tx.objectStore(DB_STORE).openCursor(null,'prev');
+      req.onsuccess=function(e){var c=e.target.result;if(c&&items.length<12){items.push(c.value);c.continue();}else resolve(items);};
+      req.onerror=function(){resolve(items);};
+    });
+  }).catch(function(){return [];});
+}
+function renderHistoryStrip(items){
+  var strip=$('#pn-history');if(!strip)return;strip.innerHTML='';
+  items.forEach(function(item){
+    var img=document.createElement('img');img.className='pn-hthumb';img.src=item.coverDataUrl;
+    img.title=new Date(item.ts).toLocaleString('fr-FR');
+    img.addEventListener('click',function(){if(item.fullSet)renderAngleResults(item.fullSet);});
+    strip.appendChild(img);
+  });
+}
+
+/* ---------------- Outils ---------------- */
+function setStatus(msg,type){var e=$('#pn-status');if(!e)return;e.textContent=msg||'';e.className='pn-status'+(type?' '+type:'');}
+function fatalError(msg){var e=new Error(msg);e.fatal=true;return e;}
+function dataUrlToBase64(dataUrl){
+  var parts=dataUrl.split(',');var m=parts[0].match(/data:(.*);base64/);
+  return {base64:parts[1],mime:m?m[1]:'image/png'};
+}
+function toDU(img){return 'data:'+img.mime+';base64,'+img.base64;}
+function ext(){return P.fileType==='jpeg'?'jpg':'png';}
+
+  function analyzeRoomLock(){
+    var key = (selectedEngine==='vertex') ? (state.apiKey||'').trim() : '';
+    if(!key || !P.roomImage) return Promise.resolve(null);
+
+    var model = 'gemini-2.5-flash';
+    var url = 'https://aiplatform.googleapis.com/v1/publishers/google/models/' + model + ':generateContent';
+    var prompt = "Observe cette photo de pièce et décris en français, en une fiche courte et factuelle (12 lignes maximum, pas de markdown, pas de titres) : 0) le plan de la pièce vu depuis l'endroit où la photo a été prise : ce qu'il y a sur le mur de face, sur le mur de gauche, sur le mur de droite, la position de chaque meuble (gauche/centre/droite, proche/loin) et ce qui se trouve probablement derrière le photographe d'après les indices visibles ; 1) le moment de la journée et la qualité de lumière exacte (ex: fin d'après-midi, lumière chaude rasante venant de la gauche) ; 2) la liste des meubles et éléments de décor clairement visibles (sans en inventer) ; 3) le style architectural et les matériaux dominants. Cette fiche servira de référence stricte pour générer d'autres angles de la même pièce sans jamais changer la lumière ni ajouter/supprimer de mobilier.";
+
+    var body = {
+      contents: [{ role:'user', parts:[
+        { inlineData: { data: P.roomImage.base64, mimeType: P.roomImage.mime } },
+        { text: prompt }
+      ]}]
+    };
+
+    return fetch(url, {
+      method:'POST',
+      headers:{ 'Content-Type':'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify(body)
+    }).then(function(res){
+      return res.json().catch(function(){ return {}; });
+    }).then(function(data){
+      var candidate = data && data.candidates && data.candidates[0];
+      var parts = candidate && candidate.content && candidate.content.parts;
+      var text = parts && parts[0] && parts[0].text;
+      return text ? text.trim() : null;
+    }).catch(function(e){
+      console.warn('Analyse de cohérence indisponible', e);
+      return null;
+    });
+  }
+
+  function buildSystemPrompt(angleDef, scenario, hasAvatar, avatarCount, lockBrief, hasContinuityImage, index, total){
+    var lines = [];
+    lines.push("Tu es un moteur de composition photographique ultra-réaliste. Tu reçois une image de référence d'une pièce (vue globale, faisant foi pour la géométrie et le décor)" + (hasAvatar ? (", ainsi que " + avatarCount + " image(s) de référence de personnage(s) (faisant foi pour l'identité de chacun).") : ".") + " Tu dois produire UNE SEULE image de la MÊME pièce, prise par un photographe qui se déplace à l'intérieur de cette pièce : seule la caméra change d'angle, jamais le lieu" + (hasAvatar ? ". Les personnes sont placées DANS la pièce, à des endroits réels (sur ses meubles, dans ses espaces), jamais sur un fond différent." : ", sans aucun personnage.") );
+
+    lines.push("");
+    lines.push("RÔLE DES IMAGES FOURNIES : l'image 1 est la photo ORIGINALE de la pièce, c'est l'unique autorité pour le décor." + (hasAvatar ? (" Les images 2 à " + (1 + avatarCount) + " sont les références d'identité des personnes.") : "") + (hasContinuityImage ? (" La dernière image est la vue précédente de la série : elle sert uniquement à retrouver les objets, traces de vie et personnages, jamais le décor.") : ""));
+    lines.push("FIDÉLITÉ À LA PIÈCE : ne réinvente pas la pièce. Tourne seulement la caméra dans CETTE pièce. Murs, couleurs, sol, matériaux, fenêtres, portes, luminaires, meubles et objets visibles sur la photo originale doivent être reconnaissables à l'identique (même forme, même couleur, même position relative, même taille). Les parties de la pièce absentes de la photo se déduisent logiquement de la photo : mêmes matériaux, mêmes teintes, même style, même époque, même niveau d'entretien, sans élément spectaculaire ni nouveau mobilier.");
+
+    if(lockBrief){
+      lines.push("");
+      lines.push("FICHE DE COHÉRENCE VERROUILLÉE (issue de l'analyse de la photo de référence — à respecter à l'identique dans TOUTES les images de la série, ne jamais dévier) :");
+      lines.push(lockBrief);
+    }
+
+    lines.push("");
+    lines.push("RÈGLE ABSOLUE — VERROUILLAGE DU DÉCOR ET DE LA LUMIÈRE :");
+    lines.push("Le mobilier et les éléments de décor déjà présents dans la référence (ou listés dans la fiche de cohérence ci-dessus) ne doivent JAMAIS être supprimés, remplacés ou modifiés. INTERDICTION ABSOLUE d'ajouter un meuble, un objet architectural ou un élément décoratif qui ne serait pas un prolongement logique et cohérent du style déjà établi. La lumière (moment de la journée, couleur, direction) reste rigoureusement identique dans toute la série — si la référence est prise de nuit, toutes les images restent de nuit ; si la lumière vient de la gauche, elle continue de venir de la gauche.");
+
+    if(hasContinuityImage){
+      lines.push("");
+      lines.push("CONTINUITÉ AVEC L'IMAGE PRÉCÉDENTE :");
+      lines.push("Une image supplémentaire est fournie : la vue précédemment générée dans cette même série. Utilise-la comme référence de continuité — les objets personnels visibles (boisson, vêtement posé, sac, téléphone, etc.) et les traces de vie qu'elle contient doivent se retrouver, cohérents et légèrement avancés dans le temps, dans cette nouvelle vue (par exemple un verre un peu plus vide, une veste désormais posée sur une chaise). N'invente pas de nouvelles traces de vie qui n'auraient aucun lien avec l'action en cours dans cette pièce précise — elles doivent rester strictement pertinentes pour ce lieu et cette activité, jamais ajoutées au hasard.");
+    }
+
+    lines.push("");
+    lines.push("CETTE VUE PRÉCISE (" + index + "/" + total + ") — " + angleDef.label + " :");
+    lines.push(angleDef.camera);
+    var placement = (document.getElementById('pn-placement').value || '').trim();
+    if(hasAvatar && placement){
+      lines.push("POSITION DES PERSONNES (donnée par l'utilisatrice, à respecter strictement) : " + placement);
+      if(P.placeStay){
+        lines.push("Les personnes restent EXACTEMENT à cet emplacement dans cette vue comme dans toutes les autres : seule la caméra change d'angle, elles ne changent jamais de place. Seuls leurs gestes et leurs regards peuvent varier légèrement. Si leur emplacement est partiellement hors du champ de cette vue, on les voit à leur place, de dos, de côté ou en bord de cadre, jamais déplacées pour entrer dans l'image.");
+      } else {
+        lines.push("Cette position est le point de départ (vue 1) ; dans les autres vues, elles ont ensuite bougé dans la pièce, de façon cohérente avec le scénario.");
+        lines.push(angleDef.avatar);
+      }
+    } else if(hasAvatar){
+      lines.push(angleDef.avatar);
+    }
+
+    if(scenario){
+      lines.push("");
+      lines.push('SCÉNARIO GLOBAL DONNÉ PAR L\u2019UTILISATRICE (à faire progresser logiquement d\u2019image en image — cette vue est l\u2019étape ' + index + ' sur ' + total + ' de la progression, la vue 1 correspond au début du scénario et la vue ' + total + ' à sa fin) : "' + scenario + '"');
+    } else if(hasAvatar){
+      lines.push("");
+      lines.push("Aucun scénario fourni : choisis toi-même une action plausible et cohérente avec ce lieu précis et cette portion de la pièce, jamais une action générique sans lien avec l'environnement visible.");
+    }
+
+    lines.push("");
+    lines.push("EXIGENCES DE RÉALISME (obligatoires) :");
+    lines.push("- Rendu 4K ultra-réaliste, format proche du RAW, aucun filtre beauté, aucun lissage de peau, aucun aérographe, aucune retouche, aucune texture de peau plastique ou cireuse.");
+    if(hasAvatar){
+      lines.push("- Peau : grain naturel, pores visibles et répartis de façon aléatoire, micro-imperfections, fin duvet naturel, pigmentation légèrement irrégulière.");
+      lines.push("- Cheveux : mèches individuelles visibles, jamais un bloc lisse et uniforme.");
+      lines.push("- Yeux : reflets naturels, humidité réaliste, iris détaillé.");
+      lines.push("- Identité fidèle de chaque avatar par rapport à sa photo de référence, sans dérive.");
+    }
+    lines.push("- Éclairage et ombres portées raccordés à la source de lumière verrouillée, cohérents avec le nouvel angle de vue.");
+
+    lines.push("");
+    lines.push("INTERDICTIONS STRICTES :");
+    lines.push("- Aucun logo, aucun filigrane, aucune signature, aucun texte incrusté dans l'image, aucune police visible à l'écran.");
+    lines.push("- Aucune déformation de la pièce, aucun ajout ou suppression de mobilier.");
+    lines.push("- Aucun effet lissé, plastique, ou rendu type carte postale ou campagne publicitaire.");
+    if(!hasAvatar) lines.push("- Aucun personnage, aucun être humain dans l'image.");
+
+    lines.push("");
+    lines.push("Livre une seule image photoréaliste correspondant exactement à cette vue.");
+    return lines.join("\n");
+  }
+
+  function buildSheetCanvas(results){
+    var cols = 2, rows = Math.ceil(results.length/2);
+    var cellW = 700, cellH = P.format === '9:16' ? 1244 : 875, pad = 24, headerH = 90, capH = 40;
+    var canvas = document.createElement('canvas');
+    canvas.width = cols*cellW + pad*(cols+1);
+    canvas.height = headerH + rows*(cellH+capH) + pad*(rows+1);
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#0B0F1A';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle = '#EAF2F5';
+    ctx.font = '700 40px sans-serif';
+    ctx.fillText('STUDIO PANORAMA', pad, 58);
+
+    function loadImg(src){
+      return new Promise(function(resolve){
+        var img = new Image();
+        img.onload = function(){ resolve(img); };
+        img.onerror = function(){ resolve(null); };
+        img.src = src;
+      });
+    }
+
+    var chain = Promise.resolve();
+    results.forEach(function(r, i){
+      chain = chain.then(function(){
+        var col = i % cols, row = Math.floor(i/cols);
+        var x = pad + col*(cellW+pad);
+        var y = headerH + pad + row*(cellH+capH+pad);
+        ctx.fillStyle = '#171F33';
+        ctx.fillRect(x,y,cellW,cellH);
+        var p = Promise.resolve();
+        if(r.ok && r.dataUrl){
+          p = loadImg(r.dataUrl).then(function(img){
+            if(img){
+              var scale = Math.max(cellW/img.width, cellH/img.height);
+              var w = img.width*scale, h = img.height*scale;
+              ctx.drawImage(img, x + (cellW-w)/2, y + (cellH-h)/2, w, h);
+            }
+          });
+        } else {
+          ctx.fillStyle = '#8B98AC';
+          ctx.font = '20px sans-serif';
+          ctx.fillText('échec', x + cellW/2 - 30, y + cellH/2);
+        }
+        return p.then(function(){
+          ctx.fillStyle = '#5EEAD4';
+          ctx.font = '600 22px sans-serif';
+          ctx.fillText(r.label, x, y + cellH + 28);
+        });
+      });
+    });
+
+    return chain.then(function(){
+      return canvas.toDataURL(P.fileType === 'jpeg' ? 'image/jpeg' : 'image/png', 0.92);
+    });
+  }
+
+/* ---------------- Génération d'une image (moteur + clé de l'accueil) ---------------- */
+function genRaw(prompt,images){
+  var oldAR=state.aspectRatio;
+  window.__sfhCustom={prompt:prompt,images:images.map(function(d){return {data:d};}),cap:10,raw:true};
+  state.aspectRatio=P.format;
+  var run=selectedEngine==='kie'?callKie():callVertex();
+  return Promise.resolve(run).then(function(r){state.aspectRatio=oldAR;window.__sfhCustom=null;return r;},function(e){state.aspectRatio=oldAR;window.__sfhCustom=null;throw e;});
+}
+
+/* ---------------- Contexte de série ---------------- */
+function ensureContext(){
+  if(P.ctxPromise)return P.ctxPromise;
+  var hasAvatar=selectedPeople().length>0;
+  setStatus('Analyse de cohérence de la pièce (décor + lumière)...','');
+  var p=analyzeRoomLock().then(function(lockBrief){return {lockBrief:lockBrief,hasAvatar:hasAvatar};});
+  P.ctxPromise=p;
+  p.catch(function(){if(P.ctxPromise===p)P.ctxPromise=null;});
+  return p;
+}
+function findPreviousImage(i){
+  for(var j=i-1;j>=0;j--){var r=P.results[j];if(r&&r.ok&&r.dataUrl)return r.dataUrl;}
+  return null;
+}
+function selectedPeople(){return P.people.filter(function(x){return x.sel;});}
+
+function generateAngle(i){
+  var a=P.angleList[i];
+  var scenario=($('#pn-scenario').value||'').trim();
+  var ctxFailed=false;
+  setAngleLoading(a.id);
+  return ensureContext().catch(function(e){ctxFailed=true;throw e;}).then(function(ctx){
+    var prev=findPreviousImage(i);
+    var ppl=selectedPeople();
+    var prompt=buildSystemPrompt(a,scenario,ctx.hasAvatar,ppl.length,ctx.lockBrief,!!prev,i+1,P.angleList.length);
+    var imgs=[toDU(P.roomImage)];
+    if(ctx.hasAvatar)ppl.forEach(function(x){imgs.push(x.img);});
+    if(prev)imgs.push(prev);
+    return genRaw(prompt,imgs);
+  }).then(function(dataUrl){
+    P.results[i]={id:a.id,label:a.label,dataUrl:dataUrl,ok:true};
+    setAngleResult(a.id,dataUrl,true);
+    return {ok:true};
+  }).catch(function(err){
+    console.error(a.id,err);
+    var old=P.results[i];
+    if(old&&old.ok){setAngleResult(a.id,old.dataUrl,true);}
+    else{P.results[i]={id:a.id,label:a.label,dataUrl:null,ok:false};setAngleResult(a.id,null,false,err&&err.message);}
+    return {ok:false,error:err,fatal:!!(err&&err.fatal)||ctxFailed};
+  });
+}
+
+function setBusy(flag){
+  P.generating=flag;
+  var g=$('#pn-generate');if(g)g.disabled=flag;
+  var r=$('#pn-regen');if(r)r.disabled=flag;
+  document.querySelectorAll('.pn-angle-btn').forEach(function(b){b.disabled=flag;});
+}
+function syncResultsUI(){
+  P.lastResults=P.results.filter(function(r){return r&&r.ok;});
+  $('#pn-actions').style.display=P.lastResults.length?'flex':'none';
+}
+function persistProgress(){
+  if(!P.lastResults.length)return Promise.resolve();
+  // copies allégées dans l'historique (1920 px)
+  return Promise.all(P.lastResults.map(function(r){return compress(r.dataUrl,1920,.9).then(function(c){return {id:r.id,label:r.label,dataUrl:c,ok:true};});})).then(function(light){
+    return saveToHistory(light[0].dataUrl,light,P.historyId);
+  }).then(function(id){if(id)P.historyId=id;return loadHistory();}).then(renderHistoryStrip).catch(function(){});
+}
+
+function generateOne(i){
+  if(P.generating)return;
+  var a=P.angleList[i];
+  setBusy(true);
+  setStatus(a.label+' — génération...','');
+  generateAngle(i).then(function(res){
+    syncResultsUI();
+    if(res.ok){setStatus('✔ '+a.label+' généré.','ok');return persistProgress();}
+    setStatus(res.error&&res.error.message?res.error.message:'Échec de la génération.','err');
+  }).then(function(){setBusy(false);});
+}
+
+function runMain(){
+  if(P.generating)return;
+  if(!P.roomImage){setStatus('Choisis ou ajoute la photo de la pièce.','err');return;}
+  if(!state.apiKey){setStatus('Clé API manquante : reviens à l\'accueil.','err');return;}
+  if(P.mode==='manual'&&P.results.some(function(x){return x&&x.ok;})){
+    if(!confirm("Repartir de zéro ? Les images déjà générées seront retirées de l'écran (elles restent dans l'historique)."))return;
+  }
+  P.angleList=ANGLES.concat(P.includeInserts?INSERT_ANGLES:[]);
+  P.results=new Array(P.angleList.length);
+  P.historyId=null;P.ctxPromise=null;
+  $('#pn-actions').style.display='none';
+  initAngleGrid(P.angleList,false);
+  if(P.mode==='manual'){setStatus('Lance chaque angle avec son bouton ▶ Générer.','');return;}
+  setBusy(true);
+  var fatal=null;var chain=Promise.resolve();
+  P.angleList.forEach(function(a,i){
+    chain=chain.then(function(){
+      if(fatal){setAngleIdle(a.id,true);return;}
+      setStatus('Génération '+(i+1)+'/'+P.angleList.length+' — '+a.label+'...','');
+      return generateAngle(i).then(function(res){if(!res.ok&&res.fatal)fatal=res.error;});
+    });
+  });
+  chain.then(function(){
+    syncResultsUI();
+    var ok=P.lastResults.length;
+    if(fatal)setStatus('Arrêté : '+fatal.message,'err');
+    else if(ok===0)setStatus('Aucune image générée — vérifie ta clé et réessaie.','err');
+    else setStatus('Terminé — '+ok+'/'+P.angleList.length+' angles générés.','ok');
+    return persistProgress();
+  }).catch(function(e){console.error(e);}).then(function(){setBusy(false);});
+}
+
+/* ---------------- Rendu de la grille d'angles ---------------- */
+function initAngleGrid(angleList,readonly){
+  var grid=$('#pn-grid');grid.style.display='grid';grid.innerHTML='';
+  angleList.forEach(function(a,i){
+    var card=document.createElement('div');card.className='angle-card';card.id='angle-card-'+a.id;
+    var stage=document.createElement('div');stage.className='angle-stage';stage.id='angle-stage-'+a.id;stage.style.aspectRatio=(P.format==='9:16'?'9/16':'4/5');
+    var cap=document.createElement('div');cap.className='angle-caption';
+    var b=document.createElement('b');b.textContent=a.label;
+    var st=document.createElement('span');st.className='angle-status';st.id='angle-status-'+a.id;
+    cap.appendChild(b);cap.appendChild(st);
+    card.appendChild(stage);card.appendChild(cap);
+    if(!readonly){
+      var btn=document.createElement('button');btn.type='button';btn.className='sfh-btn small pn-angle-btn';btn.id='angle-btn-'+a.id;btn.textContent='▶ Générer';
+      btn.addEventListener('click',function(){generateOne(i);});
+      card.appendChild(btn);
+    }
+    grid.appendChild(card);
+    setAngleIdle(a.id,false);
+  });
+}
+function setCardButton(id,label){var b=document.getElementById('angle-btn-'+id);if(b)b.textContent=label;}
+function setStageText(id,text){
+  var stage=document.getElementById('angle-stage-'+id);if(!stage)return;
+  stage.innerHTML='';var d=document.createElement('div');d.className='angle-placeholder';d.textContent=text;stage.appendChild(d);
+}
+function setAngleIdle(id,stopped){
+  setStageText(id,stopped?'Non lancé':'En attente');
+  var s=document.getElementById('angle-status-'+id);if(s){s.textContent='';s.className='angle-status';}
+  setCardButton(id,'▶ Générer');
+}
+function setAngleLoading(id){
+  var stage=document.getElementById('angle-stage-'+id);if(!stage)return;
+  stage.innerHTML='<div class="angle-placeholder"><div class="angle-spin"></div></div>';
+  var s=document.getElementById('angle-status-'+id);if(s){s.textContent='';s.className='angle-status';}
+}
+function setAngleResult(id,dataUrl,ok,errMsg){
+  var stage=document.getElementById('angle-stage-'+id),status=document.getElementById('angle-status-'+id);
+  if(!stage||!status)return;
+  if(ok&&dataUrl){
+    stage.innerHTML='';var img=document.createElement('img');img.src=dataUrl;img.alt='';stage.appendChild(img);
+    status.textContent='✔';status.className='angle-status ok';setCardButton(id,'↻ Refaire');
+  }else{
+    var msg=errMsg?String(errMsg):'échec';if(msg.length>140)msg=msg.slice(0,140)+'…';
+    setStageText(id,'✖ '+msg);status.textContent='✖';status.className='angle-status err';setCardButton(id,'↻ Réessayer');
+  }
+}
+function renderAngleResults(fullSet){
+  var angleList=fullSet.map(function(r){return {id:r.id,label:r.label};});
+  initAngleGrid(angleList,true);
+  fullSet.forEach(function(r){setAngleResult(r.id,r.dataUrl,r.ok);});
+  P.lastResults=fullSet.filter(function(r){return r&&r.ok;});
+  $('#pn-actions').style.display=P.lastResults.length?'flex':'none';
+}
+
+/* ---------------- Exports ---------------- */
+function downloadBlobUrl(blobUrl,filename){
+  var a=document.createElement('a');a.href=blobUrl;a.download=filename;document.body.appendChild(a);a.click();document.body.removeChild(a);
+  setTimeout(function(){URL.revokeObjectURL(blobUrl);},4000);
+}
+function dlSheet(){
+  if(!P.lastResults.length)return;
+  buildSheetCanvas(P.lastResults).then(function(u){return fetch(u).then(function(r){return r.blob();});}).then(function(blob){
+    downloadBlobUrl(URL.createObjectURL(blob),'studio-panorama-planche_'+Date.now()+'.'+ext());
+  }).catch(function(e){console.error(e);toast('Planche impossible');});
+}
+function loadJSZip(){
+  if(window.JSZip)return Promise.resolve();
+  return new Promise(function(res,rej){var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';s.onload=res;s.onerror=function(){rej(new Error('JSZip indisponible'));};document.head.appendChild(s);});
+}
+function dlZip(){
+  if(!P.lastResults.length)return;
+  loadJSZip().then(function(){
+    var zip=new JSZip();var chain=Promise.resolve();
+    P.lastResults.forEach(function(r){
+      if(!r.ok||!r.dataUrl)return;
+      chain=chain.then(function(){return fetch(r.dataUrl).then(function(x){return x.blob();}).then(function(b){zip.file(r.id+'.'+ext(),b);});});
+    });
+    return chain.then(function(){return zip.generateAsync({type:'blob'});});
+  }).then(function(c){downloadBlobUrl(URL.createObjectURL(c),'studio-panorama_'+Date.now()+'.zip');}).catch(function(e){console.error(e);toast('ZIP impossible : '+(e.message||e));});
+}
+function savePhotos(){
+  if(!P.lastResults.length)return;
+  var files=P.lastResults.map(function(r,i){return dataUrlToFile(r.dataUrl,'panorama-'+(i+1)+extOf(r.dataUrl));});
+  shareFiles(files).then(function(ok){if(!ok)P.lastResults.forEach(function(r,i){setTimeout(function(){o_dl(r.dataUrl);},i*450);});});
+}
+
+/* ---------------- Sources reliées à la maison ---------------- */
+function housePeople(){
+  var out=[],seen={};
+  function add(label,img){if(img&&img!=='pending'&&!seen[img]){seen[img]=1;out.push({label:label,img:img,sel:false});}}
+  var srcs=[];
+  if(state.mainAvatar)srcs.push({mainAvatar:state.mainAvatar,partner:state.partner,children:state.children,guests:state.guests});
+  else{var r0=[HOME.residents[modeKey()],HOME.residents.FAMILY,HOME.residents.SOLO].filter(function(r){return r&&r.mainAvatar;})[0];if(r0)srcs.push(r0);}
+  srcs.forEach(function(s){
+    add('Avatar',s.mainAvatar);add('Conjoint',s.partner);
+    (s.children||[]).forEach(function(c,i){add('Enfant '+(i+1),c);});
+    (s.guests||[]).forEach(function(g,i){add('Invité '+(i+1),g);});
+  });
+  return out;
+}
+function houseRooms(){
+  var out=[];
+  ROOMS.forEach(function(c){c.rooms.forEach(function(r){
+    if(r.key==='chambre'){
+      var subs=Object.keys(HOME.rooms).filter(function(k){return CHAMBRE_SUBTYPE_LABELS[k];});
+      subs.forEach(function(s){out.push({key:s,label:CHAMBRE_SUBTYPE_LABELS[s],icon:'🛏️'});});
+    }else if(HOME.rooms[r.key])out.push({key:r.key,label:r.label,icon:r.icon});
+  });});
+  return out;
+}
+function setRoom(dataUrl,key,label){
+  P.roomImage=dataUrlToBase64(dataUrl);P.roomKey=key||'';P.roomLabel=label||'';P.ctxPromise=null;
+  renderRoomStep();
+}
+function renderRoomStep(){
+  var box=$('#pn-room');if(!box)return;box.innerHTML='';
+  var rooms=houseRooms();
+  if(rooms.length){
+    box.appendChild(el('div','sfh-note','Choisis une pièce de ta maison, ou envoie une autre photo.'));
+    var g=el('div','sfh-tiles');
+    rooms.forEach(function(r){
+      var t=el('div','sfh-tile'+(P.roomKey===r.key?' has':''));
+      var im=el('img');thumbInto(im,HOME.rooms[r.key],220);t.appendChild(im);t.appendChild(el('span','sfh-tile-lb',r.label));
+      t.onclick=function(){setRoom(HOME.rooms[r.key],r.key,r.label);};g.appendChild(t);
+    });
+    box.appendChild(g);
+  }else{
+    box.appendChild(el('div','sfh-note','Aucune pièce enregistrée dans « 🏡 Ma maison » pour l\'instant : envoie une photo ci-dessous.'));
+  }
+  var up=el('label','sfh-btn');up.style.marginTop='10px';up.innerHTML='📷 Autre photo de pièce';
+  var inp=el('input');inp.type='file';inp.accept='image/*,.heic,.heif';inp.style.display='none';
+  inp.onchange=function(e){var f=e.target.files[0];if(!f)return;
+    fileToDataURL(f).then(function(raw){return compress(raw,2048,.92);}).then(function(c){setRoom(c,'','Photo envoyée');}).catch(function(){toast('Photo illisible, essaie une capture d\'écran ou un JPEG.');});};
+  up.appendChild(inp);box.appendChild(up);
+  if(P.roomImage){
+    var pv=el('div');pv.style.cssText='margin-top:12px';
+    var im2=el('img');im2.src=toDU(P.roomImage);im2.style.cssText='width:100%;max-height:220px;object-fit:cover;border-radius:14px;border:1px solid var(--border2)';
+    pv.appendChild(el('div','sfh-ok','✓ Pièce choisie : '+(P.roomLabel||'photo envoyée')));pv.appendChild(im2);box.appendChild(pv);
+  }
+}
+function renderPeopleStep(){
+  var box=$('#pn-people');if(!box)return;box.innerHTML='';
+  var n=selectedPeople().length;
+  box.appendChild(el('div','sfh-note','Optionnel — jusqu\'à '+MAX_AVATARS+' personnes ('+n+'/'+MAX_AVATARS+'). Laisse vide pour une pièce seule.'));
+  var row=el('div','pl-tray');
+  P.people.forEach(function(x,i){
+    var d=el('div','pl-pawn'+(x.sel?' sel':''));var av=el('div','av');var im=el('img');thumbInto(im,x.img,96);av.appendChild(im);d.appendChild(av);
+    d.appendChild(el('span','nm',x.label));
+    d.onclick=function(){if(!x.sel&&selectedPeople().length>=MAX_AVATARS){toast('Maximum '+MAX_AVATARS+' personnes.');return;}x.sel=!x.sel;P.ctxPromise=null;renderPeopleStep();};
+    row.appendChild(d);
+  });
+  box.appendChild(row);
+  var up=el('label','sfh-btn small');up.innerHTML='➕ Ajouter une photo';
+  var inp=el('input');inp.type='file';inp.accept='image/*,.heic,.heif';inp.multiple=true;inp.style.display='none';
+  inp.onchange=function(e){
+    var files=[].slice.call(e.target.files||[]);var chain=Promise.resolve();
+    files.forEach(function(f){chain=chain.then(function(){return fileToDataURL(f).then(function(raw){return compress(raw,1280,.9);}).then(function(c){
+      P.people.push({label:'Photo '+(P.people.length+1),img:c,sel:selectedPeople().length<MAX_AVATARS});}).catch(function(){toast('Photo illisible.');});});});
+    chain.then(function(){P.ctxPromise=null;renderPeopleStep();});
+  };
+  up.appendChild(inp);box.appendChild(up);
+}
+function pills(container,items,cur,onPick){
+  container.innerHTML='';
+  items.forEach(function(it){
+    var b=el('button','pn-pill'+(String(cur())===String(it[0])?' on':''),it[1]);b.type='button';
+    b.onclick=function(){onPick(it[0]);pills(container,items,cur,onPick);};container.appendChild(b);
+  });
+}
+
+/* ---------------- Vue ---------------- */
+function buildView(){
+  if($('#panoView'))return;
+  var v=el('div');v.id='panoView';
+  v.innerHTML=
+  '<div class="pn-head"><button class="sfh-btn small" id="pn-back" type="button">← Retour</button>'+
+  '<div class="pn-title">🔭 STUDIO <span>PANORAMA</span></div>'+
+  '<button class="sfh-btn small" id="pn-house" type="button">🏡 Ma maison</button></div>'+
+  '<div class="pn-wrap">'+
+  '<div class="pn-card"><div class="pn-h"><span class="pn-n">01</span>La pièce</div><div id="pn-room"></div></div>'+
+  '<div class="pn-card"><div class="pn-h"><span class="pn-n">02</span>Personnes</div><div id="pn-people"></div></div>'+
+  '<div class="pn-card"><div class="pn-h"><span class="pn-n">03</span>Scénario</div>'+
+  '<div class="sfh-note">Position des personnes (optionnel)</div><textarea id="pn-placement" class="sfh-input" rows="2" placeholder="Ex : tous assis sur les chaises de l\'îlot central"></textarea>'+
+  '<div class="pn-pills" id="pn-place"></div>'+
+  '<div class="sfh-note">Scénario / notes (optionnel)</div><textarea id="pn-scenario" class="sfh-input" rows="3" placeholder="Ex : elle rentre, pose ses clés et son sac, prépare un café, s\'installe pour travailler..."></textarea></div>'+
+  '<div class="pn-card"><div class="pn-h"><span class="pn-n">04</span>Génération</div>'+
+  '<div class="sfh-note" id="pn-engine"></div>'+
+  '<div class="sfh-note">Lancement</div><div class="pn-pills" id="pn-mode"></div><div class="sfh-note" id="pn-modehint"></div>'+
+  '<div class="sfh-note">Format d\'export</div><div class="pn-pills" id="pn-format"></div>'+
+  '<div class="sfh-note">Type de fichier</div><div class="pn-pills" id="pn-ftype"></div>'+
+  '<label class="sfh-check"><input type="checkbox" id="pn-inserts">Ajouter 2 plans de coupe (gros plan mains / ce qu\'elle regarde)</label>'+
+  '<div class="pn-badges"><span>4K · ULTRA-RÉALISTE · SANS LOGO</span><span>🔒 DÉCOR + LUMIÈRE VERROUILLÉS</span></div>'+
+  '<button class="sfh-btn primary pn-gen" id="pn-generate" type="button"><span id="pn-genlabel">Générer la série</span></button>'+
+  '<div class="pn-status" id="pn-status"></div>'+
+  '<div class="pn-grid" id="pn-grid" style="display:none"></div>'+
+  '<div class="sfh-row" id="pn-actions" style="display:none"><button class="sfh-btn" id="pn-photos" type="button">💾 Enregistrer dans Photos</button><button class="sfh-btn" id="pn-sheet" type="button">↓ Planche</button><button class="sfh-btn" id="pn-zip" type="button">↓ Tout (ZIP)</button><button class="sfh-btn" id="pn-regen" type="button">↻ Recommencer la série</button></div>'+
+  '<div class="pn-history" id="pn-history"></div></div></div>';
+  document.body.appendChild(v);
+  pills($('#pn-place'),[[1,'Ils restent à leur place'],[0,'Ils se déplacent']],function(){return P.placeStay?1:0;},function(x){P.placeStay=!!x;});
+  pills($('#pn-mode'),[['auto','Tout d\'un coup'],['manual','Une par une']],function(){return P.mode;},function(x){P.mode=x;$('#pn-genlabel').textContent=x==='manual'?'Préparer les angles':'Générer la série';$('#pn-modehint').textContent=x==='manual'?"Chaque angle se lance avec son bouton, dans l'ordre que tu veux. Chaque image tient compte de la précédente.":'Les angles sont générés à la suite, automatiquement.';});
+  $('#pn-modehint').textContent='Les angles sont générés à la suite, automatiquement.';
+  pills($('#pn-format'),[['4:5','4:5 · Carrousel'],['9:16','9:16 · Reels/Stories']],function(){return P.format;},function(x){P.format=x;});
+  pills($('#pn-ftype'),[['png','PNG'],['jpeg','JPEG']],function(){return P.fileType;},function(x){P.fileType=x;});
+  $('#pn-inserts').onchange=function(e){P.includeInserts=e.target.checked;};
+  $('#pn-generate').onclick=runMain;$('#pn-regen').onclick=runMain;
+  $('#pn-sheet').onclick=dlSheet;$('#pn-zip').onclick=dlZip;$('#pn-photos').onclick=savePhotos;
+  $('#pn-back').onclick=close;$('#pn-house').onclick=function(){openHome();};
+}
+function setScreens(showPano){
+  var sp=document.getElementById('splash'),su=document.getElementById('setup'),ap=document.getElementById('app'),pv=$('#panoView');
+  if(showPano){
+    P._appWasVisible=ap.classList.contains('visible');
+    sp.style.display='none';su.style.display='none';ap.classList.remove('visible');pv.style.display='block';window.scrollTo(0,0);
+  }else{
+    pv.style.display='none';
+    if(P.from==='app'&&state.appMode!=='IDLE'){ap.classList.add('visible');}
+    else{sp.style.display='flex';var mg=document.getElementById('modeGrid');if(mg&&state.apiKey&&state.apiKey.length>5)mg.style.display='grid';}
+  }
+}
+function open(from){
+  buildView();
+  return HOME.init.then(function(){
+    P.from=from||'splash';
+    var extras=P.people.filter(function(x){return !x.fromHouse;});
+    var selMap={};P.people.forEach(function(x){selMap[x.img]=x.sel;});
+    P.people=housePeople().map(function(h){h.fromHouse=true;h.sel=!!selMap[h.img];return h;}).concat(extras);
+    var eng=selectedEngine==='kie'?'KIE.AI · Nano Banana 2':'VERTEX AI · Gemini';
+    $('#pn-engine').textContent='Moteur : '+eng+' (celui choisi à l\'accueil, même clé).';
+    renderRoomStep();renderPeopleStep();
+    loadHistory().then(renderHistoryStrip);
+    setScreens(true);
+  });
+}
+function close(){setScreens(false);}
+function openFromSplash(){
+  var inp=document.getElementById('apiKeyInput');
+  state.apiKey=(inp.value||'').trim();
+  if(!state.apiKey){try{state.apiKey=sessionStorage.getItem('sfh_apikey')||'';}catch(e){}}
+  if(!state.apiKey){showSplashError('Entrez votre clé API');return;}
+  open('splash');
+}
+window.sfhPano={open:open,close:close,openFromSplash:openFromSplash};
+})();
+
 window.sfhAfterSingle=afterSingle;
 window.sfhAddHistory=addHistory;
 window.sfhHome={open:openHome,close:closeHome,toggleLive,clearHistory};
@@ -2056,6 +2817,13 @@ HOME.init.then(()=>{renderHistory();renderPlan();});
   if(K[selectedEngine]){inp.value=K[selectedEngine];}
   refreshNote();checkApiKey();
 })();
+</script>
+<script>
+"use strict";var Mp4Muxer=(()=>{var we=Object.defineProperty,at=Object.getOwnPropertyDescriptor,nt=Object.getOwnPropertyNames,ot=Object.prototype.hasOwnProperty,ht=(e,t)=>{for(var s in t)we(e,s,{get:t[s],enumerable:!0})},lt=(e,t,s,r)=>{if(t&&typeof t=="object"||typeof t=="function")for(let a of nt(t))!ot.call(e,a)&&a!==s&&we(e,a,{get:()=>t[a],enumerable:!(r=at(t,a))||r.enumerable});return e},ft=e=>lt(we({},"__esModule",{value:!0}),e),ve=(e,t,s)=>{if(!t.has(e))throw TypeError("Cannot "+s)},i=(e,t,s)=>(ve(e,t,"read from private field"),s?s.call(e):t.get(e)),d=(e,t,s)=>{if(t.has(e))throw TypeError("Cannot add the same private member more than once");t instanceof WeakSet?t.add(e):t.set(e,s)},C=(e,t,s,r)=>(ve(e,t,"write to private field"),r?r.call(e,s):t.set(e,s),s),ut=(e,t,s,r)=>({set _(a){C(e,t,a,s)},get _(){return i(e,t,r)}}),m=(e,t,s)=>(ve(e,t,"access private method"),s),Re={};ht(Re,{ArrayBufferTarget:()=>qe,FileSystemWritableFileStreamTarget:()=>Xe,Muxer:()=>vi,StreamTarget:()=>Te});var p=new Uint8Array(8),z=new DataView(p.buffer),y=e=>[(e%256+256)%256],c=e=>(z.setUint16(0,e,!1),[p[0],p[1]]),dt=e=>(z.setInt16(0,e,!1),[p[0],p[1]]),Pe=e=>(z.setUint32(0,e,!1),[p[1],p[2],p[3]]),n=e=>(z.setUint32(0,e,!1),[p[0],p[1],p[2],p[3]]),mt=e=>(z.setInt32(0,e,!1),[p[0],p[1],p[2],p[3]]),x=e=>(z.setUint32(0,Math.floor(e/2**32),!1),z.setUint32(4,e,!1),[p[0],p[1],p[2],p[3],p[4],p[5],p[6],p[7]]),ge=e=>(z.setInt16(0,2**8*e,!1),[p[0],p[1]]),A=e=>(z.setInt32(0,2**16*e,!1),[p[0],p[1],p[2],p[3]]),ye=e=>(z.setInt32(0,2**30*e,!1),[p[0],p[1],p[2],p[3]]),E=(e,t=!1)=>{let s=Array(e.length).fill(null).map((r,a)=>e.charCodeAt(a));return t&&s.push(0),s},se=e=>e&&e[e.length-1],Ce=e=>{let t;for(let s of e)(!t||s.presentationTimestamp>t.presentationTimestamp)&&(t=s);return t},O=(e,t,s=!0)=>{let r=e*t;return s?Math.round(r):r},Le=e=>{let t=e*(Math.PI/180),s=Math.cos(t),r=Math.sin(t);return[s,r,0,-r,s,0,0,0,1]},Ve=Le(0),je=e=>[A(e[0]),A(e[1]),ye(e[2]),A(e[3]),A(e[4]),ye(e[5]),A(e[6]),A(e[7]),ye(e[8])],X=e=>!e||typeof e!="object"?e:Array.isArray(e)?e.map(X):Object.fromEntries(Object.entries(e).map(([t,s])=>[t,X(s)])),V=e=>e>=0&&e<2**32,v=(e,t,s)=>({type:e,contents:t&&new Uint8Array(t.flat(10)),children:s}),w=(e,t,s,r,a)=>v(e,[y(t),Pe(s),r??[]],a),pt=e=>{let t=512;return e.fragmented?v("ftyp",[E("iso5"),n(t),E("iso5"),E("iso6"),E("mp41")]):v("ftyp",[E("isom"),n(t),E("isom"),e.holdsAvc?E("avc1"):[],E("mp41")])},Se=e=>({type:"mdat",largeSize:e}),ct=e=>({type:"free",size:e}),re=(e,t,s=!1)=>v("moov",null,[wt(t,e),...e.map(r=>vt(r,t)),s?Gt(e):null]),wt=(e,t)=>{let s=O(Math.max(0,...t.filter(l=>l.samples.length>0).map(l=>{const u=Ce(l.samples);return u.presentationTimestamp+u.duration})),Ae),r=Math.max(...t.map(l=>l.id))+1,a=!V(e)||!V(s),o=a?x:n;return w("mvhd",+a,0,[o(e),o(e),n(Ae),o(s),A(1),ge(1),Array(10).fill(0),je(Ve),Array(24).fill(0),n(r)])},vt=(e,t)=>v("trak",null,[gt(e,t),yt(e,t)]),gt=(e,t)=>{let s=Ce(e.samples),r=O(s?s.presentationTimestamp+s.duration:0,Ae),a=!V(t)||!V(r),o=a?x:n,l;return e.info.type==="video"?l=typeof e.info.rotation=="number"?Le(e.info.rotation):e.info.rotation:l=Ve,w("tkhd",+a,3,[o(t),o(t),n(e.id),n(0),o(r),Array(8).fill(0),c(0),c(0),ge(e.info.type==="audio"?1:0),c(0),je(l),A(e.info.type==="video"?e.info.width:0),A(e.info.type==="video"?e.info.height:0)])},yt=(e,t)=>v("mdia",null,[Ct(e,t),St(e.info.type==="video"?"vide":"soun"),Tt(e)]),Ct=(e,t)=>{let s=Ce(e.samples),r=O(s?s.presentationTimestamp+s.duration:0,e.timescale),a=!V(t)||!V(r),o=a?x:n;return w("mdhd",+a,0,[o(t),o(t),n(e.timescale),o(r),c(21956),c(0)])},St=e=>w("hdlr",0,0,[E("mhlr"),E(e),n(0),n(0),n(0),E("mp4-muxer-hdlr",!0)]),Tt=e=>v("minf",null,[e.info.type==="video"?bt():_t(),kt(),At(e)]),bt=()=>w("vmhd",0,1,[c(0),c(0),c(0),c(0)]),_t=()=>w("smhd",0,0,[c(0),c(0)]),kt=()=>v("dinf",null,[Et()]),Et=()=>w("dref",0,0,[n(1)],[zt()]),zt=()=>w("url ",0,1),At=e=>{const t=e.compositionTimeOffsetTable.length>1||e.compositionTimeOffsetTable.some(s=>s.sampleCompositionTimeOffset!==0);return v("stbl",null,[Ot(e),Vt(e),jt(e),$t(e),Ht(e),qt(e),t?Xt(e):null])},Ot=e=>w("stsd",0,0,[n(1)],[e.info.type==="video"?Mt(ri[e.info.codec],e):Rt(ni[e.info.codec],e)]),Mt=(e,t)=>v(e,[Array(6).fill(0),c(1),c(0),c(0),Array(12).fill(0),c(t.info.width),c(t.info.height),n(4718592),n(4718592),n(0),c(1),Array(32).fill(0),c(24),dt(65535)],[ai[t.info.codec](t),t.info.decoderConfig.colorSpace?Ut(t):null]),Bt={bt709:1,bt470bg:5,smpte170m:6},It={bt709:1,smpte170m:6,"iec61966-2-1":13},Dt={rgb:0,bt709:1,bt470bg:5,smpte170m:6},Ut=e=>v("colr",[E("nclx"),c(Bt[e.info.decoderConfig.colorSpace.primaries]),c(It[e.info.decoderConfig.colorSpace.transfer]),c(Dt[e.info.decoderConfig.colorSpace.matrix]),y((e.info.decoderConfig.colorSpace.fullRange?1:0)<<7)]),xt=e=>e.info.decoderConfig&&v("avcC",[...new Uint8Array(e.info.decoderConfig.description)]),Wt=e=>e.info.decoderConfig&&v("hvcC",[...new Uint8Array(e.info.decoderConfig.description)]),Ft=e=>{if(!e.info.decoderConfig)return null;let t=e.info.decoderConfig;if(!t.colorSpace)throw new Error("'colorSpace' is required in the decoder config for VP9.");let s=t.codec.split("."),r=Number(s[1]),a=Number(s[2]),u=(Number(s[3])<<4)+(0<<1)+Number(t.colorSpace.fullRange);return w("vpcC",1,0,[y(r),y(a),y(u),y(2),y(2),y(2),c(0)])},Nt=()=>{let s=(1<<7)+1;return v("av1C",[s,0,0,0])},Rt=(e,t)=>v(e,[Array(6).fill(0),c(1),c(0),c(0),n(0),c(t.info.numberOfChannels),c(16),c(0),c(0),A(t.info.sampleRate)],[oi[t.info.codec](t)]),Pt=e=>{let t=new Uint8Array(e.info.decoderConfig.description);return w("esds",0,0,[n(58753152),y(32+t.byteLength),c(1),y(0),n(75530368),y(18+t.byteLength),y(64),y(21),Pe(0),n(130071),n(130071),n(92307584),y(t.byteLength),...t,n(109084800),y(1),y(2)])},Lt=e=>{let t=3840,s=0;const r=e.info.decoderConfig?.description;if(r){if(r.byteLength<18)throw new TypeError("Invalid decoder description provided for Opus; must be at least 18 bytes long.");const a=ArrayBuffer.isView(r)?new DataView(r.buffer,r.byteOffset,r.byteLength):new DataView(r);t=a.getUint16(10,!0),s=a.getInt16(14,!0)}return v("dOps",[y(0),y(e.info.numberOfChannels),c(t),n(e.info.sampleRate),ge(s),y(0)])},Vt=e=>w("stts",0,0,[n(e.timeToSampleTable.length),e.timeToSampleTable.map(t=>[n(t.sampleCount),n(t.sampleDelta)])]),jt=e=>{if(e.samples.every(s=>s.type==="key"))return null;let t=[...e.samples.entries()].filter(([,s])=>s.type==="key");return w("stss",0,0,[n(t.length),t.map(([s])=>n(s+1))])},$t=e=>w("stsc",0,0,[n(e.compactlyCodedChunkTable.length),e.compactlyCodedChunkTable.map(t=>[n(t.firstChunk),n(t.samplesPerChunk),n(1)])]),Ht=e=>w("stsz",0,0,[n(0),n(e.samples.length),e.samples.map(t=>n(t.size))]),qt=e=>e.finalizedChunks.length>0&&se(e.finalizedChunks).offset>=2**32?w("co64",0,0,[n(e.finalizedChunks.length),e.finalizedChunks.map(t=>x(t.offset))]):w("stco",0,0,[n(e.finalizedChunks.length),e.finalizedChunks.map(t=>n(t.offset))]),Xt=e=>w("ctts",0,0,[n(e.compositionTimeOffsetTable.length),e.compositionTimeOffsetTable.map(t=>[n(t.sampleCount),n(t.sampleCompositionTimeOffset)])]),Gt=e=>v("mvex",null,e.map(Zt)),Zt=e=>w("trex",0,0,[n(e.id),n(1),n(0),n(0),n(0)]),$e=(e,t)=>v("moof",null,[Kt(e),...t.map(Qt)]),Kt=e=>w("mfhd",0,0,[n(e)]),He=e=>{let t=0,s=0,r=0,a=0,o=e.type==="delta";return s|=+o,o?t|=1:t|=2,t<<24|s<<16|r<<8|a},Qt=e=>v("traf",null,[Jt(e),Yt(e),ei(e)]),Jt=e=>{let t=0;t|=8,t|=16,t|=32,t|=131072;let s=e.currentChunk.samples[1]??e.currentChunk.samples[0],r={duration:s.timescaleUnitsToNextSample,size:s.size,flags:He(s)};return w("tfhd",0,t,[n(e.id),n(r.duration),n(r.size),n(r.flags)])},Yt=e=>w("tfdt",1,0,[x(O(e.currentChunk.startTimestamp,e.timescale))]),ei=e=>{let t=e.currentChunk.samples.map(D=>D.timescaleUnitsToNextSample),s=e.currentChunk.samples.map(D=>D.size),r=e.currentChunk.samples.map(He),a=e.currentChunk.samples.map(D=>O(D.presentationTimestamp-D.decodeTimestamp,e.timescale)),o=new Set(t),l=new Set(s),u=new Set(r),g=new Set(a),b=u.size===2&&r[0]!==r[1],U=o.size>1,ie=l.size>1,st=!b&&u.size>1,rt=g.size>1||[...g].some(D=>D!==0),L=0;return L|=1,L|=4*+b,L|=256*+U,L|=512*+ie,L|=1024*+st,L|=2048*+rt,w("trun",1,L,[n(e.currentChunk.samples.length),n(e.currentChunk.offset-e.currentChunk.moofOffset||0),b?n(r[0]):[],e.currentChunk.samples.map((D,ce)=>[U?n(t[ce]):[],ie?n(s[ce]):[],st?n(r[ce]):[],rt?mt(a[ce]):[]])])},ti=e=>v("mfra",null,[...e.map(ii),si()]),ii=(e,t)=>w("tfra",1,0,[n(e.id),n(63),n(e.finalizedChunks.length),e.finalizedChunks.map(r=>[x(O(r.startTimestamp,e.timescale)),x(r.moofOffset),n(t+1),n(1),n(1)])]),si=()=>w("mfro",0,0,[n(0)]),ri={avc:"avc1",hevc:"hvc1",vp9:"vp09",av1:"av01"},ai={avc:xt,hevc:Wt,vp9:Ft,av1:Nt},ni={aac:"mp4a",opus:"Opus"},oi={aac:Pt,opus:Lt},hi=Symbol("isTarget"),ae=class{},qe=class extends ae{constructor(){super(...arguments),this.buffer=null}},Te=class extends ae{constructor(e){if(super(),this.options=e,typeof e!="object")throw new TypeError("StreamTarget requires an options object to be passed to its constructor.");if(e.onData){if(typeof e.onData!="function")throw new TypeError("options.onData, when provided, must be a function.");if(e.onData.length<2)throw new TypeError("options.onData, when provided, must be a function that takes in at least two arguments (data and position). Ignoring the position argument, which specifies the byte offset at which the data is to be written, can lead to broken outputs.")}if(e.chunked!==void 0&&typeof e.chunked!="boolean")throw new TypeError("options.chunked, when provided, must be a boolean.");if(e.chunkSize!==void 0&&(!Number.isInteger(e.chunkSize)||e.chunkSize<1024))throw new TypeError("options.chunkSize, when provided, must be an integer and not smaller than 1024.")}},Xe=class extends ae{constructor(e,t){if(super(),this.stream=e,this.options=t,!(e instanceof FileSystemWritableFileStream))throw new TypeError("FileSystemWritableFileStreamTarget requires a FileSystemWritableFileStream instance.");if(t!==void 0&&typeof t!="object")throw new TypeError("FileSystemWritableFileStreamTarget's options, when provided, must be an object.");if(t&&t.chunkSize!==void 0&&(!Number.isInteger(t.chunkSize)||t.chunkSize<=0))throw new TypeError("options.chunkSize, when provided, must be a positive integer")}},W,j,Ge=class{constructor(){this.pos=0,d(this,W,new Uint8Array(8)),d(this,j,new DataView(i(this,W).buffer)),this.offsets=new WeakMap}seek(e){this.pos=e}writeU32(e){i(this,j).setUint32(0,e,!1),this.write(i(this,W).subarray(0,4))}writeU64(e){i(this,j).setUint32(0,Math.floor(e/2**32),!1),i(this,j).setUint32(4,e,!1),this.write(i(this,W).subarray(0,8))}writeAscii(e){for(let t=0;t<e.length;t++)i(this,j).setUint8(t%8,e.charCodeAt(t)),t%8===7&&this.write(i(this,W));e.length%8!==0&&this.write(i(this,W).subarray(0,e.length%8))}writeBox(e){if(this.offsets.set(e,this.pos),e.contents&&!e.children)this.writeBoxHeader(e,e.size??e.contents.byteLength+8),this.write(e.contents);else{let t=this.pos;if(this.writeBoxHeader(e,0),e.contents&&this.write(e.contents),e.children)for(let a of e.children)a&&this.writeBox(a);let s=this.pos,r=e.size??s-t;this.seek(t),this.writeBoxHeader(e,r),this.seek(s)}}writeBoxHeader(e,t){this.writeU32(e.largeSize?1:t),this.writeAscii(e.type),e.largeSize&&this.writeU64(t)}measureBoxHeader(e){return 8+(e.largeSize?8:0)}patchBox(e){let t=this.pos;this.seek(this.offsets.get(e)),this.writeBox(e),this.seek(t)}measureBox(e){if(e.contents&&!e.children)return this.measureBoxHeader(e)+e.contents.byteLength;{let t=this.measureBoxHeader(e);if(e.contents&&(t+=e.contents.byteLength),e.children)for(let s of e.children)s&&(t+=this.measureBox(s));return t}}};W=new WeakMap,j=new WeakMap;var ne,F,G,Z,oe,be,li=class extends Ge{constructor(e){super(),d(this,oe),d(this,ne,void 0),d(this,F,new ArrayBuffer(2**16)),d(this,G,new Uint8Array(i(this,F))),d(this,Z,0),C(this,ne,e)}write(e){m(this,oe,be).call(this,this.pos+e.byteLength),i(this,G).set(e,this.pos),this.pos+=e.byteLength,C(this,Z,Math.max(i(this,Z),this.pos))}finalize(){m(this,oe,be).call(this,this.pos),i(this,ne).buffer=i(this,F).slice(0,Math.max(i(this,Z),this.pos))}};ne=new WeakMap,F=new WeakMap,G=new WeakMap,Z=new WeakMap,oe=new WeakSet,be=function(e){let t=i(this,F).byteLength;for(;t<e;)t*=2;if(t===i(this,F).byteLength)return;let s=new ArrayBuffer(t),r=new Uint8Array(s);r.set(i(this,G),0),C(this,F,s),C(this,G,r)};var fi=2**24,ui=2,K,N,Q,B,_,he,_e,ke,Ze,Ee,Ke,J,le,ze=class extends Ge{constructor(e){super(),d(this,he),d(this,ke),d(this,Ee),d(this,J),d(this,K,void 0),d(this,N,[]),d(this,Q,void 0),d(this,B,void 0),d(this,_,[]),C(this,K,e),C(this,Q,e.options?.chunked??!1),C(this,B,e.options?.chunkSize??fi)}write(e){i(this,N).push({data:e.slice(),start:this.pos}),this.pos+=e.byteLength}flush(){if(i(this,N).length===0)return;let e=[],t=[...i(this,N)].sort((s,r)=>s.start-r.start);e.push({start:t[0].start,size:t[0].data.byteLength});for(let s=1;s<t.length;s++){let r=e[e.length-1],a=t[s];a.start<=r.start+r.size?r.size=Math.max(r.size,a.start+a.data.byteLength-r.start):e.push({start:a.start,size:a.data.byteLength})}for(let s of e){s.data=new Uint8Array(s.size);for(let r of i(this,N))s.start<=r.start&&r.start<s.start+s.size&&s.data.set(r.data,r.start-s.start);i(this,Q)?(m(this,he,_e).call(this,s.data,s.start),m(this,J,le).call(this)):i(this,K).options.onData?.(s.data,s.start)}i(this,N).length=0}finalize(){i(this,Q)&&m(this,J,le).call(this,!0)}};K=new WeakMap,N=new WeakMap,Q=new WeakMap,B=new WeakMap,_=new WeakMap,he=new WeakSet,_e=function(e,t){let s=i(this,_).findIndex(u=>u.start<=t&&t<u.start+i(this,B));s===-1&&(s=m(this,Ee,Ke).call(this,t));let r=i(this,_)[s],a=t-r.start,o=e.subarray(0,Math.min(i(this,B)-a,e.byteLength));r.data.set(o,a);let l={start:a,end:a+o.byteLength};if(m(this,ke,Ze).call(this,r,l),r.written[0].start===0&&r.written[0].end===i(this,B)&&(r.shouldFlush=!0),i(this,_).length>ui){for(let u=0;u<i(this,_).length-1;u++)i(this,_)[u].shouldFlush=!0;m(this,J,le).call(this)}o.byteLength<e.byteLength&&m(this,he,_e).call(this,e.subarray(o.byteLength),t+o.byteLength)},ke=new WeakSet,Ze=function(e,t){let s=0,r=e.written.length-1,a=-1;for(;s<=r;){let o=Math.floor(s+(r-s+1)/2);e.written[o].start<=t.start?(s=o+1,a=o):r=o-1}for(e.written.splice(a+1,0,t),(a===-1||e.written[a].end<t.start)&&a++;a<e.written.length-1&&e.written[a].end>=e.written[a+1].start;)e.written[a].end=Math.max(e.written[a].end,e.written[a+1].end),e.written.splice(a+1,1)},Ee=new WeakSet,Ke=function(e){let s={start:Math.floor(e/i(this,B))*i(this,B),data:new Uint8Array(i(this,B)),written:[],shouldFlush:!1};return i(this,_).push(s),i(this,_).sort((r,a)=>r.start-a.start),i(this,_).indexOf(s)},J=new WeakSet,le=function(e=!1){for(let t=0;t<i(this,_).length;t++){let s=i(this,_)[t];if(!(!s.shouldFlush&&!e)){for(let r of s.written)i(this,K).options.onData?.(s.data.subarray(r.start,r.end),s.start+r.start);i(this,_).splice(t--,1)}}};var di=class extends ze{constructor(e){super(new Te({onData:(t,s)=>e.stream.write({type:"write",data:t,position:s}),chunked:!0,chunkSize:e.options?.chunkSize}))}},Ae=1e3,mi=["avc","hevc","vp9","av1"],pi=["aac","opus"],ci=2082844800,wi=["strict","offset","cross-track-offset"],h,f,fe,k,T,S,$,H,Oe,R,P,Y,Me,Qe,Be,Je,Ie,Ye,De,et,Ue,tt,ue,xe,M,I,We,it,ee,de,me,Fe,q,te,pe,Ne,vi=class{constructor(e){if(d(this,Me),d(this,Be),d(this,Ie),d(this,De),d(this,Ue),d(this,ue),d(this,M),d(this,We),d(this,ee),d(this,me),d(this,q),d(this,pe),d(this,h,void 0),d(this,f,void 0),d(this,fe,void 0),d(this,k,void 0),d(this,T,null),d(this,S,null),d(this,$,Math.floor(Date.now()/1e3)+ci),d(this,H,[]),d(this,Oe,1),d(this,R,[]),d(this,P,[]),d(this,Y,!1),m(this,Me,Qe).call(this,e),e.video=X(e.video),e.audio=X(e.audio),e.fastStart=X(e.fastStart),this.target=e.target,C(this,h,{firstTimestampBehavior:"strict",...e}),e.target instanceof qe)C(this,f,new li(e.target));else if(e.target instanceof Te)C(this,f,new ze(e.target));else if(e.target instanceof Xe)C(this,f,new di(e.target));else throw new Error(`Invalid target: ${e.target}`);m(this,De,et).call(this),m(this,Be,Je).call(this)}addVideoChunk(e,t,s,r){if(!(e instanceof EncodedVideoChunk))throw new TypeError("addVideoChunk's first argument (sample) must be of type EncodedVideoChunk.");if(t&&typeof t!="object")throw new TypeError("addVideoChunk's second argument (meta), when provided, must be an object.");if(s!==void 0&&(!Number.isFinite(s)||s<0))throw new TypeError("addVideoChunk's third argument (timestamp), when provided, must be a non-negative real number.");if(r!==void 0&&!Number.isFinite(r))throw new TypeError("addVideoChunk's fourth argument (compositionTimeOffset), when provided, must be a real number.");let a=new Uint8Array(e.byteLength);e.copyTo(a),this.addVideoChunkRaw(a,e.type,s??e.timestamp,e.duration,t,r)}addVideoChunkRaw(e,t,s,r,a,o){if(!(e instanceof Uint8Array))throw new TypeError("addVideoChunkRaw's first argument (data) must be an instance of Uint8Array.");if(t!=="key"&&t!=="delta")throw new TypeError("addVideoChunkRaw's second argument (type) must be either 'key' or 'delta'.");if(!Number.isFinite(s)||s<0)throw new TypeError("addVideoChunkRaw's third argument (timestamp) must be a non-negative real number.");if(!Number.isFinite(r)||r<0)throw new TypeError("addVideoChunkRaw's fourth argument (duration) must be a non-negative real number.");if(a&&typeof a!="object")throw new TypeError("addVideoChunkRaw's fifth argument (meta), when provided, must be an object.");if(o!==void 0&&!Number.isFinite(o))throw new TypeError("addVideoChunkRaw's sixth argument (compositionTimeOffset), when provided, must be a real number.");if(m(this,pe,Ne).call(this),!i(this,h).video)throw new Error("No video track declared.");if(typeof i(this,h).fastStart=="object"&&i(this,T).samples.length===i(this,h).fastStart.expectedVideoChunks)throw new Error(`Cannot add more video chunks than specified in 'fastStart' (${i(this,h).fastStart.expectedVideoChunks}).`);let l=m(this,ue,xe).call(this,i(this,T),e,t,s,r,a,o);if(i(this,h).fastStart==="fragmented"&&i(this,S)){for(;i(this,P).length>0&&i(this,P)[0].decodeTimestamp<=l.decodeTimestamp;){let u=i(this,P).shift();m(this,M,I).call(this,i(this,S),u)}l.decodeTimestamp<=i(this,S).lastDecodeTimestamp?m(this,M,I).call(this,i(this,T),l):i(this,R).push(l)}else m(this,M,I).call(this,i(this,T),l)}addAudioChunk(e,t,s){if(!(e instanceof EncodedAudioChunk))throw new TypeError("addAudioChunk's first argument (sample) must be of type EncodedAudioChunk.");if(t&&typeof t!="object")throw new TypeError("addAudioChunk's second argument (meta), when provided, must be an object.");if(s!==void 0&&(!Number.isFinite(s)||s<0))throw new TypeError("addAudioChunk's third argument (timestamp), when provided, must be a non-negative real number.");let r=new Uint8Array(e.byteLength);e.copyTo(r),this.addAudioChunkRaw(r,e.type,s??e.timestamp,e.duration,t)}addAudioChunkRaw(e,t,s,r,a){if(!(e instanceof Uint8Array))throw new TypeError("addAudioChunkRaw's first argument (data) must be an instance of Uint8Array.");if(t!=="key"&&t!=="delta")throw new TypeError("addAudioChunkRaw's second argument (type) must be either 'key' or 'delta'.");if(!Number.isFinite(s)||s<0)throw new TypeError("addAudioChunkRaw's third argument (timestamp) must be a non-negative real number.");if(!Number.isFinite(r)||r<0)throw new TypeError("addAudioChunkRaw's fourth argument (duration) must be a non-negative real number.");if(a&&typeof a!="object")throw new TypeError("addAudioChunkRaw's fifth argument (meta), when provided, must be an object.");if(m(this,pe,Ne).call(this),!i(this,h).audio)throw new Error("No audio track declared.");if(typeof i(this,h).fastStart=="object"&&i(this,S).samples.length===i(this,h).fastStart.expectedAudioChunks)throw new Error(`Cannot add more audio chunks than specified in 'fastStart' (${i(this,h).fastStart.expectedAudioChunks}).`);let o=m(this,ue,xe).call(this,i(this,S),e,t,s,r,a);if(i(this,h).fastStart==="fragmented"&&i(this,T)){for(;i(this,R).length>0&&i(this,R)[0].decodeTimestamp<=o.decodeTimestamp;){let l=i(this,R).shift();m(this,M,I).call(this,i(this,T),l)}o.decodeTimestamp<=i(this,T).lastDecodeTimestamp?m(this,M,I).call(this,i(this,S),o):i(this,P).push(o)}else m(this,M,I).call(this,i(this,S),o)}finalize(){if(i(this,Y))throw new Error("Cannot finalize a muxer more than once.");if(i(this,h).fastStart==="fragmented"){for(let t of i(this,R))m(this,M,I).call(this,i(this,T),t);for(let t of i(this,P))m(this,M,I).call(this,i(this,S),t);m(this,me,Fe).call(this,!1)}else i(this,T)&&m(this,ee,de).call(this,i(this,T)),i(this,S)&&m(this,ee,de).call(this,i(this,S));let e=[i(this,T),i(this,S)].filter(Boolean);if(i(this,h).fastStart==="in-memory"){let t;for(let r=0;r<2;r++){let a=re(e,i(this,$)),o=i(this,f).measureBox(a);t=i(this,f).measureBox(i(this,k));let l=i(this,f).pos+o+t;for(let u of i(this,H)){u.offset=l;for(let{data:g}of u.samples)l+=g.byteLength,t+=g.byteLength}if(l<2**32)break;t>=2**32&&(i(this,k).largeSize=!0)}let s=re(e,i(this,$));i(this,f).writeBox(s),i(this,k).size=t,i(this,f).writeBox(i(this,k));for(let r of i(this,H))for(let a of r.samples)i(this,f).write(a.data),a.data=null}else if(i(this,h).fastStart==="fragmented"){let t=i(this,f).pos,s=ti(e);i(this,f).writeBox(s);let r=i(this,f).pos-t;i(this,f).seek(i(this,f).pos-4),i(this,f).writeU32(r)}else{let t=i(this,f).offsets.get(i(this,k)),s=i(this,f).pos-t;i(this,k).size=s,i(this,k).largeSize=s>=2**32,i(this,f).patchBox(i(this,k));let r=re(e,i(this,$));if(typeof i(this,h).fastStart=="object"){i(this,f).seek(i(this,fe)),i(this,f).writeBox(r);let a=t-i(this,f).pos;i(this,f).writeBox(ct(a))}else i(this,f).writeBox(r)}m(this,q,te).call(this),i(this,f).finalize(),C(this,Y,!0)}};return h=new WeakMap,f=new WeakMap,fe=new WeakMap,k=new WeakMap,T=new WeakMap,S=new WeakMap,$=new WeakMap,H=new WeakMap,Oe=new WeakMap,R=new WeakMap,P=new WeakMap,Y=new WeakMap,Me=new WeakSet,Qe=function(e){if(typeof e!="object")throw new TypeError("The muxer requires an options object to be passed to its constructor.");if(!(e.target instanceof ae))throw new TypeError("The target must be provided and an instance of Target.");if(e.video){if(!mi.includes(e.video.codec))throw new TypeError(`Unsupported video codec: ${e.video.codec}`);if(!Number.isInteger(e.video.width)||e.video.width<=0)throw new TypeError(`Invalid video width: ${e.video.width}. Must be a positive integer.`);if(!Number.isInteger(e.video.height)||e.video.height<=0)throw new TypeError(`Invalid video height: ${e.video.height}. Must be a positive integer.`);const t=e.video.rotation;if(typeof t=="number"&&![0,90,180,270].includes(t))throw new TypeError(`Invalid video rotation: ${t}. Has to be 0, 90, 180 or 270.`);if(Array.isArray(t)&&(t.length!==9||t.some(s=>typeof s!="number")))throw new TypeError(`Invalid video transformation matrix: ${t.join()}`);if(e.video.frameRate!==void 0&&(!Number.isInteger(e.video.frameRate)||e.video.frameRate<=0))throw new TypeError(`Invalid video frame rate: ${e.video.frameRate}. Must be a positive integer.`)}if(e.audio){if(!pi.includes(e.audio.codec))throw new TypeError(`Unsupported audio codec: ${e.audio.codec}`);if(!Number.isInteger(e.audio.numberOfChannels)||e.audio.numberOfChannels<=0)throw new TypeError(`Invalid number of audio channels: ${e.audio.numberOfChannels}. Must be a positive integer.`);if(!Number.isInteger(e.audio.sampleRate)||e.audio.sampleRate<=0)throw new TypeError(`Invalid audio sample rate: ${e.audio.sampleRate}. Must be a positive integer.`)}if(e.firstTimestampBehavior&&!wi.includes(e.firstTimestampBehavior))throw new TypeError(`Invalid first timestamp behavior: ${e.firstTimestampBehavior}`);if(typeof e.fastStart=="object"){if(e.video){if(e.fastStart.expectedVideoChunks===void 0)throw new TypeError("'fastStart' is an object but is missing property 'expectedVideoChunks'.");if(!Number.isInteger(e.fastStart.expectedVideoChunks)||e.fastStart.expectedVideoChunks<0)throw new TypeError("'expectedVideoChunks' must be a non-negative integer.")}if(e.audio){if(e.fastStart.expectedAudioChunks===void 0)throw new TypeError("'fastStart' is an object but is missing property 'expectedAudioChunks'.");if(!Number.isInteger(e.fastStart.expectedAudioChunks)||e.fastStart.expectedAudioChunks<0)throw new TypeError("'expectedAudioChunks' must be a non-negative integer.")}}else if(![!1,"in-memory","fragmented"].includes(e.fastStart))throw new TypeError("'fastStart' option must be false, 'in-memory', 'fragmented' or an object.");if(e.minFragmentDuration!==void 0&&(!Number.isFinite(e.minFragmentDuration)||e.minFragmentDuration<0))throw new TypeError("'minFragmentDuration' must be a non-negative number.")},Be=new WeakSet,Je=function(){if(i(this,f).writeBox(pt({holdsAvc:i(this,h).video?.codec==="avc",fragmented:i(this,h).fastStart==="fragmented"})),C(this,fe,i(this,f).pos),i(this,h).fastStart==="in-memory")C(this,k,Se(!1));else if(i(this,h).fastStart!=="fragmented"){if(typeof i(this,h).fastStart=="object"){let e=m(this,Ie,Ye).call(this);i(this,f).seek(i(this,f).pos+e)}C(this,k,Se(!0)),i(this,f).writeBox(i(this,k))}m(this,q,te).call(this)},Ie=new WeakSet,Ye=function(){if(typeof i(this,h).fastStart!="object")return;let e=0,t=[i(this,h).fastStart.expectedVideoChunks,i(this,h).fastStart.expectedAudioChunks];for(let s of t)s&&(e+=8*Math.ceil(.6666666666666666*s),e+=4*s,e+=12*Math.ceil(.6666666666666666*s),e+=4*s,e+=8*s);return e+=4096,e},De=new WeakSet,et=function(){if(i(this,h).video&&C(this,T,{id:1,info:{type:"video",codec:i(this,h).video.codec,width:i(this,h).video.width,height:i(this,h).video.height,rotation:i(this,h).video.rotation??0,decoderConfig:null},timescale:i(this,h).video.frameRate??57600,samples:[],finalizedChunks:[],currentChunk:null,firstDecodeTimestamp:void 0,lastDecodeTimestamp:-1,timeToSampleTable:[],compositionTimeOffsetTable:[],lastTimescaleUnits:null,lastSample:null,compactlyCodedChunkTable:[]}),i(this,h).audio&&(C(this,S,{id:i(this,h).video?2:1,info:{type:"audio",codec:i(this,h).audio.codec,numberOfChannels:i(this,h).audio.numberOfChannels,sampleRate:i(this,h).audio.sampleRate,decoderConfig:null},timescale:i(this,h).audio.sampleRate,samples:[],finalizedChunks:[],currentChunk:null,firstDecodeTimestamp:void 0,lastDecodeTimestamp:-1,timeToSampleTable:[],compositionTimeOffsetTable:[],lastTimescaleUnits:null,lastSample:null,compactlyCodedChunkTable:[]}),i(this,h).audio.codec==="aac")){let e=m(this,Ue,tt).call(this,2,i(this,h).audio.sampleRate,i(this,h).audio.numberOfChannels);i(this,S).info.decoderConfig={codec:i(this,h).audio.codec,description:e,numberOfChannels:i(this,h).audio.numberOfChannels,sampleRate:i(this,h).audio.sampleRate}}},Ue=new WeakSet,tt=function(e,t,s){let a=[96e3,88200,64e3,48e3,44100,32e3,24e3,22050,16e3,12e3,11025,8e3,7350].indexOf(t),o=s,l="";l+=e.toString(2).padStart(5,"0"),l+=a.toString(2).padStart(4,"0"),a===15&&(l+=t.toString(2).padStart(24,"0")),l+=o.toString(2).padStart(4,"0");let u=Math.ceil(l.length/8)*8;l=l.padEnd(u,"0");let g=new Uint8Array(l.length/8);for(let b=0;b<l.length;b+=8)g[b/8]=parseInt(l.slice(b,b+8),2);return g},ue=new WeakSet,xe=function(e,t,s,r,a,o,l){let u=r/1e6,g=(r-(l??0))/1e6,b=a/1e6,U=m(this,We,it).call(this,u,g,e);return u=U.presentationTimestamp,g=U.decodeTimestamp,o?.decoderConfig&&(e.info.decoderConfig===null?e.info.decoderConfig=o.decoderConfig:Object.assign(e.info.decoderConfig,o.decoderConfig)),{presentationTimestamp:u,decodeTimestamp:g,duration:b,data:t,size:t.byteLength,type:s,timescaleUnitsToNextSample:O(b,e.timescale)}},M=new WeakSet,I=function(e,t){i(this,h).fastStart!=="fragmented"&&e.samples.push(t);const s=O(t.presentationTimestamp-t.decodeTimestamp,e.timescale);if(e.lastTimescaleUnits!==null){let a=O(t.decodeTimestamp,e.timescale,!1),o=Math.round(a-e.lastTimescaleUnits);if(e.lastTimescaleUnits+=o,e.lastSample.timescaleUnitsToNextSample=o,i(this,h).fastStart!=="fragmented"){let l=se(e.timeToSampleTable);l.sampleCount===1?(l.sampleDelta=o,l.sampleCount++):l.sampleDelta===o?l.sampleCount++:(l.sampleCount--,e.timeToSampleTable.push({sampleCount:2,sampleDelta:o}));const u=se(e.compositionTimeOffsetTable);u.sampleCompositionTimeOffset===s?u.sampleCount++:e.compositionTimeOffsetTable.push({sampleCount:1,sampleCompositionTimeOffset:s})}}else e.lastTimescaleUnits=0,i(this,h).fastStart!=="fragmented"&&(e.timeToSampleTable.push({sampleCount:1,sampleDelta:O(t.duration,e.timescale)}),e.compositionTimeOffsetTable.push({sampleCount:1,sampleCompositionTimeOffset:s}));e.lastSample=t;let r=!1;if(!e.currentChunk)r=!0;else{let a=t.presentationTimestamp-e.currentChunk.startTimestamp;if(i(this,h).fastStart==="fragmented"){let o=i(this,T)??i(this,S);const l=i(this,h).minFragmentDuration??1;e===o&&t.type==="key"&&a>=l&&(r=!0,m(this,me,Fe).call(this))}else r=a>=.5}r&&(e.currentChunk&&m(this,ee,de).call(this,e),e.currentChunk={startTimestamp:t.presentationTimestamp,samples:[]}),e.currentChunk.samples.push(t)},We=new WeakSet,it=function(e,t,s){const r=i(this,h).firstTimestampBehavior==="strict",a=s.lastDecodeTimestamp===-1;if(r&&a&&t!==0)throw new Error(`The first chunk for your media track must have a timestamp of 0 (received DTS=${t}).Non-zero first timestamps are often caused by directly piping frames or audio data from a MediaStreamTrack into the encoder. Their timestamps are typically relative to the age of thedocument, which is probably what you want.
+
+If you want to offset all timestamps of a track such that the first one is zero, set firstTimestampBehavior: 'offset' in the options.
+`);if(i(this,h).firstTimestampBehavior==="offset"||i(this,h).firstTimestampBehavior==="cross-track-offset"){s.firstDecodeTimestamp===void 0&&(s.firstDecodeTimestamp=t);let l;i(this,h).firstTimestampBehavior==="offset"?l=s.firstDecodeTimestamp:l=Math.min(i(this,T)?.firstDecodeTimestamp??1/0,i(this,S)?.firstDecodeTimestamp??1/0),t-=l,e-=l}if(t<s.lastDecodeTimestamp)throw new Error(`Timestamps must be monotonically increasing (DTS went from ${s.lastDecodeTimestamp*1e6} to ${t*1e6}).`);return s.lastDecodeTimestamp=t,{presentationTimestamp:e,decodeTimestamp:t}},ee=new WeakSet,de=function(e){if(i(this,h).fastStart==="fragmented")throw new Error("Can't finalize individual chunks if 'fastStart' is set to 'fragmented'.");if(e.currentChunk){if(e.finalizedChunks.push(e.currentChunk),i(this,H).push(e.currentChunk),(e.compactlyCodedChunkTable.length===0||se(e.compactlyCodedChunkTable).samplesPerChunk!==e.currentChunk.samples.length)&&e.compactlyCodedChunkTable.push({firstChunk:e.finalizedChunks.length,samplesPerChunk:e.currentChunk.samples.length}),i(this,h).fastStart==="in-memory"){e.currentChunk.offset=0;return}e.currentChunk.offset=i(this,f).pos;for(let t of e.currentChunk.samples)i(this,f).write(t.data),t.data=null;m(this,q,te).call(this)}},me=new WeakSet,Fe=function(e=!0){if(i(this,h).fastStart!=="fragmented")throw new Error("Can't finalize a fragment unless 'fastStart' is set to 'fragmented'.");let t=[i(this,T),i(this,S)].filter(u=>u&&u.currentChunk);if(t.length===0)return;let s=ut(this,Oe)._++;if(s===1){let u=re(t,i(this,$),!0);i(this,f).writeBox(u)}let r=i(this,f).pos,a=$e(s,t);i(this,f).writeBox(a);{let u=Se(!1),g=0;for(let U of t)for(let ie of U.currentChunk.samples)g+=ie.size;let b=i(this,f).measureBox(u)+g;b>=4294967296&&(u.largeSize=!0,b=i(this,f).measureBox(u)+g),u.size=b,i(this,f).writeBox(u)}for(let u of t){u.currentChunk.offset=i(this,f).pos,u.currentChunk.moofOffset=r;for(let g of u.currentChunk.samples)i(this,f).write(g.data),g.data=null}let o=i(this,f).pos;i(this,f).seek(i(this,f).offsets.get(a));let l=$e(s,t);i(this,f).writeBox(l),i(this,f).seek(o);for(let u of t)u.finalizedChunks.push(u.currentChunk),i(this,H).push(u.currentChunk),u.currentChunk=null;e&&m(this,q,te).call(this)},q=new WeakSet,te=function(){i(this,f)instanceof ze&&i(this,f).flush()},pe=new WeakSet,Ne=function(){if(i(this,Y))throw new Error("Cannot add new video or audio chunks after the file has been finalized.")},ft(Re)})();typeof module=="object"&&typeof module.exports=="object"&&Object.assign(module.exports,Mp4Muxer);
+
 </script>
 </body>
 </html>
