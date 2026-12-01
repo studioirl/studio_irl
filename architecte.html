@@ -471,9 +471,19 @@ const getPieceConstraints = (piece, type, subType, isEmpty, gardenType, decorati
     base.forbidden.push("NO sofas","NO beds","NO kitchen appliances");
   }
   if (piece === 'Dressing') {
-    base.mandatory.push("Walk-in closet with organized storage","Clothing rods with hanging garments","Shelving units","Full-length mirror");
-    if (subType === 'Homme') { base.mandatory.push("Hanging SUITS and dress shirts","TIE RACK visible","Men's dress shoes on shelves","Dark wood palette"); base.forbidden.push("NO dresses","NO makeup items"); }
-    else { base.mandatory.push("Hanging DRESSES and elegant coats","SHOE DISPLAY with HIGH HEELS","Handbag shelves","Soft light palette"); base.forbidden.push("NO men's suits"); }
+    base.mandatory.push("Walk-in closet with simple organized storage","Open shelves, drawers and hanging rails","Full-length mirror");
+    const dressingDesc = (decorationParams?.dressingDesc || '').trim();
+    if (dressingDesc) {
+      base.mandatory.push(`Contents of the closet EXACTLY as described by the owner: ${dressingDesc}`);
+    } else {
+      const everyday = subType === 'Homme'
+        ? "Everyday casual urban clothing: folded t-shirts, hoodies and jeans on shelves, shirts and jackets on rails, sneakers on a shoe rack, a few caps"
+        : subType === 'Femme'
+          ? "Everyday casual urban clothing: folded sweaters, t-shirts and jeans on shelves, tops and jackets on rails, sneakers on a shoe rack, a few bags"
+          : "Everyday casual urban clothing: folded t-shirts, sweaters and jeans on shelves, tops and jackets on rails, sneakers on a shoe rack";
+      base.mandatory.push(everyday, "Neutral palette: light wood, white and grey");
+      base.forbidden.push("NO suits","NO ties","NO evening dresses","NO luxury boutique display");
+    }
   }
   if (piece === 'Salle de jeu') {
     base.mandatory.push("CHILDREN'S PLAYROOM","Colorful foam floor mats","TOY STORAGE UNITS","PLAY KITCHEN SET","BUILDING BLOCKS");
@@ -1514,7 +1524,8 @@ const App = ({ apiKey, engine, onLogout }) => {
         updateState({ loadingMessage: `${engine === 'kie' ? '🍌' : '🔷'} Rendu final : ${empty.piece}...` });
         const sub = empty.piece.match(/\(([^)]+)\)/)?.[1];
         const baseName = empty.piece.split(' (')[0];
-        const url = await generateImage(engine, apiKey, baseName, state.config.type, sub, false, decoParams, state.config.gardenType, empty.url, empty.referencePhoto);
+        const roomParams = baseName === 'Dressing' ? { ...decoParams, dressingDesc: empty.description } : decoParams;
+        const url = await generateImage(engine, apiKey, baseName, state.config.type, sub, false, roomParams, state.config.gardenType, empty.url, empty.referencePhoto);
         finalResults.push({ id: `f-${empty.id}`, piece: empty.piece, url, prompt: 'Final', referencePhoto: empty.referencePhoto });
       }
       updateState({ imagesFinales: finalResults, page: 'resultat', loading: false });
@@ -2120,6 +2131,7 @@ const App = ({ apiKey, engine, onLogout }) => {
               ),
               React.createElement('h4', { className: "font-bold text-center text-slate-400 my-2" }, img.piece),
               React.createElement('div', { className: "mt-auto space-y-3" },
+                img.piece.startsWith('Dressing') && React.createElement('textarea', { value: img.description || '', onChange: e => updateState(pr => ({ ...pr, imagesVides: pr.imagesVides.map(i => i.id === img.id ? { ...i, description: e.target.value } : i) })), placeholder: "Décris ce que tu veux dans ce dressing (facultatif). Sinon : dressing simple et urbain par défaut.", rows: 3, className: "w-full p-4 rounded-xl bg-slate-900 border border-white/10 text-white text-sm" }),
                 React.createElement('label', { className: "text-[10px] font-black text-blue-400 uppercase tracking-wider" }, "Photo de référence (Style)"),
                 !img.referencePhoto
                   ? React.createElement('label', { className: "block cursor-pointer" },
