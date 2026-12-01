@@ -1189,7 +1189,7 @@ async function callKie(actionOverride,isFinalStep){
       prompt,
       aspect_ratio:state.aspectRatio,
       resolution:'4K',
-      output_format:'jpg',
+      output_format:(_c&&_c.fmt)?_c.fmt:'jpg',
       image_input:imageUrls
     }
   };
@@ -2498,7 +2498,7 @@ function ext(){return P.fileType==='jpeg'?'jpg':'png';}
 /* ---------------- Génération d'une image (moteur + clé de l'accueil) ---------------- */
 function genRaw(prompt,images){
   var oldAR=state.aspectRatio;
-  window.__sfhCustom={prompt:prompt,images:images.map(function(d){return {data:d};}),cap:10,raw:true};
+  window.__sfhCustom={prompt:prompt,images:images.map(function(d){return {data:d};}),cap:10,raw:true,fmt:(P.fileType==='png'?'png':'jpg')};
   state.aspectRatio=P.format;
   var run=selectedEngine==='kie'?callKie():callVertex();
   return Promise.resolve(run).then(function(r){state.aspectRatio=oldAR;window.__sfhCustom=null;return r;},function(e){state.aspectRatio=oldAR;window.__sfhCustom=null;throw e;});
@@ -2928,6 +2928,8 @@ function render(){
   <div style="font-size:11px;font-weight:800;color:#f472b6;letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px">🚪 Mon armoire</div>
   <div style="font-size:10px;color:var(--text3);margin-bottom:10px;line-height:1.5">Enregistre tes idées une fois, elles restent sur cet appareil. Touche une pièce pour la choisir (re-touche pour l'enlever), touche ✏️ pour la modifier.</div>
   <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px"><span style="font-size:10px;color:var(--text3)">Habiller :</span><select id="armWho" style="flex:1;background:rgba(255,255,255,0.06);border:1px solid rgba(244,114,182,0.3);border-radius:8px;color:var(--text);padding:7px;font-size:11px">${P.map(p=>`<option value="${p.id}" ${p.id===who?'selected':''}>${esc(p.label)}</option>`).join('')}</select></div>`;
+  const curKey=(state.room&&state.room.key)||'';
+  h+=`<div style="font-size:10px;font-weight:700;color:var(--text2);margin:0 0 6px">🏠 Pièce où l'avatar est habillé</div><select id="armRoom" style="width:100%;background:rgba(255,255,255,0.06);border:1px solid rgba(244,114,182,0.3);border-radius:8px;color:var(--text);padding:9px;font-size:12px"><option value="">Choisir la pièce…</option>${ROOMS.map(c=>`<optgroup label="${esc(c.label)}">${c.rooms.map(r=>`<option value="${r.key}" ${r.key===curKey?'selected':''}>${r.icon} ${esc(r.label)}</option>`).join('')}</optgroup>`).join('')}</select><div style="font-size:10px;margin:5px 0 12px;color:${state.roomImg?'#86efac':'#fca5a5'}">${!curKey?'Aucune pièce choisie.':(state.roomImg?'✅ Photo de la pièce prête.':'⚠️ Pas de photo pour cette pièce : ajoute-la dans « Pièce » (ou dans Ma maison).')}</div>`;
   CATS.forEach(c=>{
     const list=items.filter(x=>x.cat===c.k);
     const n=Math.max(MINSLOTS,list.length);
@@ -2953,6 +2955,7 @@ function render(){
   <div style="display:flex;gap:8px;margin-top:12px"><button id="armApply" style="flex:2;padding:11px;border-radius:10px;border:none;background:#f472b6;color:#000;font-weight:800;font-size:11px;cursor:pointer">👗 Habiller l'avatar</button><button id="armClear" style="flex:1;padding:11px;border-radius:10px;border:1px solid rgba(255,255,255,0.15);background:none;color:var(--text2);font-size:11px;cursor:pointer">Vider</button></div>
   <div id="armStatus" style="font-size:10px;color:#f472b6;margin-top:8px;min-height:12px"></div></div>`;
   box.innerHTML=h;
+  box.querySelector('#armRoom').onchange=e=>{const k=e.target.value;if(!k)return;let lb=k;ROOMS.forEach(c=>c.rooms.forEach(r=>{if(r.key===k)lb=r.label;}));window.selectRoom(k,lb);setTimeout(render,50);};
   box.querySelector('#armWho').onchange=e=>{who=e.target.value;save();render();};
   box.querySelector('#armFrame').oninput=e=>{state.dressingFrame=e.target.value.trim();};
   box.querySelector('#armApply').onclick=apply;
@@ -2978,7 +2981,7 @@ function apply(){
   const chosen=(sel[who]||[]).map(id=>items.find(x=>x.id===id)).filter(Boolean);
   o.pieces=chosen.map(x=>({cat:x.cat,catLabel:cat(x.cat).one,label:x.label||'',image:x.image||'',text:x.text||x.label||''}));
   const st=document.getElementById('armStatus');
-  if(st)st.textContent=chosen.length?`✅ ${o.label} sera habillé(e) avec ${chosen.length} pièce(s). Choisis la pièce « Dressing » puis génère.`:'Aucune pièce choisie.';
+  if(st)st.textContent=chosen.length?`✅ ${o.label} sera habillé(e) avec ${chosen.length} pièce(s). Vérifie la pièce ci-dessus, puis génère.`:'Aucune pièce choisie.';
   if(chosen.length)toast('👗 Tenue appliquée');
 }
 function edit(id,catKey){
