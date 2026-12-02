@@ -367,6 +367,10 @@ details.sfh-plan>summary::-webkit-details-marker{display:none}
 #panoView .angle-caption{padding:10px 12px;font-family:'JetBrains Mono',monospace;color:#8B98AC}
 #panoView .angle-spin{border-color:#2B6F68;border-top-color:#5EEAD4}
 #panoView .pn-hthumb{border-color:#232C44;opacity:.75}
+#panoView .angle-picker{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-top:6px}
+#panoView .angle-picker label{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#8B98AC;font-family:'JetBrains Mono',monospace;border:1px solid #232C44;background:#171F33;padding:8px 10px;border-radius:10px;cursor:pointer}
+#panoView .angle-picker input{accent-color:#5EEAD4;width:15px;height:15px}
+#panoView .angle-picker label.off{opacity:.45}
 #panoView .pn-foot{text-align:center;color:#8B98AC;font-size:12px;padding:30px 20px 10px;font-family:'JetBrains Mono',monospace}
 @media(prefers-reduced-motion:reduce){#panoView .orbit-ring,#panoView .orbit-dot{animation:none}}
 
@@ -843,7 +847,7 @@ function makePlusMinusRow(label,count,onMinus,onPlus){const row=document.createE
 function makeUploader(id,value,label,stateKey,idx){
   const div=document.createElement('div');div.id=id;div.className='uploader'+(value?' has-img':'');div.style.minHeight='100px';
   if(value){const img=document.createElement('img');img.src=value;img.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover';div.appendChild(img);const overlay=document.createElement('div');overlay.className='uploader-overlay';const btn=document.createElement('button');btn.className='remove-img-btn';btn.textContent='✕';btn.addEventListener('click',function(e){e.stopPropagation();removeSetupState(stateKey,idx);});overlay.appendChild(btn);div.appendChild(overlay);}
-  else{const icon=document.createElement('div');icon.className='uploader-icon';icon.textContent='📸';const lbl=document.createElement('div');lbl.className='uploader-label';lbl.textContent=label;const input=document.createElement('input');input.type='file';input.accept='image/*';input.addEventListener('change',function(e){const file=e.target.files[0];if(!file)return;const reader=new FileReader();reader.onloadend=function(){resizeImage(reader.result,1024).then(resized=>{if(stateKey==='mainAvatar')state.mainAvatar=resized;else if(stateKey==='partner')state.partner=resized;else if(stateKey==='child')state.children[idx]=resized;else if(stateKey==='guest')state.guests[idx]=resized;renderSetup();});};reader.readAsDataURL(file);});div.appendChild(icon);div.appendChild(lbl);div.appendChild(input);}
+  else{const icon=document.createElement('div');icon.className='uploader-icon';icon.textContent='📸';const lbl=document.createElement('div');lbl.className='uploader-label';lbl.textContent=label;const input=document.createElement('input');input.type='file';input.accept='image/*';input.addEventListener('change',function(e){const file=e.target.files[0];if(!file)return;const reader=new FileReader();reader.onloadend=function(){resizeImage(reader.result,2048).then(resized=>{if(stateKey==='mainAvatar')state.mainAvatar=resized;else if(stateKey==='partner')state.partner=resized;else if(stateKey==='child')state.children[idx]=resized;else if(stateKey==='guest')state.guests[idx]=resized;renderSetup();});};reader.readAsDataURL(file);});div.appendChild(icon);div.appendChild(lbl);div.appendChild(input);}
   return div;
 }
 
@@ -876,7 +880,7 @@ function showApp(){
       const file=e.target.files[0];if(!file)return;
       const reader=new FileReader();
       reader.onloadend=function(){
-        resizeImage(reader.result,1024).then(function(resized){
+        resizeImage(reader.result,2048).then(function(resized){
           state.roomImg=resized;
           const uploader=document.getElementById('roomImgUploader');
           const oldPrev=uploader.querySelector('img.room-preview');if(oldPrev)oldPrev.remove();
@@ -1071,7 +1075,7 @@ function updateDressingOutfits(){
 function _armR(){try{window.ARM&&ARM.render();}catch(_){}}
 function setDressingSource(participantId,source){const outfit=state.dressingOutfits.find(o=>o.id===participantId);if(outfit)outfit.source=source;highlightDressingSource(participantId,source);document.getElementById('drs_imgzone_'+participantId).style.display=source==='image'?'block':'none';document.getElementById('drs_txtzone_'+participantId).style.display=source==='text'?'block':'none';}
 function highlightDressingSource(participantId,source){['none','img','txt'].forEach(s=>{const key=s==='none'?'none':(s==='img'?'image':'text');const btn=document.getElementById('drs_'+s+'_'+participantId);if(!btn)return;if((s==='none'&&source==='none')||(s==='img'&&source==='image')||(s==='txt'&&source==='text')){btn.style.background='#f472b6';btn.style.borderColor='#f472b6';btn.style.color='#000';}else{btn.style.background='rgba(255,255,255,0.04)';btn.style.borderColor='rgba(255,255,255,0.08)';btn.style.color='rgba(255,255,255,0.35)';}});}
-function handleDressingImg(e,participantId){const file=e.target.files[0];if(!file)return;const reader=new FileReader();reader.onloadend=()=>{resizeImage(reader.result,1024).then(resized=>{const outfit=state.dressingOutfits.find(o=>o.id===participantId);if(outfit){outfit.image=resized;outfit.source='image';}const upEl=document.getElementById('drs_uploader_'+participantId);if(upEl){const old=upEl.querySelector('img');if(old)old.remove();const img=document.createElement('img');img.src=resized;img.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1;border-radius:14px';upEl.prepend(img);upEl.classList.add('has-img');const icon=upEl.querySelector('.uploader-icon');const lbl=upEl.querySelector('.uploader-label');if(icon)icon.style.display='none';if(lbl)lbl.style.display='none';}});};reader.readAsDataURL(file);}
+function handleDressingImg(e,participantId){const file=e.target.files[0];if(!file)return;const reader=new FileReader();reader.onloadend=()=>{resizeImage(reader.result,2048).then(resized=>{const outfit=state.dressingOutfits.find(o=>o.id===participantId);if(outfit){outfit.image=resized;outfit.source='image';}const upEl=document.getElementById('drs_uploader_'+participantId);if(upEl){const old=upEl.querySelector('img');if(old)old.remove();const img=document.createElement('img');img.src=resized;img.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1;border-radius:14px';upEl.prepend(img);upEl.classList.add('has-img');const icon=upEl.querySelector('.uploader-icon');const lbl=upEl.querySelector('.uploader-label');if(icon)icon.style.display='none';if(lbl)lbl.style.display='none';}});};reader.readAsDataURL(file);}
 function removeDressingImg(e,participantId){e.stopPropagation();const outfit=state.dressingOutfits.find(o=>o.id===participantId);if(outfit){outfit.image='';outfit.source='none';}const upEl=document.getElementById('drs_uploader_'+participantId);if(upEl){const img=upEl.querySelector('img');if(img)img.remove();upEl.classList.remove('has-img');const icon=upEl.querySelector('.uploader-icon');const lbl=upEl.querySelector('.uploader-label');if(icon)icon.style.display='';if(lbl)lbl.style.display='';}highlightDressingSource(participantId,'none');}
 function setDressingText(participantId,text){const outfit=state.dressingOutfits.find(o=>o.id===participantId);if(outfit)outfit.text=text;}
 
@@ -1147,7 +1151,7 @@ async function callVertex(actionOverride,isFinalStep){
   const prompt=_c?_c.prompt:buildPrompt(actionOverride,isFinalStep);
   const parts=[];
   parts.push({text:(_c&&_c.raw?'':SYSTEM_PROMPT+'\n\n')+prompt});
-  if(_c){_c.images.forEach(im=>{if(im.label)parts.push({text:im.label});parts.push(makeImagePart(im.data));});}
+  if(_c){_c.images.forEach(im=>{if(im.label)parts.push({text:im.label});parts.push(makeImagePart(im.data));});if(_c.textLast){const t0=parts.shift();parts.push(t0);}}
   else{
   const _lock=state.lockRoom!==false&&!!state.roomImg;
   if(_lock){parts.push({text:'PHOTO DE LA PIÈCE (image de base) :'});parts.push(makeImagePart(state.roomImg));}
@@ -1446,7 +1450,7 @@ function buildPrompt(actionOverride,isFinalStep){
 }
 
 // ==================== HELPERS ====================
-function resizeImage(b64,maxSize){return new Promise(resolve=>{const img=new Image();img.src=b64;img.onload=()=>{const canvas=document.createElement('canvas');let w=img.width,h=img.height;const max=maxSize||1024;if(w>h){if(w>max){h=Math.round(h*max/w);w=max;}}else{if(h>max){w=Math.round(w*max/h);h=max;}}canvas.width=w;canvas.height=h;canvas.getContext('2d').drawImage(img,0,0,w,h);resolve(canvas.toDataURL('image/jpeg',0.82));};img.onerror=()=>resolve(b64);});}
+function resizeImage(b64,maxSize){return new Promise(resolve=>{const img=new Image();img.src=b64;img.onload=()=>{const canvas=document.createElement('canvas');let w=img.width,h=img.height;const max=maxSize||2048;if(w>h){if(w>max){h=Math.round(h*max/w);w=max;}}else{if(h>max){w=Math.round(w*max/h);h=max;}}canvas.width=w;canvas.height=h;canvas.getContext('2d').drawImage(img,0,0,w,h);resolve(canvas.toDataURL('image/jpeg',0.92));};img.onerror=()=>resolve(b64);});}
 function makeImagePart(b64){const data=b64.includes(',')?b64.split(',')[1]:b64;const mimeMatch=b64.match(/^data:(image\/[^;]+);/);const mimeType=mimeMatch?mimeMatch[1]:'image/jpeg';return{inlineData:{data,mimeType}};}
 function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
 
@@ -1572,7 +1576,7 @@ const roomLabelOf=key=>{if(CHAMBRE_SUBTYPE_LABELS[key])return CHAMBRE_SUBTYPE_LA
 
 // ---------- HABITANTS ----------
 async function packResidents(){
-  const c=async v=>v&&v!=='pending'?await compress(v,1024,.85):(v||'');
+  const c=async v=>v&&v!=='pending'?await compress(v,2048,.92):(v||'');
   return {
     mainAvatar:await c(state.mainAvatar),partner:state.partner==='pending'?'pending':await c(state.partner),
     children:await Promise.all((state.children||[]).map(c)),guests:await Promise.all((state.guests||[]).map(c)),
@@ -1739,7 +1743,7 @@ function renderHome(){
 async function addPassage(f){
   try{
     const nm=(prompt('Nom de ce passage (ex. Porte salon → cuisine, Couloir des chambres) :','')||'').trim()||'Passage '+(HOME.passages.length+1);
-    const raw=await fileToDataURL(f);const r=await compress(raw,1600,.88);
+    const raw=await fileToDataURL(f);const r=await compress(raw,2048,.92);
     const ps={id:'ps'+Date.now(),label:nm.slice(0,40),img:r};HOME.passages.push(ps);await savePassages();toast(ps.label+' enregistré ✓');return ps;
   }catch(err){toast('Photo illisible, réessaie.');return null;}
 }
@@ -1753,7 +1757,7 @@ function roomTile(key,label,icon){
   inp.addEventListener('change',async e=>{
     const f=e.target.files[0];if(!f)return;
     try{
-      const raw=await fileToDataURL(f);const r=await compress(raw,1600,.88);
+      const raw=await fileToDataURL(f);const r=await compress(raw,2048,.92);
       HOME.rooms[key]=r;await saveRooms();
       if(key===storeKeyForCurrentRoom()){state.roomImg=r;roomImgSource='home';setRoomPreview(r);lastRoomImg=r;refreshRoomRow();}
       renderHome();renderPlan();toast(label+' enregistrée ✓');
@@ -2299,42 +2303,85 @@ var DB_NAME='studio_panorama_db',DB_STORE='history';
 
   var ANGLES = [
     {
-      id:'principale',
+      id:'principale', order:0, def:true,
       label:'Vue principale',
       camera:"Reprends exactement le point de vue et le cadrage de la photo originale : c'est la même image, la pièce ne bouge pas d'un millimètre.",
       avatar:"Les personnes sont ajoutées dans cette image, à des endroits réels de la pièce visible (assises sur le canapé, debout près de la table, appuyées contre un mur...), jamais devant un fond différent."
     },
     {
-      id:'opposee',
+      id:'opposee', order:180, def:true,
       label:'Mur opposé (180°)',
       camera:"Le photographe reste au même endroit que sur la photo originale et pivote sur lui-même de 180° : il voit maintenant le mur et les éléments qui étaient dans son dos, dans la même pièce.",
       avatar:"Les personnes se trouvent à cet endroit réel de la pièce, dans une action propre à cette zone, différente de la vue principale."
     },
     {
-      id:'horaire',
+      id:'horaire', order:90, def:true,
       label:'Vue à 90° (sens horaire)',
       camera:"Le photographe reste au même endroit que sur la photo originale et pivote de 90° vers la droite : il voit le mur latéral droit de la même pièce. Les éléments en bord de cadre de la photo originale doivent se retrouver à leur place.",
       avatar:"Les personnes se trouvent à cet endroit réel de la pièce, dans une action propre à ce coin, différente des vues précédentes."
     },
     {
-      id:'antihoraire',
+      id:'antihoraire', order:270, def:true,
       label:'Vue à 90° (sens antihoraire)',
       camera:"Le photographe reste au même endroit que sur la photo originale et pivote de 90° vers la gauche : il voit le mur latéral gauche de la même pièce. Les éléments en bord de cadre de la photo originale doivent se retrouver à leur place.",
       avatar:"Les personnes se trouvent à cet endroit réel de la pièce, dans une action propre à ce coin, différente des vues précédentes."
     },
     {
-      id:'ensemble',
+      id:'ensemble', order:400, def:true,
       label:"Angle large — vue d'ensemble",
       camera:"Le photographe se place dans un coin de la pièce et cadre large pour montrer l'agencement complet de la même pièce, avec les meubles de la photo originale à leurs places.",
       avatar:"Les personnes apparaissent plus petites, à des endroits réels de la pièce cohérents avec leur parcours dans les vues précédentes."
     },
     {
-      id:'hauteur',
+      id:'hauteur', order:410, def:true,
       label:'Vue en plongée (point haut)',
       camera:"La caméra est positionnée en hauteur, en légère plongée, comme si elle regardait la même pièce depuis un angle haut du plafond, sans inventer d'architecture absente de la photo originale.",
       avatar:"Les avatars sont visibles depuis cet angle surélevé, dans une posture et une action cohérentes avec cette perspective."
+    },
+    {
+      id:'bas', order:420, def:false,
+      label:'Vue au ras du sol',
+      camera:"La caméra est posée très bas, à environ 30 cm du sol, et regarde la même pièce vers le haut avec une légère contre-plongée, depuis le point de vue de la photo originale.",
+      avatar:"Les personnes sont vues d'en bas, à leur emplacement réel dans la pièce."
+    },
+    {
+      id:'coin-avant-gauche', order:45, def:false,
+      label:'Coin avant gauche',
+      camera:"Le photographe se place dans le coin de la pièce situé derrière lui et à gauche par rapport à la photo originale, et cadre en diagonale vers le coin opposé de la même pièce.",
+      avatar:"Les personnes sont à leur emplacement réel dans la pièce, vues depuis cette diagonale."
+    },
+    {
+      id:'coin-arriere-gauche', order:135, def:false,
+      label:'Coin arrière gauche',
+      camera:"Le photographe se place dans le coin du fond à gauche par rapport à la photo originale, et cadre en diagonale vers le coin opposé de la même pièce, en direction de l'endroit où il se tenait pour la photo.",
+      avatar:"Les personnes sont à leur emplacement réel dans la pièce, vues depuis cette diagonale."
+    },
+    {
+      id:'coin-arriere-droit', order:225, def:false,
+      label:'Coin arrière droit',
+      camera:"Le photographe se place dans le coin du fond à droite par rapport à la photo originale, et cadre en diagonale vers le coin opposé de la même pièce, en direction de l'endroit où il se tenait pour la photo.",
+      avatar:"Les personnes sont à leur emplacement réel dans la pièce, vues depuis cette diagonale."
+    },
+    {
+      id:'coin-avant-droit', order:315, def:false,
+      label:'Coin avant droit',
+      camera:"Le photographe se place dans le coin de la pièce situé derrière lui et à droite par rapport à la photo originale, et cadre en diagonale vers le coin opposé de la même pièce.",
+      avatar:"Les personnes sont à leur emplacement réel dans la pièce, vues depuis cette diagonale."
+    },
+    {
+      id:'dos', order:430, def:false, needsAvatar:true,
+      label:'Personnes vues de dos',
+      camera:"La caméra se place derrière les personnes, dans la même pièce, et les montre de dos, regardant la pièce devant elles.",
+      avatar:"Les personnes sont vues de dos, à leur emplacement réel dans la pièce, tournées vers ce qu'elles regardent."
     }
   ];
+
+  // Ordre d'export animation : tour de la pièce (angles par direction), puis les autres vues
+  function tourOrderOf(id){
+    for(var i = 0; i < ANGLES.length; i++){ if(ANGLES[i].id === id) return ANGLES[i].order; }
+    return 500;
+  }
+
 
   var INSERT_ANGLES = [
     {
@@ -2572,7 +2619,7 @@ function ext(){return P.fileType==='jpeg'?'jpg':'png';}
 /* ---------------- Génération d'une image (moteur + clé de l'accueil) ---------------- */
 function genRaw(prompt,images){
   var oldAR=state.aspectRatio;
-  window.__sfhCustom={prompt:prompt,images:images.map(function(d){return {data:d};}),cap:10,raw:true,fmt:(P.fileType==='png'?'png':'jpg')};
+  window.__sfhCustom={prompt:prompt,images:images.map(function(d){return {data:d};}),cap:10,raw:true,textLast:true,fmt:(P.fileType==='png'?'png':'jpg')};
   state.aspectRatio=P.format;
   var run=selectedEngine==='kie'?callKie():callVertex();
   return Promise.resolve(run).then(function(r){state.aspectRatio=oldAR;window.__sfhCustom=null;return r;},function(e){state.aspectRatio=oldAR;window.__sfhCustom=null;throw e;});
@@ -2657,7 +2704,9 @@ function runMain(){
   if(P.mode==='manual'&&P.results.some(function(x){return x&&x.ok;})){
     if(!confirm("Repartir de zéro ? Les images déjà générées seront retirées de l'écran (elles restent dans l'historique)."))return;
   }
-  P.angleList=ANGLES.concat(P.includeInserts?INSERT_ANGLES:[]);
+  var chosen=selectedAngles();
+  if(!chosen.length&&!P.includeInserts){setStatus('Coche au moins un angle à générer.','err');return;}
+  P.angleList=chosen.concat(P.includeInserts?INSERT_ANGLES:[]);
   P.results=new Array(P.angleList.length);
   P.historyId=null;P.ctxPromise=null;
   $('#pn-actions').style.display='none';
@@ -2822,9 +2871,43 @@ function renderRoomStep(){
     pv.appendChild(el('div','sfh-ok','✓ Pièce choisie : '+(P.roomLabel||'photo envoyée')));pv.appendChild(im2);box.appendChild(pv);
   }
 }
+function buildAnglePicker(){
+  var box=$('#pn-angle-picker');if(!box)return;
+  var keep={};box.querySelectorAll('input').forEach(function(cb){keep[cb.value]=cb.checked;});
+  var first=!box.children.length;box.innerHTML='';
+  ANGLES.forEach(function(a){
+    var lab=document.createElement('label');var cb=document.createElement('input');cb.type='checkbox';cb.value=a.id;
+    cb.checked=first?!!a.def:!!keep[a.id];
+    var sp=document.createElement('span');sp.textContent=a.label;lab.appendChild(cb);lab.appendChild(sp);box.appendChild(lab);
+  });
+  refreshAnglePicker();
+}
+function refreshAnglePicker(){
+  var has=selectedPeople().length>0;
+  document.querySelectorAll('#pn-angle-picker label').forEach(function(lab){
+    var cb=lab.querySelector('input');var d=ANGLES.filter(function(a){return a.id===cb.value;})[0];
+    var off=d&&d.needsAvatar&&!has;cb.disabled=!!off;if(off)cb.checked=false;lab.classList.toggle('off',!!off);
+  });
+}
+function selectedAngles(){
+  var has=selectedPeople().length>0,ids=[];
+  document.querySelectorAll('#pn-angle-picker input:checked').forEach(function(cb){ids.push(cb.value);});
+  return ANGLES.filter(function(a){return ids.indexOf(a.id)!==-1&&!(a.needsAvatar&&!has);});
+}
+function dlTour(){
+  if(!P.lastResults.length)return;
+  loadJSZip().then(function(){
+    var list=P.lastResults.filter(function(r){return r.ok&&r.dataUrl;}).slice();
+    list.sort(function(a,b){return tourOrderOf(a.id)-tourOrderOf(b.id);});
+    if($('#pn-loop')&&$('#pn-loop').checked&&list.length>1)list.push(list[0]);
+    var zip=new JSZip();var chain=Promise.resolve();
+    list.forEach(function(r,i){chain=chain.then(function(){return fetch(r.dataUrl).then(function(x){return x.blob();}).then(function(b){var n=(i+1<10?'0':'')+(i+1);zip.file(n+'-'+r.id+'.'+ext(),b);});});});
+    return chain.then(function(){return zip.generateAsync({type:'blob'});});
+  }).then(function(c){downloadBlobUrl(URL.createObjectURL(c),'studio-panorama_animation_'+Date.now()+'.zip');}).catch(function(e){console.error(e);toast('ZIP impossible : '+(e.message||e));});
+}
 function renderPeopleStep(){
   var box=$('#pn-people');if(!box)return;box.innerHTML='';
-  var n=selectedPeople().length;
+  var n=selectedPeople().length;try{refreshAnglePicker();}catch(_){}
   box.appendChild(el('div','sfh-note','Optionnel — jusqu\'à '+MAX_AVATARS+' personnes ('+n+'/'+MAX_AVATARS+'). Laisse vide pour une pièce seule.'));
   var row=el('div','pl-tray');
   P.people.forEach(function(x,i){
@@ -2874,12 +2957,13 @@ function buildView(){
   '<div class="sfh-note">Lancement</div><div class="pn-pills" id="pn-mode"></div><div class="sfh-note" id="pn-modehint"></div>'+
   '<div class="sfh-note">Format d\'export</div><div class="pn-pills" id="pn-format"></div>'+
   '<div class="sfh-note">Type de fichier</div><div class="pn-pills" id="pn-ftype"></div>'+
+  '<div class="sfh-note">Angles à générer</div><div id="pn-angle-picker" class="angle-picker"></div>'+
   '<label class="sfh-check"><input type="checkbox" id="pn-inserts">Ajouter 2 plans de coupe (gros plan mains / ce qu\'elle regarde)</label>'+
   '<div class="pn-badges"><span>4K · ULTRA-RÉALISTE · SANS LOGO</span><span>🔒 DÉCOR + LUMIÈRE VERROUILLÉS</span></div>'+
   '<button class="sfh-btn primary pn-gen" id="pn-generate" type="button"><span id="pn-genlabel">Générer la série</span></button>'+
   '<div class="pn-status" id="pn-status"></div>'+
   '<div class="pn-grid" id="pn-grid" style="display:none"></div>'+
-  '<div class="sfh-row" id="pn-actions" style="display:none"><button class="sfh-btn" id="pn-photos" type="button">💾 Enregistrer dans Photos</button><button class="sfh-btn" id="pn-sheet" type="button">↓ Planche</button><button class="sfh-btn" id="pn-zip" type="button">↓ Tout (ZIP)</button><button class="sfh-btn" id="pn-regen" type="button">↻ Recommencer la série</button></div>'+
+  '<div class="sfh-row" id="pn-actions" style="display:none"><button class="sfh-btn" id="pn-photos" type="button">💾 Enregistrer dans Photos</button><button class="sfh-btn" id="pn-sheet" type="button">↓ Planche</button><button class="sfh-btn" id="pn-zip" type="button">↓ Tout (ZIP)</button><button class="sfh-btn" id="pn-tour" type="button">↓ Export animation (ZIP ordonné)</button><label class="sfh-check" style="width:100%"><input type="checkbox" id="pn-loop">Boucler (revenir à la 1re image)</label><button class="sfh-btn" id="pn-regen" type="button">↻ Recommencer la série</button></div>'+
   '<div class="pn-history" id="pn-history"></div></div></div><div class="pn-foot">STUDIO PANORAMA — STUDIO IRL</div>';
   document.body.appendChild(v);
   pills($('#pn-place'),[[1,'Ils restent à leur place'],[0,'Ils se déplacent']],function(){return P.placeStay?1:0;},function(x){P.placeStay=!!x;});
@@ -2888,8 +2972,9 @@ function buildView(){
   pills($('#pn-format'),[['4:5','4:5 · Carrousel'],['9:16','9:16 · Reels/Stories']],function(){return P.format;},function(x){P.format=x;});
   pills($('#pn-ftype'),[['png','PNG'],['jpeg','JPEG']],function(){return P.fileType;},function(x){P.fileType=x;});
   $('#pn-inserts').onchange=function(e){P.includeInserts=e.target.checked;};
+  buildAnglePicker();
   $('#pn-generate').onclick=runMain;$('#pn-regen').onclick=runMain;
-  $('#pn-sheet').onclick=dlSheet;$('#pn-zip').onclick=dlZip;$('#pn-photos').onclick=savePhotos;
+  $('#pn-sheet').onclick=dlSheet;$('#pn-zip').onclick=dlZip;$('#pn-tour').onclick=dlTour;$('#pn-photos').onclick=savePhotos;
   $('#pn-back').onclick=close;$('#pn-house').onclick=function(){openHome();};
 }
 function setScreens(showPano){
@@ -3260,7 +3345,7 @@ function edit(id,catKey){
    <div style="display:flex;gap:8px;margin-top:12px"><button id="armOk" style="flex:2;padding:12px;border:none;border-radius:10px;background:#f472b6;color:#000;font-weight:800">Enregistrer</button>${id?'<button id="armDel" style="flex:1;padding:12px;border-radius:10px;border:1px solid #ef4444;background:none;color:#ef4444">Suppr.</button>':''}<button id="armNo" style="flex:1;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:none;color:#ccc">Annuler</button></div></div>`;
   document.body.appendChild(m);
   const showImg=()=>{m.querySelector('#armImgWrap').innerHTML=editing.image?`<img src="${editing.image}" style="width:100%;max-height:200px;object-fit:contain;border-radius:10px;background:#000">`:'';};showImg();
-  m.querySelector('#armF').onchange=async e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onloadend=async()=>{try{editing.image=await resizeImage(r.result,1024);}catch(_){editing.image=r.result;}showImg();};r.readAsDataURL(f);};
+  m.querySelector('#armF').onchange=async e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onloadend=async()=>{try{editing.image=await resizeImage(r.result,2048);}catch(_){editing.image=r.result;}showImg();};r.readAsDataURL(f);};
   const close=()=>{m.remove();editing=null;};
   m.querySelector('#armNo').onclick=close;
   m.querySelector('#armOk').onclick=()=>{
