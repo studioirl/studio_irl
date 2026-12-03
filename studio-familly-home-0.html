@@ -25,10 +25,11 @@ body{background:radial-gradient(ellipse at top right,#1B2A1E 0%,var(--bg) 60%)}
 .api-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.3em;color:var(--text3);margin-bottom:10px;text-align:left;display:block}
 
 /* Sélecteur moteur */
-.engine-selector{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.engine-selector{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:16px}
 .engine-btn{padding:14px 10px;border:1px solid var(--border);border-radius:12px;background:rgba(255,255,255,0.04);cursor:pointer;font-family:'DM Sans',sans-serif;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--text3);transition:all .2s;display:flex;flex-direction:column;align-items:center;gap:5px}
 .engine-btn:hover{border-color:rgba(255,255,255,0.25);color:var(--text)}
 .engine-btn.active-vertex{background:rgba(143,191,138,0.15);border-color:var(--accent);color:var(--accent)}
+.engine-btn.active-aistudio{background:rgba(37,99,235,0.18);border-color:#3b82f6;color:#93c5fd}
 .engine-btn.active-kie{background:rgba(245,158,11,0.15);border-color:var(--kie);color:var(--kie)}
 .engine-price{font-size:8px;opacity:.7;font-weight:600}
 
@@ -42,11 +43,13 @@ body{background:radial-gradient(ellipse at top right,#1B2A1E 0%,var(--bg) 60%)}
 /* Pill moteur dans le header */
 .engine-pill{padding:4px 12px;border-radius:999px;font-size:9px;font-weight:700;letter-spacing:.15em;text-transform:uppercase}
 .engine-pill.vertex{background:rgba(143,191,138,0.15);border:1px solid rgba(143,191,138,0.4);color:var(--accent)}
+.engine-pill.aistudio{background:rgba(37,99,235,0.18);border:1px solid rgba(59,130,246,0.5);color:#93c5fd}
 .engine-pill.kie{background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.4);color:var(--kie)}
 
 /* Badge résultat */
 .result-engine-badge{position:absolute;top:16px;left:16px;padding:5px 12px;border-radius:999px;font-size:9px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;z-index:5}
 .result-engine-badge.vertex{background:rgba(143,191,138,0.2);border:1px solid rgba(143,191,138,0.5);color:var(--accent)}
+.result-engine-badge.aistudio{background:rgba(37,99,235,0.2);border:1px solid rgba(59,130,246,0.5);color:#93c5fd}
 .result-engine-badge.kie{background:rgba(245,158,11,0.2);border:1px solid rgba(245,158,11,0.5);color:var(--kie)}
 
 .mode-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
@@ -387,9 +390,13 @@ function showModeGrid() {
     <div class="api-box">
       <span class="api-label" style="margin-bottom:8px;display:block">⚡ Moteur</span>
       <div class="engine-selector">
-        <button class="engine-btn active-vertex" id="btn-vertex" onclick="selectEngine('vertex')" style="display:none">
+        <button class="engine-btn active-vertex" id="btn-vertex" onclick="selectEngine('vertex')">
           <span>🔷 Vertex AI</span>
           <span class="engine-price">Clé AQ...</span>
+        </button>
+        <button class="engine-btn" id="btn-aistudio" onclick="selectEngine('aistudio')">
+          <span>🔹 Google AI Studio</span>
+          <span class="engine-price">Clé AIza...</span>
         </button>
         <button class="engine-btn" id="btn-kie" onclick="selectEngine('kie')">
           <span>🍌 kie.ai</span>
@@ -676,27 +683,29 @@ let selectedEngine = 'kie';
 
 function selectEngine(engine) {
   selectedEngine = engine;
-  const btnV = document.getElementById('btn-vertex');
-  const btnK = document.getElementById('btn-kie');
+  const btns={vertex:document.getElementById('btn-vertex'),aistudio:document.getElementById('btn-aistudio'),kie:document.getElementById('btn-kie')};
   const keyLabel = document.getElementById('keyLabel');
   const keyInput = document.getElementById('apiKeyInput');
   const note = document.getElementById('engineNote');
+  Object.keys(btns).forEach(k=>{if(btns[k])btns[k].className='engine-btn'+(k===engine?' active-'+k:'');});
   if (engine === 'vertex') {
-    btnV.className = 'engine-btn active-vertex';
-    btnK.className = 'engine-btn';
     keyLabel.textContent = '🔑 Clé API Vertex AI Express Mode';
     keyInput.placeholder = 'AQ...';
     note.className = 'engine-note vertex';
     note.textContent = '⚡ Vertex AI Express Mode — console.cloud.google.com/vertex-ai/studio/express';
+  } else if (engine === 'aistudio') {
+    keyLabel.textContent = '🔑 Clé API Google AI Studio';
+    keyInput.placeholder = 'AIza...';
+    note.className = 'engine-note vertex';
+    note.textContent = '🔹 Google AI Studio — aistudio.google.com/apikey';
   } else {
-    btnV.className = 'engine-btn';
-    btnK.className = 'engine-btn active-kie';
     keyLabel.textContent = '🔑 Clé API kie.ai';
     keyInput.placeholder = 'Colle ta clé kie.ai ici...';
     note.className = 'engine-note kie';
     note.textContent = '🍌 Compte kie.ai → kie.ai/api-key';
   }
 }
+
 
 // ==================== STATE ====================
 const state = {
@@ -743,6 +752,9 @@ function selectMode(m){
   state.apiKey=document.getElementById('apiKeyInput').value.trim();
   if(!state.apiKey)state.apiKey=sessionStorage.getItem('sfh_apikey')||'';
   if(!state.apiKey){showSplashError('Entrez votre clé API');return;}
+  if(selectedEngine==='aistudio'&&!state.apiKey.startsWith('AIza')){
+    if(!confirm('⚠️ Cette clé ne commence pas par "AIza". Les clés Google AI Studio commencent par AIza. Continuer quand même ?'))return;
+  }
   if(selectedEngine==='vertex'&&!state.apiKey.startsWith('AQ')){
     if(!confirm('⚠️ Cette clé ne commence pas par "AQ". Les clés Vertex AI Express Mode commencent par AQ. Continuer quand même ?'))return;
   }
@@ -825,6 +837,7 @@ function showApp(){
   document.getElementById('app').classList.add('visible');
   const pill=document.getElementById('enginePill');
   if(selectedEngine==='kie'){pill.className='engine-pill kie';pill.textContent='KIE.AI · NANO BANANA 2';}
+  else if(selectedEngine==='aistudio'){pill.className='engine-pill aistudio';pill.textContent='GOOGLE AI STUDIO';}
   else{pill.className='engine-pill vertex';pill.textContent='VERTEX AI';}
   const kieNote=document.getElementById('kieRoomNote');
   if(kieNote)kieNote.style.display=selectedEngine==='kie'?'block':'none';
@@ -1055,7 +1068,7 @@ const SYSTEM_PROMPT=`FRESH HUMAN CAPTURE V11. Technical: RAW 4K, Matte skin, NO 
 async function generate(){
   const err=document.getElementById('errorBox');err.className='error-box';
   if(!state.mainAvatar){showError('Avatar DNA obligatoire !');return;}
-  if(!state.roomImg&&!state.poussette&&!state.interphone&&selectedEngine==='vertex'){showError('Photo de la pièce obligatoire pour Vertex AI !');return;}
+  if(!state.roomImg&&!state.poussette&&!state.interphone&&(selectedEngine==='vertex'||selectedEngine==='aistudio')){showError('Photo de la pièce obligatoire pour Google !');return;}
   if(state.whatsapp&&!state.whatsappContact){showError('Photo de l\'interlocuteur WhatsApp obligatoire !');return;}
   if(state.portage&&(!state.babyRef||!state.carrierImg)){showError('Photos DNA Bébé + Porte-bébé obligatoires !');return;}
   if(state.bbq&&!state.bbqRef){showError('Photo du barbecue obligatoire !');return;}
@@ -1131,13 +1144,13 @@ async function callVertex(actionOverride,isFinalStep){
   }
 
   const body={contents:[{role:'user',parts}],generationConfig:{responseModalities:['IMAGE'],imageConfig:{aspectRatio:state.aspectRatio,imageSize:'4K'}}};
-  const endpoint=`https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-3.1-flash-image:generateContent?key=${encodeURIComponent(state.apiKey)}`;
+  const endpoint=`${selectedEngine==='aistudio'?'https://generativelanguage.googleapis.com/v1beta/models/':'https://aiplatform.googleapis.com/v1/publishers/google/models/'}gemini-3.1-flash-image:generateContent?key=${encodeURIComponent(state.apiKey)}`;
   const waitTimes=[5000,10000,20000,40000,60000];let lastErr;
   for(let attempt=0;attempt<=waitTimes.length;attempt++){
     try{
       updateLoadingStep(attempt===0?LOADING_STEPS[0]:`Nouvelle tentative ${attempt}/${waitTimes.length}...`);
       const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-      if(!res.ok){const txt=await res.text();let d;try{d=JSON.parse(txt);}catch(e){}const msg=d?.error?.message||txt;if(res.status===401)throw new Error('Clé API invalide.');if(res.status===403)throw new Error('Accès refusé. Vérifiez votre clé Vertex AI (AQ...).');if(res.status===404)throw new Error('Modèle introuvable.');if(res.status===429)throw new Error(`ERREUR 429: ${msg}`);throw new Error(`Erreur ${res.status}: ${msg}`);}
+      if(!res.ok){const txt=await res.text();let d;try{d=JSON.parse(txt);}catch(e){}const msg=d?.error?.message||txt;if(res.status===401)throw new Error('Clé API invalide.');if(res.status===403)throw new Error('Accès refusé. Vérifiez votre clé ('+(selectedEngine==='aistudio'?'Google AI Studio AIza...':'Vertex AI AQ...')+').');if(res.status===404)throw new Error('Modèle introuvable.');if(res.status===429)throw new Error(`ERREUR 429: ${msg}`);throw new Error(`Erreur ${res.status}: ${msg}`);}
       const data=await res.json();const parts2=data.candidates?.[0]?.content?.parts||[];for(const p of parts2){if(p.inlineData?.data){const _d=`data:image/png;base64,${p.inlineData.data}`;sfhReportSize(_d,'vertex');return _d;}}
       if(data.candidates?.[0]?.finishReason==='SAFETY')throw new Error('Génération bloquée par les filtres de sécurité.');
       throw new Error('Aucune image dans la réponse.');
@@ -1430,7 +1443,7 @@ function showResult(dataUrl, engine){
   const oldDl=panel.querySelector('.dl-btn');if(oldDl)oldDl.remove();
   const oldBadge=panel.querySelector('.result-engine-badge');if(oldBadge)oldBadge.remove();
   const badge=document.createElement('span');
-  badge.className='result-engine-badge '+(engine==='kie'?'kie':'vertex');
+  badge.className='result-engine-badge '+(engine==='kie'?'kie':engine==='aistudio'?'aistudio':'vertex');
   badge.textContent=engine==='kie'?'NANO BANANA 2 · KIE.AI':'GEMINI · VERTEX AI';
   panel.appendChild(badge);
   const img=document.createElement('img');img.className='output-img';img.src=dataUrl;panel.appendChild(img);
@@ -1447,7 +1460,7 @@ function showResultStoryboard(results,engine){
   const oldBadge=panel.querySelector('.result-engine-badge');if(oldBadge)oldBadge.remove();
   const oldBoard=panel.querySelector('.dish-storyboard');if(oldBoard)oldBoard.remove();
   const badge=document.createElement('span');
-  badge.className='result-engine-badge '+(engine==='kie'?'kie':'vertex');
+  badge.className='result-engine-badge '+(engine==='kie'?'kie':engine==='aistudio'?'aistudio':'vertex');
   badge.textContent=(engine==='kie'?'NANO BANANA 2 · KIE.AI':'GEMINI · VERTEX AI')+' · SÉQUENCE';
   panel.appendChild(badge);
   const board=document.createElement('div');
@@ -2445,11 +2458,11 @@ function toDU(img){return 'data:'+img.mime+';base64,'+img.base64;}
 function ext(){return P.fileType==='jpeg'?'jpg':'png';}
 
   function analyzeRoomLock(){
-    var key = (selectedEngine==='vertex') ? (state.apiKey||'').trim() : '';
+    var key = (selectedEngine==='vertex'||selectedEngine==='aistudio') ? (state.apiKey||'').trim() : '';
     if(!key || !P.roomImage) return Promise.resolve(null);
 
     var model = 'gemini-2.5-flash';
-    var url = 'https://aiplatform.googleapis.com/v1/publishers/google/models/' + model + ':generateContent';
+    var url = (selectedEngine==='aistudio'?'https://generativelanguage.googleapis.com/v1beta/models/':'https://aiplatform.googleapis.com/v1/publishers/google/models/') + model + ':generateContent';
     var prompt = "Observe cette photo de pièce et décris en français, en une fiche courte et factuelle (12 lignes maximum, pas de markdown, pas de titres) : 0) le plan de la pièce vu depuis l'endroit où la photo a été prise : ce qu'il y a sur le mur de face, sur le mur de gauche, sur le mur de droite, la position de chaque meuble (gauche/centre/droite, proche/loin) et ce qui se trouve probablement derrière le photographe d'après les indices visibles ; 1) le moment de la journée et la qualité de lumière exacte (ex: fin d'après-midi, lumière chaude rasante venant de la gauche) ; 2) la liste des meubles et éléments de décor clairement visibles (sans en inventer) ; 3) le style architectural et les matériaux dominants. Cette fiche servira de référence stricte pour générer d'autres angles de la même pièce sans jamais changer la lumière ni ajouter/supprimer de mobilier.";
 
     var body = {
@@ -2983,7 +2996,7 @@ function open(from){
     var extras=P.people.filter(function(x){return !x.fromHouse;});
     var selMap={};P.people.forEach(function(x){selMap[x.img]=x.sel;});
     P.people=housePeople().map(function(h){h.fromHouse=true;h.sel=!!selMap[h.img];return h;}).concat(extras);
-    var eng=selectedEngine==='kie'?'KIE.AI · Nano Banana 2':'VERTEX AI · Gemini';
+    var eng=selectedEngine==='kie'?'KIE.AI · Nano Banana 2':selectedEngine==='aistudio'?'GOOGLE AI STUDIO · Gemini':'VERTEX AI · Gemini';
     $('#pn-engine').textContent='Moteur : '+eng+' (celui choisi à l\'accueil, même clé).';
     renderRoomStep();renderPeopleStep();
     loadHistory().then(renderHistoryStrip);
@@ -3033,7 +3046,7 @@ HOME.init.then(()=>{renderHistory();renderPlan();});
   ['input','change','paste'].forEach(ev=>inp.addEventListener(ev,()=>setTimeout(remember,60)));
   const o_sel=window.selectEngine;
   window.selectEngine=function(e){o_sel.apply(this,arguments);inp.value=K[e]||'';K.engine=e;save(K);refreshNote();checkApiKey();};
-  o_sel('kie');K.engine='kie';
+  {const _e=['vertex','aistudio','kie'].includes(K.engine)?K.engine:'vertex';o_sel(_e);K.engine=_e;}
   if(K[selectedEngine]){inp.value=K[selectedEngine];}
   refreshNote();checkApiKey();
 })();
