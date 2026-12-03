@@ -659,6 +659,8 @@ function showModeGrid() {
         <label style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.2em;color:var(--text3);display:block;margin-bottom:6px">Description additionnelle</label>
         <textarea class="s-textarea" id="freeText" placeholder="Ambiance, détails supplémentaires..." rows="3" oninput="state.freeText=this.value"></textarea>
         <div id="chaosEmotionsBlock" style="display:none;margin-bottom:12px"><div style="background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.25);border-radius:16px;padding:16px"><div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.2em;color:#f87171;margin-bottom:12px">⚡ Émotions — Mode Chaos</div><label style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.15em;color:var(--text3);display:block;margin-bottom:6px">Émotion Adulte *</label><select class="s-select" id="chaosEmotionAdult" onchange="state.chaosEmotionAdult=this.value"><option value="">Sélectionner...</option><option value="fatigue">Fatigue</option><option value="épuisement">Épuisement</option><option value="frustration">Frustration</option><option value="agacement">Agacement</option><option value="surcharge mentale">Surcharge mentale</option><option value="stress">Stress</option><option value="lassitude">Lassitude</option><option value="résignation">Résignation</option><option value="débordement émotionnel">Débordement émotionnel</option></select><div id="chaosChildEmotion" style="display:none"><label style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.15em;color:var(--text3);display:block;margin-bottom:6px">Émotion Enfant</label><select class="s-select" id="chaosEmotionChild" onchange="state.chaosEmotionChild=this.value"><option value="">Sélectionner...</option><option value="excitation">Excitation</option><option value="agitation">Agitation</option><option value="frustration">Frustration</option><option value="colère">Colère</option><option value="pleurs">Pleurs</option><option value="énervement">Énervement</option><option value="euphorie">Euphorie</option></select></div><div id="chaosBabyEmotion" style="display:none"><label style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.15em;color:var(--text3);display:block;margin-bottom:6px">Émotion Bébé</label><select class="s-select" id="chaosEmotionBaby" onchange="state.chaosEmotionBaby=this.value"><option value="">Sélectionner...</option><option value="pleurs">Pleurs</option><option value="agitation">Agitation</option><option value="inconfort">Inconfort</option><option value="fatigue">Fatigue</option><option value="surstimulation">Surstimulation</option></select></div></div></div>
+        <button type="button" id="kwBtn" onclick="sfhKwToggle()" style="width:100%;margin-top:12px;padding:12px;border-radius:14px;border:1px solid rgba(255,255,255,0.15);background:transparent;color:var(--text2);font-size:12px;font-weight:700;cursor:pointer">⬜ Mots-clés réalisme : désactivés</button>
+        <div style="font-size:10px;color:var(--text3);margin-top:4px;text-align:center">Ajoute à la fin du prompt : « Plan rapproché, prise sur le vif, photo imparfaite, capturée sur le moment. »</div>
         <button class="gen-btn" id="genBtn" onclick="generate()" style="margin-top:16px">
           <svg id="genIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="24" height="24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
           <span id="genLabel">Lancer le Rendu 4K</span>
@@ -1114,7 +1116,7 @@ async function generateDishStoryboard(){
 // ─── Vertex ────────────────────────────────────────────────────────────────────
 async function callVertex(actionOverride,isFinalStep){
   const _c=window.__sfhCustom||null;
-  const prompt=_c?_c.prompt:buildPrompt(actionOverride,isFinalStep);
+  const prompt=(_c?_c.prompt:buildPrompt(actionOverride,isFinalStep))+sfhKw();
   const parts=[];
   parts.push({text:(_c&&_c.raw?'':SYSTEM_PROMPT+'\n\n')+prompt});
   if(_c){_c.images.forEach(im=>{if(im.label)parts.push({text:im.label});parts.push(makeImagePart(im.data));});if(_c.textLast){const t0=parts.shift();parts.push(t0);}}
@@ -1176,7 +1178,11 @@ async function uploadImageToKie(base64DataUri){
   return data.data.downloadUrl;
 }
 
-const SFH_REAL='Candid, caught-in-the-moment photo, imperfect like a real unedited smartphone shot: natural slightly imperfect framing, fine natural grain. Sharp true-to-life detail: visible skin pores, fine individual hair strands, natural unpolished nails, fabric weave. No smoothing, no retouching, no HDR, no AI gloss.';
+const SFH_KW='Plan rapproché, prise sur le vif, photo imparfaite, capturée sur le moment.';
+function sfhKwOn(){try{return localStorage.getItem('sfh_kw_v1')==='1';}catch(e){return false;}}
+function sfhKwToggle(){const on=!sfhKwOn();try{localStorage.setItem('sfh_kw_v1',on?'1':'0');}catch(e){}sfhKwPaint();}
+function sfhKwPaint(){const b=document.getElementById('kwBtn');if(!b)return;const on=sfhKwOn();b.textContent=(on?'✅ Mots-clés réalisme : ACTIVÉS':'⬜ Mots-clés réalisme : désactivés');b.style.background=on?'rgba(143,191,138,0.18)':'transparent';b.style.borderColor=on?'#8FBF8A':'rgba(255,255,255,0.15)';b.style.color=on?'#8FBF8A':'var(--text2)';}
+function sfhKw(){return sfhKwOn()?'\n'+SFH_KW:'';}
 async function callKie(actionOverride,isFinalStep){
   updateLoadingStep('Envoi de l\'avatar vers kie.ai...');
   const _c=window.__sfhCustom||null;
@@ -1204,7 +1210,7 @@ async function callKie(actionOverride,isFinalStep){
   if(state.dressing){const dimgs=[];state.dressingOutfits.forEach(o=>{if(o.source==='image'&&o.image)dimgs.push(o.image);(o.pieces||[]).forEach(pc=>{if(pc.image)dimgs.push(pc.image);});});for(const di of dimgs){if(imageUrls.length>=8)break;try{imageUrls.push(await uploadImageToKie(di));}catch(_){}}}
   }
   if(!_c&&state.roomImg){try{imageUrls.push(await uploadImageToKie(state.roomImg));}catch(_){}}
-  const prompt=(_c?_c.prompt:buildKiePrompt(actionOverride,isFinalStep))+'\n'+SFH_REAL;
+  const prompt=(_c?_c.prompt:buildKiePrompt(actionOverride,isFinalStep))+sfhKw();
   updateLoadingStep('Création de la tâche Nano Banana 2...');
   const taskBody={
     model:'nano-banana-2',
@@ -3375,6 +3381,7 @@ function init(){
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
+document.addEventListener('DOMContentLoaded',sfhKwPaint);setTimeout(sfhKwPaint,300);
 </script>
 </body>
 </html>
