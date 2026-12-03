@@ -992,9 +992,9 @@ DO NOT change the design of the room. DO NOT add or duplicate any object.`;
   return await callVertexGenerate(apiKey, parts);
 };
 
-const generatePassageImage = async (engine, apiKey, fromImg, toImg) => {
+const generatePassageImage = async (engine, apiKey, fromImg, toImg, note) => {
   const prompt = `Architectural interior photography, 4K, photorealistic. The camera stands INSIDE "${fromImg.piece}" and looks toward a door that is OPEN: through the open doorway we clearly see the neighbouring space "${toImg.piece}".
-The first reference image is "${fromImg.piece}" (the room we are standing in), the second reference image is "${toImg.piece}" (the space visible through the open door). Keep exactly the same floors, wall colors, materials, door style and decoration style as these two references so both spaces clearly belong to the same house.
+The first reference image is "${fromImg.piece}" (the room we are standing in), the second reference image is "${toImg.piece}" (the space visible through the open door). Keep exactly the same floors, wall colors, materials, door style and decoration style as these two references so both spaces clearly belong to the same house.${note && note.trim() ? `\nOWNER'S PRECISIONS FOR THIS PASSAGE (follow them): ${note.trim()}` : ''}
 Everything is fully finished: painted walls, finished floors, no raw concrete anywhere. LIGHTS: even if the reference images show lights switched on, render EVERY light fixture (pendants, chandeliers, sconces, lamps, LED strips, spots) completely OFF: dark, no glow, no warm halo, natural daylight only. No people.`;
   if (engine === 'kie') return await callKieGenerate(apiKey, prompt, [fromImg.url, toImg.url]);
   const d = u => u.includes(',') ? u.split(',')[1] : u;
@@ -1469,7 +1469,7 @@ const App = ({ apiKey, engine, onLogout }) => {
     const a = state.imagesFinales.find(i => i.id === l.from), b = state.imagesFinales.find(i => i.id === l.to);
     if (!a || !b) return;
     setLinkErr(''); setLinkBusy(lid);
-    try { const url = await generatePassageImage(engine, apiKey, a, b); setLinks(ls => ls.map(x => x.id === lid ? { ...x, url } : x)); }
+    try { const url = await generatePassageImage(engine, apiKey, a, b, l.note); setLinks(ls => ls.map(x => x.id === lid ? { ...x, url } : x)); }
     catch (err) { setLinkErr('Erreur : ' + (err?.message || 'génération impossible')); }
     setLinkBusy('');
   };
@@ -1513,7 +1513,7 @@ const App = ({ apiKey, engine, onLogout }) => {
   const [vue3dError, setVue3dError] = useState('');
   const runVue3d = async () => {
     setVue3dError(''); setVue3dLoading(true);
-    try { setVue3d(await generateHouseOverview(engine, apiKey, state.imagesFinales, state.config.type, links.map(l => { const a = state.imagesFinales.find(i => i.id === l.from), b = state.imagesFinales.find(i => i.id === l.to); return a && b ? `${a.piece} <-> ${b.piece}` : null; }).filter(Boolean))); }
+    try { setVue3d(await generateHouseOverview(engine, apiKey, state.imagesFinales, state.config.type, links.map(l => { const a = state.imagesFinales.find(i => i.id === l.from), b = state.imagesFinales.find(i => i.id === l.to); return a && b ? `${a.piece} <-> ${b.piece}${l.note && l.note.trim() ? ` (${l.note.trim()})` : ''}` : null; }).filter(Boolean))); }
     catch (err) { setVue3dError('Erreur : ' + (err?.message || 'génération impossible')); }
     setVue3dLoading(false);
   };
@@ -2609,6 +2609,7 @@ const App = ({ apiKey, engine, onLogout }) => {
             const a = state.imagesFinales.find(i => i.id === l.from), b = state.imagesFinales.find(i => i.id === l.to); if (!a || !b) return null;
             return React.createElement('div', { className: "space-y-5 p-8 bg-black/30 rounded-3xl border border-amber-500/30" },
               React.createElement('div', { className: "font-black text-xl" }, `🚪 ${a.piece} → ${b.piece}`),
+              React.createElement('textarea', { value: l.note || '', onChange: e => setLinks(ls => ls.map(x => x.id === l.id ? { ...x, note: e.target.value } : x)), rows: 2, placeholder: "Précisions (facultatif) : où se trouve la porte, ce qu'on voit à travers… ex : porte vitrée qui donne sur le jardin, à gauche du canapé", className: "w-full p-4 rounded-2xl bg-slate-900 border border-white/10 text-white" }),
               React.createElement('div', { className: "flex flex-wrap gap-3" },
                 React.createElement('button', { onClick: () => runLink(l.id), disabled: !!linkBusy, className: "px-8 py-4 bg-blue-600 rounded-2xl font-black hover:bg-blue-500 disabled:opacity-40" }, linkBusy === l.id ? 'Génération...' : (l.url ? "Régénérer l'image" : "Générer l'image de cette porte")),
                 React.createElement('button', { onClick: () => setLinks(ls => ls.map(x => x.id === l.id ? { ...x, from: x.to, to: x.from, url: null } : x)), className: "px-6 py-4 bg-white/10 rounded-2xl font-black hover:bg-white/20" }, "⇄ Inverser le sens"),
