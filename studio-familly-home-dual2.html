@@ -1172,7 +1172,6 @@ async function callKie(actionOverride,isFinalStep){
   let imageUrls=[];
   if(_c){for(const im of _c.images.slice(0,_c.cap||6)){try{imageUrls.push(await uploadImageToKie(im.data));}catch(_){}}}
   else{
-  if(state.lockRoom!==false&&state.roomImg){try{imageUrls.push(await uploadImageToKie(state.roomImg));}catch(_){}}
   if(state.mainAvatar){
     try{
       const url=await uploadImageToKie(state.mainAvatar);
@@ -1180,7 +1179,6 @@ async function callKie(actionOverride,isFinalStep){
     }catch(e){throw new Error('Impossible d\'uploader l\'avatar: '+e.message);}
   }
   const optionalImages=[
-    (state.lockRoom!==false&&state.roomImg)?null:(state.roomImg||null),
     state.dishImg||null,
     state.partner&&state.partner!=='pending'?state.partner:null,
     ...state.children,
@@ -1194,6 +1192,7 @@ async function callKie(actionOverride,isFinalStep){
   try{if(window.KIT)for(const im of KIT.collect().imgs){if(imageUrls.length>=8)break;try{imageUrls.push(await uploadImageToKie(im.data));}catch(_){}}}catch(_){}
   if(state.dressing){const dimgs=[];state.dressingOutfits.forEach(o=>{if(o.source==='image'&&o.image)dimgs.push(o.image);(o.pieces||[]).forEach(pc=>{if(pc.image)dimgs.push(pc.image);});});for(const di of dimgs){if(imageUrls.length>=8)break;try{imageUrls.push(await uploadImageToKie(di));}catch(_){}}}
   }
+  if(!_c&&state.roomImg){try{imageUrls.push(await uploadImageToKie(state.roomImg));}catch(_){}}
   const prompt=_c?_c.prompt:buildKiePrompt(actionOverride,isFinalStep);
   updateLoadingStep('Création de la tâche Nano Banana 2...');
   const taskBody={
@@ -1290,7 +1289,7 @@ function lampRule(en){
 }
 function buildKiePrompt(actionOverride,isFinalStep){
   const p=[];
-  p.push('Ultra-realistic 4K lifestyle photography. Preserve exact facial identity and physical characteristics from reference image(s): same face, same skin tone, same morphology. No beautification, no AI smoothing.');
+  p.push('Ultra-realistic 4K photo. Natural skin texture with visible pores and imperfections. Credible human lighting, no artificial rendering: a real photograph, not a 3D render. Preserve exact facial identity and physical characteristics from reference image(s): same face, same skin tone, same morphology. No beautification, no AI smoothing.');
   p.push(`Scene type: ${(state.partner||state.childCount>0||state.isBabyPresent||(state.guests&&state.guests.length))?'family scene':'solo person'}.`);
   if(actionOverride){
     p.push(`Storyboard step: ${actionOverride}.`);
@@ -1306,7 +1305,7 @@ function buildKiePrompt(actionOverride,isFinalStep){
   if(participants.length>1)p.push(`People present: ${participants.join(', ')}.`);
   if(state.room)p.push(`Location: ${state.room.label}${state.roomSubtype?' / '+state.roomSubtype:''}.`);
   try{window.KIT&&KIT.collect().en.forEach(x=>p.push(x));}catch(_){}
-  if(state.roomImg)p.push('Room decor matches the reference photo provided.');
+  if(state.roomImg)p.push('A reference image of the room is provided separately (the LAST image sent), without people: reproduce faithfully its architecture, dimensions, furniture and layout — every door, frame and opening stays exactly where it is, never reinvent the decor. Keep its light and colors but render it as a real photograph.');
   else if(state.room)p.push(`Realistic ${state.room.label}, natural lived-in decor.`);
   if(!actionOverride&&state.action)p.push(`Action: ${state.action}.`);
   if(!actionOverride&&state.dishImg)p.push('Dish instruction: the dish visible in the scene must be identical to the dish reference photo provided (same presentation, same ingredients, ready to serve).');
@@ -2018,7 +2017,7 @@ async function plGenerate(){
 // ---------- VERROU DE LA PIÈCE ----------
 const lockOn=()=>state.lockRoom!==false&&!!state.roomImg;
 function lockFR(layout){return 'VERROU DE LA PIÈCE (PRIORITÉ ABSOLUE) : la photo de la pièce jointe est l\'image de base. Garder exactement le même point de vue et la même disposition : chaque meuble, objet, fenêtre et porte reste au même endroit, à la même taille et dans le même sens que sur la photo. Rien ne se déplace, rien ne pivote, rien n\'est ajouté ni retiré. Les personnes s\'installent dans les emplacements existants de la pièce.'+(layout?'\nDISPOSITION À RESPECTER : '+layout:'');}
-function lockEN(layout){return 'ROOM LOCK (ABSOLUTE PRIORITY): the first reference image is the photo of the room and is the base image. Keep exactly the same point of view and the same layout: every piece of furniture, object, window and door stays in the same place, at the same size and facing the same way as in the photo. Nothing moves, nothing rotates, nothing is added or removed. The people settle into the existing spots of the room.'+(layout?'\nLayout to respect: '+layout:'');}
+function lockEN(layout){return 'ROOM LOCK (ABSOLUTE PRIORITY): the LAST reference image is the photo of the room and is the base image. Keep exactly the same point of view and the same layout: every piece of furniture, object, window and door stays in the same place, at the same size and facing the same way as in the photo. Nothing moves, nothing rotates, nothing is added or removed. The people settle into the existing spots of the room.'+(layout?'\nLayout to respect: '+layout:'');}
 const o_bp=window.buildPrompt;window.buildPrompt=function(){const out=o_bp.apply(this,arguments);return lockOn()?lockFR((state.roomLayout||'').trim())+'\n\n'+out:out;};
 const o_bk=window.buildKiePrompt;window.buildKiePrompt=function(){const out=o_bk.apply(this,arguments);return lockOn()?lockEN((state.roomLayout||'').trim())+'\n\n'+out:out;};
 function loadLayoutUI(){
