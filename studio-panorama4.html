@@ -106,6 +106,10 @@
 
   .checkbox-row{display:flex;align-items:center;gap:10px;margin-top:16px;font-size:13.5px;color:var(--text-muted);font-family:'JetBrains Mono',monospace;}
   .checkbox-row input{accent-color:var(--orbit);width:16px;height:16px;}
+  .angle-picker{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-top:6px;}
+  .angle-picker label{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-muted);font-family:'JetBrains Mono',monospace;border:1px solid var(--line);background:var(--bg-panel-2);padding:8px 10px;border-radius:10px;cursor:pointer;}
+  .angle-picker input{accent-color:var(--orbit);width:15px;height:15px;}
+  .angle-picker label.off{opacity:.45;}
 
   .keys{margin-top:16px;display:grid;grid-template-columns:1fr;gap:10px;}
   .keys.open{display:grid;}
@@ -270,6 +274,9 @@
       <button class="engine-pill" data-filetype="jpeg">JPEG</button>
     </div>
 
+    <label class="field-label" style="margin-top:20px;">ANGLES À GÉNÉRER</label>
+    <div id="angle-picker" class="angle-picker"></div>
+
     <div class="checkbox-row">
       <input type="checkbox" id="include-inserts">
       <label for="include-inserts">Ajouter 2 plans de coupe (gros plan mains / ce qu'elle regarde)</label>
@@ -288,6 +295,7 @@
       <div style="display:flex;gap:10px;">
         <button class="btn-secondary" id="save-keys-btn" type="button">💾 Enregistrer</button>
         <button class="btn-secondary" id="clear-keys-btn" type="button">🗑 Effacer</button>
+        <button class="btn-secondary" id="test-kie-btn" type="button">✓ Tester la clé kie.ai</button>
       </div>
       <div class="status-line" id="keys-status" style="margin-top:0;text-align:left;">Les clés sont stockées uniquement dans ce navigateur (localStorage), jamais envoyées ailleurs qu'aux API que tu configures.</div>
     </div>
@@ -308,6 +316,8 @@
     <div class="result-actions" id="result-actions" style="display:none;">
       <button class="btn-secondary" id="download-sheet-btn">↓ Télécharger la planche</button>
       <button class="btn-secondary" id="download-zip-btn">↓ Télécharger tout (ZIP)</button>
+      <button class="btn-secondary" id="download-tour-btn">↓ Export animation (ZIP ordonné)</button>
+      <label class="checkbox-row" style="margin-top:0;"><input type="checkbox" id="tour-loop"> Boucler (revenir à la 1re image)</label>
       <button class="btn-secondary" id="regenerate-btn">↻ Recommencer la série</button>
     </div>
 
@@ -346,42 +356,84 @@
 
   var ANGLES = [
     {
-      id:'principale',
+      id:'principale', order:0, def:true,
       label:'Vue principale',
-      camera:"Reprends exactement le point de vue et le cadrage de la photo originale : c'est la même image, la pièce ne bouge pas d'un millimètre.",
+      camera:"Reprends le point de vue et la direction de la photo originale : c'est la même pièce, qui ne bouge pas d'un millimètre. Par défaut le cadrage est celui de la photo.",
       avatar:"Les personnes sont ajoutées dans cette image, à des endroits réels de la pièce visible (assises sur le canapé, debout près de la table, appuyées contre un mur...), jamais devant un fond différent."
     },
     {
-      id:'opposee',
+      id:'opposee', order:180, def:true,
       label:'Mur opposé (180°)',
       camera:"Le photographe reste au même endroit que sur la photo originale et pivote sur lui-même de 180° : il voit maintenant le mur et les éléments qui étaient dans son dos, dans la même pièce.",
       avatar:"Les personnes se trouvent à cet endroit réel de la pièce, dans une action propre à cette zone, différente de la vue principale."
     },
     {
-      id:'horaire',
+      id:'horaire', order:90, def:true,
       label:'Vue à 90° (sens horaire)',
       camera:"Le photographe reste au même endroit que sur la photo originale et pivote de 90° vers la droite : il voit le mur latéral droit de la même pièce. Les éléments en bord de cadre de la photo originale doivent se retrouver à leur place.",
       avatar:"Les personnes se trouvent à cet endroit réel de la pièce, dans une action propre à ce coin, différente des vues précédentes."
     },
     {
-      id:'antihoraire',
+      id:'antihoraire', order:270, def:true,
       label:'Vue à 90° (sens antihoraire)',
       camera:"Le photographe reste au même endroit que sur la photo originale et pivote de 90° vers la gauche : il voit le mur latéral gauche de la même pièce. Les éléments en bord de cadre de la photo originale doivent se retrouver à leur place.",
       avatar:"Les personnes se trouvent à cet endroit réel de la pièce, dans une action propre à ce coin, différente des vues précédentes."
     },
     {
-      id:'ensemble',
+      id:'ensemble', order:400, def:true,
       label:"Angle large — vue d'ensemble",
       camera:"Le photographe se place dans un coin de la pièce et cadre large pour montrer l'agencement complet de la même pièce, avec les meubles de la photo originale à leurs places.",
       avatar:"Les personnes apparaissent plus petites, à des endroits réels de la pièce cohérents avec leur parcours dans les vues précédentes."
     },
     {
-      id:'hauteur',
+      id:'hauteur', order:410, def:true,
       label:'Vue en plongée (point haut)',
       camera:"La caméra est positionnée en hauteur, en légère plongée, comme si elle regardait la même pièce depuis un angle haut du plafond, sans inventer d'architecture absente de la photo originale.",
       avatar:"Les avatars sont visibles depuis cet angle surélevé, dans une posture et une action cohérentes avec cette perspective."
+    },
+    {
+      id:'bas', order:420, def:false,
+      label:'Vue au ras du sol',
+      camera:"La caméra est posée très bas, à environ 30 cm du sol, et regarde la même pièce vers le haut avec une légère contre-plongée, depuis le point de vue de la photo originale.",
+      avatar:"Les personnes sont vues d'en bas, à leur emplacement réel dans la pièce."
+    },
+    {
+      id:'coin-avant-gauche', order:45, def:false,
+      label:'Coin avant gauche',
+      camera:"Le photographe se place dans le coin de la pièce situé derrière lui et à gauche par rapport à la photo originale, et cadre en diagonale vers le coin opposé de la même pièce.",
+      avatar:"Les personnes sont à leur emplacement réel dans la pièce, vues depuis cette diagonale."
+    },
+    {
+      id:'coin-arriere-gauche', order:135, def:false,
+      label:'Coin arrière gauche',
+      camera:"Le photographe se place dans le coin du fond à gauche par rapport à la photo originale, et cadre en diagonale vers le coin opposé de la même pièce, en direction de l'endroit où il se tenait pour la photo.",
+      avatar:"Les personnes sont à leur emplacement réel dans la pièce, vues depuis cette diagonale."
+    },
+    {
+      id:'coin-arriere-droit', order:225, def:false,
+      label:'Coin arrière droit',
+      camera:"Le photographe se place dans le coin du fond à droite par rapport à la photo originale, et cadre en diagonale vers le coin opposé de la même pièce, en direction de l'endroit où il se tenait pour la photo.",
+      avatar:"Les personnes sont à leur emplacement réel dans la pièce, vues depuis cette diagonale."
+    },
+    {
+      id:'coin-avant-droit', order:315, def:false,
+      label:'Coin avant droit',
+      camera:"Le photographe se place dans le coin de la pièce situé derrière lui et à droite par rapport à la photo originale, et cadre en diagonale vers le coin opposé de la même pièce.",
+      avatar:"Les personnes sont à leur emplacement réel dans la pièce, vues depuis cette diagonale."
+    },
+    {
+      id:'dos', order:430, def:false, needsAvatar:true,
+      label:'Personnes vues de dos',
+      camera:"La caméra se place derrière les personnes, dans la même pièce, et les montre de dos, regardant la pièce devant elles.",
+      avatar:"Les personnes sont vues de dos, à leur emplacement réel dans la pièce, tournées vers ce qu'elles regardent."
     }
   ];
+
+  // Ordre d'export animation : tour de la pièce (angles par direction), puis les autres vues
+  function tourOrderOf(id){
+    for(var i = 0; i < ANGLES.length; i++){ if(ANGLES[i].id === id) return ANGLES[i].order; }
+    return 500;
+  }
 
   var INSERT_ANGLES = [
     {
@@ -485,6 +537,12 @@
   var keysPanel = document.getElementById('keys-panel');
   var toggleKeysBtn = document.getElementById('toggle-keys');
 
+  function cleanKey(v){
+    return String(v || '').replace(/^\s*(authorization\s*:\s*)?bearer\s+/i, '').replace(/[\s"'\u200B\uFEFF]+/g, '');
+  }
+  function getKieKey(){ return cleanKey(kieInput.value); }
+  function getVertexKey(){ return cleanKey(vertexInput.value); }
+
   vertexInput.value = safeLocalGet('sp_key_vertex');
   kieInput.value = safeLocalGet('sp_key_kie');
   if(vertexInput.value || kieInput.value){
@@ -494,14 +552,36 @@
   }
 
   document.getElementById('save-keys-btn').addEventListener('click', function(){
-    var okV = safeLocalSet('sp_key_vertex', vertexInput.value.trim());
-    var okK = safeLocalSet('sp_key_kie', kieInput.value.trim());
+    var okV = safeLocalSet('sp_key_vertex', getVertexKey());
+    var okK = safeLocalSet('sp_key_kie', getKieKey());
     keysStatus.textContent = (okV && okK) ? '✔ Clés enregistrées dans ce navigateur.' : '⚠ Clés actives pour cette session, mais non sauvegardées (stockage indisponible ou plein).';
     keysStatus.className = 'status-line ' + ((okV && okK) ? 'ok' : 'err');
     setTimeout(function(){
       keysStatus.textContent = "Les clés sont stockées uniquement dans ce navigateur (localStorage), jamais envoyées ailleurs qu'aux API que tu configures.";
       keysStatus.className = 'status-line';
     }, 3000);
+  });
+
+  document.getElementById('test-kie-btn').addEventListener('click', function(){
+    var key = getKieKey();
+    if(!key){ keysStatus.textContent = 'Entre d\'abord ta clé kie.ai.'; keysStatus.className = 'status-line err'; return; }
+    keysStatus.textContent = 'Test de la clé kie.ai...'; keysStatus.className = 'status-line';
+    fetch('https://api.kie.ai/api/v1/chat/credit', { headers:{ 'Authorization': 'Bearer ' + key } })
+      .then(function(res){ return res.json().catch(function(){ return {}; }).then(function(j){ return {status:res.status, json:j}; }); })
+      .then(function(r){
+        var code = r.json && r.json.code ? r.json.code : r.status;
+        if(code === 200){
+          keysStatus.textContent = '✔ Clé kie.ai valide' + (typeof r.json.data === 'number' ? ' — crédits : ' + r.json.data : '.');
+          keysStatus.className = 'status-line ok';
+        } else {
+          keysStatus.textContent = '✖ kie.ai répond ' + code + ' : ' + ((r.json && (r.json.msg || r.json.message)) || 'clé refusée') + ' (' + key.length + ' caractères envoyés)';
+          keysStatus.className = 'status-line err';
+        }
+      })
+      .catch(function(e){
+        keysStatus.textContent = '✖ Impossible de joindre kie.ai (' + (e && e.message ? e.message : 'réseau') + ').';
+        keysStatus.className = 'status-line err';
+      });
   });
 
   document.getElementById('clear-keys-btn').addEventListener('click', function(){
@@ -614,7 +694,7 @@
       thumb.className = 'avatar-thumb';
       thumb.innerHTML = '<img src="data:image/jpeg;base64,' + av.base64 + '"><span class="av-tag">P' + (i+1) + '</span><div class="av-remove">✕</div>';
       thumb.querySelector('.av-remove').addEventListener('click', function(){
-        state.avatarImages.splice(i,1); state.ctxPromise = null;
+        state.avatarImages.splice(i,1); state.ctxPromise = null; if(typeof refreshPicker==='function') refreshPicker();
         renderAvatarGrid();
         showImportMsg('avatar-msg', '', false);
       });
@@ -635,7 +715,7 @@
           chain = chain.then(function(){
             showImportMsg('avatar-msg', 'Import de la photo ' + (idx+1) + '/' + files.length + '…', false);
             return fileToJpeg(f).then(function(img){
-              state.avatarImages.push(img); state.ctxPromise = null;
+              state.avatarImages.push(img); state.ctxPromise = null; if(typeof refreshPicker==='function') refreshPicker();
               renderAvatarGrid();
             }).catch(function(err){
               console.error('import avatar', err);
@@ -677,6 +757,37 @@
       state.fileType = btn.dataset.filetype;
     });
   });
+  (function buildAnglePicker(){
+    var box = document.getElementById('angle-picker');
+    ANGLES.forEach(function(a){
+      var lab = document.createElement('label');
+      var cb = document.createElement('input');
+      cb.type = 'checkbox'; cb.checked = !!a.def; cb.value = a.id;
+      cb.addEventListener('change', function(){ if(typeof refreshPicker === 'function') refreshPicker(); });
+      var span = document.createElement('span'); span.textContent = a.label;
+      lab.appendChild(cb); lab.appendChild(span);
+      box.appendChild(lab);
+    });
+  })();
+
+  function refreshPicker(){
+    var hasAv = state.avatarImages.length > 0;
+    document.querySelectorAll('#angle-picker label').forEach(function(lab){
+      var cb = lab.querySelector('input');
+      var def = ANGLES.filter(function(a){ return a.id === cb.value; })[0];
+      var off = def.needsAvatar && !hasAv;
+      cb.disabled = !!off;
+      lab.classList.toggle('off', !!off);
+    });
+  }
+  refreshPicker();
+  function selectedAngles(){
+    var hasAv = state.avatarImages.length > 0;
+    var ids = [];
+    document.querySelectorAll('#angle-picker input:checked').forEach(function(cb){ ids.push(cb.value); });
+    return ANGLES.filter(function(a){ return ids.indexOf(a.id) !== -1 && !(a.needsAvatar && !hasAv); });
+  }
+
   document.getElementById('include-inserts').addEventListener('change', function(e){
     state.includeInserts = e.target.checked;
   });
@@ -716,7 +827,7 @@
 
   /* ---------------- ANALYSE DE COHÉRENCE (verrouillage lumière + décor) ---------------- */
   function analyzeRoomLock(){
-    var key = vertexInput.value.trim();
+    var key = getVertexKey();
     if(!key || !state.roomImage) return Promise.resolve(null);
 
     var model = 'gemini-2.5-flash';
@@ -796,6 +907,11 @@
       lines.push("Aucun scénario fourni : choisis toi-même une action plausible et cohérente avec ce lieu précis et cette portion de la pièce, jamais une action générique sans lien avec l'environnement visible.");
     }
 
+    if(hasAvatar && (placement || scenario)){
+      lines.push("");
+      lines.push("PRIORITÉ AU CADRAGE DEMANDÉ : si l'utilisatrice indique une taille de plan ou une distance (plan rapproché, gros plan, plan taille, plan large...), cette indication s'applique à cette vue : la caméra se rapproche ou s'éloigne en conséquence, directement sur les personnes concernées, au lieu de garder le cadrage de la photo originale. Le décor visible autour reste celui de la même pièce.");
+    }
+
     lines.push("");
     lines.push("EXIGENCES DE RÉALISME (obligatoires) :");
     lines.push("- Rendu 4K ultra-réaliste, format proche du RAW, aucun filtre beauté, aucun lissage de peau, aucun aérographe, aucune retouche, aucune texture de peau plastique ou cireuse.");
@@ -821,7 +937,7 @@
 
   /* ---------------- VERTEX AI ---------------- */
   function generateOneVertex(prompt, hasAvatar, continuityImage){
-    var key = vertexInput.value.trim();
+    var key = getVertexKey();
     if(!key) return Promise.reject(fatalError('Clé Vertex AI manquante — renseigne-la dans ⚙ Clés API & connexions.'));
 
     var model = 'gemini-3.1-flash-image';
@@ -888,23 +1004,27 @@
       headers:{ 'Content-Type':'application/json', 'Authorization': 'Bearer ' + key },
       body: JSON.stringify({ base64Data: 'data:' + mime + ';base64,' + base64, uploadPath: 'studio-panorama' })
     }).then(function(res){
-      if(!res.ok){
-        return res.text().catch(function(){ return ''; }).then(function(t){
-          var e = new Error('Upload kie.ai: ' + res.status + ' ' + t);
-          e.status = res.status;
+      return res.json().catch(function(){ return {}; }).then(function(json){
+        var code = (json && json.code) ? json.code : res.status;
+        var msg = (json && (json.msg || json.message)) || '';
+        if(code === 401 || code === 403){
+          var e = new Error('kie.ai refuse la clé (' + code + (msg ? ' : ' + msg : '') + ') — utilise « Tester la clé kie.ai » dans les clés API.');
+          e.fatal = true; e.status = code;
           throw e;
-        });
-      }
-      return res.json();
-    }).then(function(json){
-      var url = (json.data && (json.data.downloadUrl || json.data.fileUrl || json.data.url));
-      if(!url) throw new Error('Échec upload kie.ai : ' + ((json && json.msg) || 'réponse invalide'));
-      return url;
+        }
+        var url = (json.data && (json.data.downloadUrl || json.data.fileUrl || json.data.url));
+        if(!res.ok || !url){
+          var e2 = new Error('Échec upload kie.ai' + (code ? ' (' + code + ')' : '') + (msg ? ' : ' + msg : ''));
+          e2.status = res.status;
+          throw e2;
+        }
+        return url;
+      });
     });
   }
 
   function generateOneKie(prompt, roomUrl, avatarUrls, continuityDataUrl){
-    var key = kieInput.value.trim();
+    var key = getKieKey();
     if(!key) return Promise.reject(fatalError('Clé kie.ai manquante — renseigne-la dans ⚙ Clés API & connexions.'));
 
     var imageInput = [roomUrl].concat(avatarUrls || []);
@@ -925,7 +1045,7 @@
           headers:{ 'Content-Type':'application/json', 'Authorization': 'Bearer ' + key },
           body: JSON.stringify({
             model: 'nano-banana-2',
-            input: { prompt: prompt, image_input: imageInput, aspect_ratio: state.format, resolution: '4K', output_format: state.fileType }
+            input: { prompt: prompt, image_input: imageInput, aspect_ratio: state.format, resolution: '4K', output_format: (state.fileType === 'jpeg' ? 'jpg' : 'png') }
           })
         }).then(function(res){
           return res.json().catch(function(){ return {}; }).then(function(data){
@@ -1071,6 +1191,22 @@
       status.textContent = '✔';
       status.className = 'angle-status ok';
       setCardButton(id, '↻ Refaire');
+      var probe = new Image();
+      probe.onload = function(){
+        status.textContent = '✔ ' + probe.naturalWidth + '×' + probe.naturalHeight + ' ';
+        var dl = document.createElement('a');
+        dl.href = '#'; dl.textContent = '↓'; dl.title = "Télécharger l'image en taille réelle";
+        dl.style.cssText = 'color:var(--orbit);text-decoration:none;margin-left:6px;';
+        dl.addEventListener('click', function(ev){
+          ev.preventDefault();
+          var ext = dataUrl.indexOf('image/jpeg') === 5 ? 'jpg' : 'png';
+          fetch(dataUrl).then(function(r){ return r.blob(); }).then(function(blob){
+            downloadBlobUrl(URL.createObjectURL(blob), 'studio-panorama_' + id + '.' + ext);
+          });
+        });
+        status.appendChild(dl);
+      };
+      probe.src = dataUrl;
     } else {
       var msg = errMsg ? String(errMsg) : 'échec';
       if(msg.length > 140) msg = msg.slice(0, 140) + '…';
@@ -1165,8 +1301,8 @@
   // Utilise le moteur choisi si sa clé est renseignée, sinon bascule sur l'autre moteur
   // dont la clé existe. Plus de blocage si une seule clé est saisie.
   function resolveEngine(){
-    var vKey = vertexInput.value.trim();
-    var kKey = kieInput.value.trim();
+    var vKey = getVertexKey();
+    var kKey = getKieKey();
     if(!vKey && !kKey){
       openKeysPanel();
       return {ok:false, msg:'Aucune clé renseignée — entre ta clé Vertex AI ou kie.ai dans ⚙ Clés API & connexions.'};
@@ -1204,7 +1340,7 @@
 
   // Si seule la clé kie.ai est enregistrée, on démarre directement sur kie.ai
   (function(){
-    if(!vertexInput.value.trim() && kieInput.value.trim()) switchEngine('kie');
+    if(!getVertexKey() && getKieKey()) switchEngine('kie');
   })();
 
   /* ---------------- CONTEXTE DE SÉRIE (analyse + envoi des références) ---------------- */
@@ -1216,7 +1352,7 @@
     var p = analyzeRoomLock().then(function(lockBrief){
       var ctx = {lockBrief: lockBrief, kieUrls: {room:null, avatars:[]}, hasAvatar: hasAvatar, engine: engine};
       if(engine !== 'kie') return ctx;
-      var key = kieInput.value.trim();
+      var key = getKieKey();
       if(!key) throw fatalError('Clé kie.ai manquante — renseigne-la dans ⚙ Clés API & connexions.');
       setStatus('Envoi des références à kie.ai...', '');
       return withBackoff(function(){ return uploadBase64ToKie(state.roomImage.base64, state.roomImage.mime, key); })
@@ -1338,7 +1474,12 @@
       if(!confirm("Repartir de zéro ? Les images déjà générées seront retirées de l'écran (elles restent dans l'historique).")) return;
     }
 
-    state.angleList = ANGLES.concat(state.includeInserts ? INSERT_ANGLES : []);
+    var chosen = selectedAngles();
+    if(!chosen.length && !state.includeInserts){
+      setStatus('Coche au moins un angle à générer.', 'err');
+      return;
+    }
+    state.angleList = chosen.concat(state.includeInserts ? INSERT_ANGLES : []);
     state.results = new Array(state.angleList.length);
     state.historyId = null;
     state.ctxPromise = null;
@@ -1400,6 +1541,27 @@
     }).then(function(blob){
       var ext = state.fileType === 'jpeg' ? 'jpg' : 'png';
       downloadBlobUrl(URL.createObjectURL(blob), 'studio-panorama-planche_' + Date.now() + '.' + ext);
+    }).catch(function(e){ console.error(e); });
+  });
+
+  document.getElementById('download-tour-btn').addEventListener('click', function(){
+    if(!state.lastResults.length || typeof JSZip === 'undefined') return;
+    var list = state.lastResults.filter(function(r){ return r.ok && r.dataUrl; }).slice();
+    list.sort(function(a, b){ return tourOrderOf(a.id) - tourOrderOf(b.id); });
+    if(document.getElementById('tour-loop').checked && list.length > 1) list.push(list[0]);
+    var zip = new JSZip();
+    var ext = state.fileType === 'jpeg' ? 'jpg' : 'png';
+    var chain = Promise.resolve();
+    list.forEach(function(r, i){
+      chain = chain.then(function(){
+        return fetch(r.dataUrl).then(function(res){ return res.blob(); }).then(function(blob){
+          var n = (i + 1 < 10 ? '0' : '') + (i + 1);
+          zip.file(n + '-' + r.id + '.' + ext, blob);
+        });
+      });
+    });
+    chain.then(function(){ return zip.generateAsync({type:'blob'}); }).then(function(content){
+      downloadBlobUrl(URL.createObjectURL(content), 'studio-panorama_animation_' + Date.now() + '.zip');
     }).catch(function(e){ console.error(e); });
   });
 
