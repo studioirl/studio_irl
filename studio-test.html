@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Test qualité kie.ai</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0f1218;color:#eef1f5;font:14px/1.45 -apple-system,Inter,sans-serif;padding:16px;max-width:900px;margin:0 auto}
+h1{font-size:22px;margin:6px 0 4px}p.s{color:#93a0b2;font-size:12px;margin-bottom:14px}
+.card{background:#171c25;border:1px solid #262e3b;border-radius:14px;padding:14px;margin-bottom:12px}
+label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#93a0b2;margin:10px 0 4px}
+input[type=password],input[type=text],textarea,select{width:100%;background:#0f1218;border:1px solid #262e3b;border-radius:10px;color:#eef1f5;padding:10px;font-size:14px}
+textarea{min-height:90px}
+.v{display:flex;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid #20283a;font-size:13px}
+button{background:#7ec8a0;color:#0b1410;border:none;border-radius:12px;padding:13px;font-weight:700;font-size:14px;width:100%;margin-top:12px;cursor:pointer}
+button:disabled{opacity:.5}
+.refs{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}.refs img{width:64px;height:64px;object-fit:cover;border-radius:8px}
+.res{margin-top:12px}.res img{width:100%;border-radius:10px;display:block}
+.meta{font-size:12px;margin:6px 0;color:#c9d3e0}.ok{color:#7ec8a0}.bad{color:#ff9d6b}
+</style>
+</head>
+<body>
+<h1>Test qualité kie.ai</h1>
+<p class="s">Même prompt, mêmes photos, plusieurs réglages en parallèle : tu compares la netteté et la vraie taille reçue.</p>
+<div class="card">
+<label>Clé API kie.ai</label><input type="password" id="key" autocomplete="off">
+<label>Prompt (colle exactement celui qui t'a donné le mauvais rendu)</label><textarea id="prompt"></textarea>
+<label>Photos de référence (avatar, pièce…) — jusqu'à 6</label><input type="file" id="files" accept="image/*" multiple>
+<div class="refs" id="refs"></div>
+<label>Format</label><select id="ar"><option>9:16</option><option>4:5</option><option>1:1</option><option>3:4</option><option>16:9</option><option>2:3</option></select>
+</div>
+<div class="card">
+<div style="font-size:12px;color:#93a0b2;margin-bottom:4px">Réglages à comparer</div>
+<div id="vars"></div>
+<button id="go">Lancer la comparaison</button>
+</div>
+<div id="out"></div>
+<script>
+var VARS=[
+ {id:'a',n:'Nano Banana 2 · 4K · PNG (réglage actuel)',m:'nano-banana-2',r:'4K',f:'png',on:1},
+ {id:'b',n:'Nano Banana 2 · 4K · JPG',m:'nano-banana-2',r:'4K',f:'jpg'},
+ {id:'c',n:'Nano Banana 2 · 2K · PNG',m:'nano-banana-2',r:'2K',f:'png'},
+ {id:'d',n:'Nano Banana 2 · 1K · JPG (comme l\'ancien fichier)',m:'nano-banana-2',r:'1K',f:'jpg',on:1},
+ {id:'e',n:'Nano Banana PRO · 4K · PNG',m:'nano-banana-pro',r:'4K',f:'png',on:1},
+ {id:'f',n:'Nano Banana PRO · 2K · PNG',m:'nano-banana-pro',r:'2K',f:'png'}
+];
+var $=function(s){return document.querySelector(s);},refs=[];
+$('#vars').innerHTML=VARS.map(function(v){return '<label class="v" style="text-transform:none;letter-spacing:0;color:#eef1f5;margin:0"><input type="checkbox" id="v_'+v.id+'" '+(v.on?'checked':'')+'> '+v.n+'</label>';}).join('');
+try{$('#key').value=localStorage.getItem('tq_key')||'';}catch(e){}
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
+function shrink(f){return new Promise(function(res){var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){var s=Math.min(1,2048/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.92));};im.src=r.result;};r.readAsDataURL(f);});}
+$('#files').onchange=async function(e){refs=[];$('#refs').innerHTML='';var fs=[].slice.call(e.target.files).slice(0,6);for(var i=0;i<fs.length;i++){var d=await shrink(fs[i]);refs.push(d);var im=new Image();im.src=d;$('#refs').appendChild(im);}};
+async function upload(d,key){var r=await fetch('https://kieai.redpandaai.co/api/file-base64-upload',{method:'POST',headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({base64Data:d,uploadPath:'images/test-qualite'})});var j={};try{j=await r.json();}catch(e){}if(!j.data||!j.data.downloadUrl)throw new Error('upload: '+(j.msg||r.status));return j.data.downloadUrl;}
+async function run(v,urls,key,prompt,ar,box){
+  var st=box.querySelector('.meta');
+  try{
+    var body={model:v.m,input:{prompt:prompt,aspect_ratio:ar,resolution:v.r,output_format:v.f,image_input:urls}};
+    var cr=await fetch('https://api.kie.ai/api/v1/jobs/createTask',{method:'POST',headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify(body)});
+    var cd=await cr.json();if(cd.code!==200)throw new Error(cd.msg||('HTTP '+cr.status));
+    var id=cd.data.taskId,t0=Date.now();
+    for(var i=0;i<120;i++){
+      await sleep(3000);st.textContent='Génération… '+Math.round((Date.now()-t0)/1000)+'s';
+      var sr=await fetch('https://api.kie.ai/api/v1/jobs/recordInfo?taskId='+id,{headers:{'Authorization':'Bearer '+key}});var sd=await sr.json();var s=sd.data&&sd.data.state;
+      if(s==='fail')throw new Error(sd.data.failMsg||'échec');
+      if(s==='success'){
+        var rj=JSON.parse(sd.data.resultJson||'{}');var u=(rj.resultUrls&&rj.resultUrls[0])||rj.url;
+        var ir=await fetch(u);var blob=await ir.blob();var obj=URL.createObjectURL(blob);
+        var im=new Image();im.onload=function(){var m=Math.max(im.naturalWidth,im.naturalHeight);var ok=(v.r==='4K'&&m>=3800)||(v.r==='2K'&&m>=1900)||(v.r==='1K'&&m>=900);
+          st.innerHTML='<b class="'+(ok?'ok':'bad')+'">'+im.naturalWidth+' × '+im.naturalHeight+' px</b> · '+Math.round(blob.size/1024)+' Ko · '+Math.round((Date.now()-t0)/1000)+'s'+(ok?'':' · plus petit que demandé');
+          box.insertAdjacentHTML('beforeend','<a href="'+obj+'" download="test-'+v.id+'.'+v.f+'" style="color:#7ec8a0;font-size:12px">Télécharger</a>');};
+        im.src=obj;im.style.cssText='';box.appendChild(im);return;
+      }
+    }
+    throw new Error('trop long (6 min)');
+  }catch(e){st.innerHTML='<span class="bad">Erreur : '+e.message+'</span>';}
+}
+$('#go').onclick=async function(){
+  var key=$('#key').value.trim(),prompt=$('#prompt').value.trim();
+  if(!key||!prompt){alert('Entre la clé et le prompt.');return;}
+  try{localStorage.setItem('tq_key',key);}catch(e){}
+  var sel=VARS.filter(function(v){return $('#v_'+v.id).checked;});if(!sel.length)return;
+  $('#go').disabled=true;$('#out').innerHTML='';
+  var urls=[];try{for(var i=0;i<refs.length;i++)urls.push(await upload(refs[i],key));}catch(e){alert(e.message);$('#go').disabled=false;return;}
+  var ar=$('#ar').value;
+  await Promise.all(sel.map(function(v){var box=document.createElement('div');box.className='card res';box.innerHTML='<b>'+v.n+'</b><div class="meta">En attente…</div>';$('#out').appendChild(box);return run(v,urls,key,prompt,ar,box);}));
+  $('#go').disabled=false;
+};
+</script>
+</body>
+</html>
