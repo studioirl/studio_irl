@@ -385,9 +385,9 @@ function showModeGrid() {
     <div class="splash-logo">Studio<br>Family Home</div>
     <div class="splash-sub">Scènes de vie ultra-réalistes 4K</div>
     <div class="api-box">
-      <span class="api-label" style="margin-bottom:8px;display:block">⚡ Choisis ton moteur</span>
+      <span class="api-label" style="margin-bottom:8px;display:block">⚡ Moteur</span>
       <div class="engine-selector">
-        <button class="engine-btn active-vertex" id="btn-vertex" onclick="selectEngine('vertex')">
+        <button class="engine-btn active-vertex" id="btn-vertex" onclick="selectEngine('vertex')" style="display:none">
           <span>🔷 Vertex AI</span>
           <span class="engine-price">Clé AQ...</span>
         </button>
@@ -672,7 +672,7 @@ function showModeGrid() {
 
 <script>
 // ==================== ENGINE ====================
-let selectedEngine = 'vertex';
+let selectedEngine = 'kie';
 
 function selectEngine(engine) {
   selectedEngine = engine;
@@ -1138,7 +1138,7 @@ async function callVertex(actionOverride,isFinalStep){
       updateLoadingStep(attempt===0?LOADING_STEPS[0]:`Nouvelle tentative ${attempt}/${waitTimes.length}...`);
       const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
       if(!res.ok){const txt=await res.text();let d;try{d=JSON.parse(txt);}catch(e){}const msg=d?.error?.message||txt;if(res.status===401)throw new Error('Clé API invalide.');if(res.status===403)throw new Error('Accès refusé. Vérifiez votre clé Vertex AI (AQ...).');if(res.status===404)throw new Error('Modèle introuvable.');if(res.status===429)throw new Error(`ERREUR 429: ${msg}`);throw new Error(`Erreur ${res.status}: ${msg}`);}
-      const data=await res.json();const parts2=data.candidates?.[0]?.content?.parts||[];for(const p of parts2){if(p.inlineData?.data)return`data:image/png;base64,${p.inlineData.data}`;}
+      const data=await res.json();const parts2=data.candidates?.[0]?.content?.parts||[];for(const p of parts2){if(p.inlineData?.data){const _d=`data:image/png;base64,${p.inlineData.data}`;sfhReportSize(_d,'vertex');return _d;}}
       if(data.candidates?.[0]?.finishReason==='SAFETY')throw new Error('Génération bloquée par les filtres de sécurité.');
       throw new Error('Aucune image dans la réponse.');
     }catch(err){lastErr=err;const msg=String(err.message||'').toLowerCase();const retryable=msg.includes('429')||msg.includes('503')||msg.includes('502')||msg.includes('overloaded')||msg.includes('resource_exhausted')||msg.includes('failed to fetch')||msg.includes('network');if(retryable&&attempt<waitTimes.length){updateLoadingStep(`Connexion perdue. Nouvelle tentative dans ${Math.round(waitTimes[attempt]/1000)}s...`);await sleep(waitTimes[attempt]);continue;}throw err;}
@@ -1147,6 +1147,9 @@ async function callVertex(actionOverride,isFinalStep){
 }
 
 // ─── kie.ai — Upload base64 → createTask → polling ──────────────────────────
+
+/* Diagnostic : taille réelle de l'image reçue */
+function sfhReportSize(d,eng){try{var im=new Image();im.onload=function(){var w=im.naturalWidth,h=im.naturalHeight,m=Math.max(w,h);var _r='4K',ok=m>=3800;var b=document.getElementById('sfhSize');if(!b){b=document.createElement('div');b.id='sfhSize';b.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;padding:10px 12px;border-radius:12px;font:12px/1.4 sans-serif;text-align:center;box-shadow:0 4px 18px rgba(0,0,0,.5)';document.body.appendChild(b);}b.style.background=ok?'#14532d':'#7c2d12';b.style.color='#fff';b.textContent='Image reçue de '+(eng==='kie'?'kie.ai':'Vertex')+' : '+w+' × '+h+' px'+(ok?' ✅ '+_r:' ⚠️ plus petit que '+_r+' demandé');clearTimeout(b._t);b._t=setTimeout(function(){b.remove();},20000);};im.src=d;}catch(e){}}
 function fetchT(url,opts,ms){const c=new AbortController();const t=setTimeout(()=>c.abort(),ms||60000);return fetch(url,Object.assign({},opts||{},{signal:c.signal})).finally(()=>clearTimeout(t));}
 async function uploadImageToKie(base64DataUri){
   updateLoadingStep('Upload image de référence vers kie.ai...');
@@ -1169,7 +1172,6 @@ async function callKie(actionOverride,isFinalStep){
   let imageUrls=[];
   if(_c){for(const im of _c.images.slice(0,_c.cap||6)){try{imageUrls.push(await uploadImageToKie(im.data));}catch(_){}}}
   else{
-  if(state.lockRoom!==false&&state.roomImg){try{imageUrls.push(await uploadImageToKie(state.roomImg));}catch(_){}}
   if(state.mainAvatar){
     try{
       const url=await uploadImageToKie(state.mainAvatar);
@@ -1177,7 +1179,6 @@ async function callKie(actionOverride,isFinalStep){
     }catch(e){throw new Error('Impossible d\'uploader l\'avatar: '+e.message);}
   }
   const optionalImages=[
-    (state.lockRoom!==false&&state.roomImg)?null:(state.roomImg||null),
     state.dishImg||null,
     state.partner&&state.partner!=='pending'?state.partner:null,
     ...state.children,
@@ -1191,6 +1192,7 @@ async function callKie(actionOverride,isFinalStep){
   try{if(window.KIT)for(const im of KIT.collect().imgs){if(imageUrls.length>=8)break;try{imageUrls.push(await uploadImageToKie(im.data));}catch(_){}}}catch(_){}
   if(state.dressing){const dimgs=[];state.dressingOutfits.forEach(o=>{if(o.source==='image'&&o.image)dimgs.push(o.image);(o.pieces||[]).forEach(pc=>{if(pc.image)dimgs.push(pc.image);});});for(const di of dimgs){if(imageUrls.length>=8)break;try{imageUrls.push(await uploadImageToKie(di));}catch(_){}}}
   }
+  if(!_c&&state.roomImg){try{imageUrls.push(await uploadImageToKie(state.roomImg));}catch(_){}}
   const prompt=_c?_c.prompt:buildKiePrompt(actionOverride,isFinalStep);
   updateLoadingStep('Création de la tâche Nano Banana 2...');
   const taskBody={
@@ -1199,7 +1201,7 @@ async function callKie(actionOverride,isFinalStep){
       prompt,
       aspect_ratio:state.aspectRatio,
       resolution:'4K',
-      output_format:(_c&&_c.fmt)?_c.fmt:'jpg',
+      output_format:(_c&&_c.fmt)?_c.fmt:'png',
       image_input:imageUrls
     }
   };
@@ -1247,7 +1249,7 @@ async function callKie(actionOverride,isFinalStep){
       const blob=await imgRes.blob();
       return new Promise((resolve,reject)=>{
         const reader=new FileReader();
-        reader.onloadend=()=>resolve(reader.result);
+        reader.onloadend=()=>{sfhReportSize(reader.result,'kie');resolve(reader.result);};
         reader.onerror=()=>reject(new Error('Erreur de lecture du blob image'));
         reader.readAsDataURL(blob);
       });
@@ -1287,7 +1289,7 @@ function lampRule(en){
 }
 function buildKiePrompt(actionOverride,isFinalStep){
   const p=[];
-  p.push('Ultra-realistic 4K lifestyle photography. Preserve exact facial identity and physical characteristics from reference image(s): same face, same skin tone, same morphology. No beautification, no AI smoothing.');
+  p.push('Ultra-realistic 4K photo. Natural skin texture with visible pores and imperfections. Credible human lighting, no artificial rendering: a real photograph, not a 3D render. Preserve exact facial identity and physical characteristics from reference image(s): same face, same skin tone, same morphology. No beautification, no AI smoothing.');
   p.push(`Scene type: ${(state.partner||state.childCount>0||state.isBabyPresent||(state.guests&&state.guests.length))?'family scene':'solo person'}.`);
   if(actionOverride){
     p.push(`Storyboard step: ${actionOverride}.`);
@@ -1303,7 +1305,7 @@ function buildKiePrompt(actionOverride,isFinalStep){
   if(participants.length>1)p.push(`People present: ${participants.join(', ')}.`);
   if(state.room)p.push(`Location: ${state.room.label}${state.roomSubtype?' / '+state.roomSubtype:''}.`);
   try{window.KIT&&KIT.collect().en.forEach(x=>p.push(x));}catch(_){}
-  if(state.roomImg)p.push('Room decor matches the reference photo provided.');
+  if(state.roomImg)p.push('A reference image of the room is provided separately (the LAST image sent), without people: reproduce faithfully its architecture, dimensions, furniture and layout — every door, frame and opening stays exactly where it is, never reinvent the decor. Keep its light and colors but render it as a real photograph.');
   else if(state.room)p.push(`Realistic ${state.room.label}, natural lived-in decor.`);
   if(!actionOverride&&state.action)p.push(`Action: ${state.action}.`);
   if(!actionOverride&&state.dishImg)p.push('Dish instruction: the dish visible in the scene must be identical to the dish reference photo provided (same presentation, same ingredients, ready to serve).');
@@ -2015,7 +2017,7 @@ async function plGenerate(){
 // ---------- VERROU DE LA PIÈCE ----------
 const lockOn=()=>state.lockRoom!==false&&!!state.roomImg;
 function lockFR(layout){return 'VERROU DE LA PIÈCE (PRIORITÉ ABSOLUE) : la photo de la pièce jointe est l\'image de base. Garder exactement le même point de vue et la même disposition : chaque meuble, objet, fenêtre et porte reste au même endroit, à la même taille et dans le même sens que sur la photo. Rien ne se déplace, rien ne pivote, rien n\'est ajouté ni retiré. Les personnes s\'installent dans les emplacements existants de la pièce.'+(layout?'\nDISPOSITION À RESPECTER : '+layout:'');}
-function lockEN(layout){return 'ROOM LOCK (ABSOLUTE PRIORITY): the first reference image is the photo of the room and is the base image. Keep exactly the same point of view and the same layout: every piece of furniture, object, window and door stays in the same place, at the same size and facing the same way as in the photo. Nothing moves, nothing rotates, nothing is added or removed. The people settle into the existing spots of the room.'+(layout?'\nLayout to respect: '+layout:'');}
+function lockEN(layout){return 'ROOM LOCK (ABSOLUTE PRIORITY): the LAST reference image is the photo of the room and is the base image. Keep exactly the same point of view and the same layout: every piece of furniture, object, window and door stays in the same place, at the same size and facing the same way as in the photo. Nothing moves, nothing rotates, nothing is added or removed. The people settle into the existing spots of the room.'+(layout?'\nLayout to respect: '+layout:'');}
 const o_bp=window.buildPrompt;window.buildPrompt=function(){const out=o_bp.apply(this,arguments);return lockOn()?lockFR((state.roomLayout||'').trim())+'\n\n'+out:out;};
 const o_bk=window.buildKiePrompt;window.buildKiePrompt=function(){const out=o_bk.apply(this,arguments);return lockOn()?lockEN((state.roomLayout||'').trim())+'\n\n'+out:out;};
 function loadLayoutUI(){
@@ -2251,6 +2253,18 @@ window.renderSetup=function(){
     nc.appendChild(el('div','sfh-note','Ajoute autant de personnes que tu veux ci-dessus (conjoint, enfants, invités). Leurs photos de référence servent en premier dans chaque lieu. Tout est enregistré tout seul et reste modifiable à tout moment.'));
     ppl.forEach(pp=>{const inp=el('input','sfh-input');inp.type='text';inp.placeholder=pp[1]+' — prénom';inp.value=(state.names&&state.names[pp[0]])||'';inp.style.marginTop='6px';
       inp.oninput=()=>{state.names=state.names||{};state.names[pp[0]]=inp.value.trim();_autoSave();};nc.appendChild(inp);});
+    const qd=el('div','sfh-note','📐 Qualité des photos enregistrées : vérification…');qd.style.marginTop='10px';nc.appendChild(qd);
+    const chk=[['Avatar principal',state.mainAvatar]];
+    if(state.partner&&state.partner!=='pending')chk.push(['Conjoint(e)',state.partner]);
+    (state.children||[]).forEach((c,i)=>{if(c)chk.push([(state.names&&state.names['child_'+i])||('Enfant '+(i+1)),c]);});
+    (state.guests||[]).forEach((g,i)=>{if(g)chk.push([(state.names&&state.names['guest_'+i])||('Invité '+(i+1)),g]);});
+    if(state.roomImg)chk.push(['Photo de la pièce',state.roomImg]);
+    Promise.all(chk.map(x=>new Promise(res=>{const im=new Image();im.onload=()=>res([x[0],im.naturalWidth,im.naturalHeight]);im.onerror=()=>res([x[0],0,0]);im.src=x[1];}))).then(rs=>{
+      qd.innerHTML='📐 Qualité des photos enregistrées :<br>'+rs.map(r=>{const m=Math.max(r[1],r[2]);return (m>=1800?'✅':'⚠️')+' '+r[0]+' : '+r[1]+' × '+r[2]+' px'+(m>=1800?'':' — ancienne qualité, supprime-la et ré-importe-la');}).join('<br>');
+    });
+    const wb=document.createElement('button');wb.type='button';wb.textContent='🗑 Effacer mes personnes et mes pièces enregistrées';wb.style.cssText='margin-top:12px;width:100%;padding:11px;border-radius:12px;border:1px solid #c0554a;background:transparent;color:#ff9d93;font-size:12px;cursor:pointer';
+    wb.onclick=()=>{if(!confirm('Effacer toutes les personnes et toutes les pièces enregistrées sur cet appareil ?\n\nTon armoire, tes photos de cadres/plantes, la photo de ta maison et ta clé ne sont pas touchées.\nCette action est définitive.'))return;try{const r=indexedDB.deleteDatabase('sfh_home_v1');r.onsuccess=r.onerror=r.onblocked=()=>setTimeout(()=>location.reload(),300);}catch(e){location.reload();}};
+    nc.appendChild(wb);
     grid.appendChild(nc);
   }
   _autoSave();
@@ -3018,7 +3032,7 @@ HOME.init.then(()=>{renderHistory();renderPlan();});
   ['input','change','paste'].forEach(ev=>inp.addEventListener(ev,()=>setTimeout(remember,60)));
   const o_sel=window.selectEngine;
   window.selectEngine=function(e){o_sel.apply(this,arguments);inp.value=K[e]||'';K.engine=e;save(K);refreshNote();checkApiKey();};
-  if(K.engine&&K.engine!==selectedEngine&&(K.engine==='vertex'||K.engine==='kie'))o_sel(K.engine);
+  o_sel('kie');K.engine='kie';
   if(K[selectedEngine]){inp.value=K[selectedEngine];}
   refreshNote();checkApiKey();
 })();
