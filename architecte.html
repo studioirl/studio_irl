@@ -1039,19 +1039,43 @@ const autoLayout = (ids, links) => {
   return out;
 };
 
+const normTxt = t => (t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const classifyFloors = (rooms) => {
+  const g = [], u = [], o = [];
+  rooms.forEach(i => {
+    const n = normTxt(i.piece);
+    if (/exterieur|jardin|terrasse|piscine|jacuzzi|portail|pergola|balcon|local a velo/.test(n)) o.push(i.piece);
+    else if (/chambre|suite|dressing|salle de bain|sale de bain|salle d'eau|couloir etage|palier/.test(n)) u.push(i.piece);
+    else g.push(i.piece);
+  });
+  return { g, u, o };
+};
 const generateHouseOverview = async (engine, apiKey, images, type, connections) => {
   const isVilla = type === 'maison';
-  const facade = images.find(i => i.piece.includes('Extérieur'));
-  const rooms = images.filter(i => !i.piece.includes('Extérieur')).slice(0, facade ? 7 : 8);
+  const facade = images.find(i => i.piece.startsWith('Extérieur'));
+  const rooms = images.filter(i => !i.piece.startsWith('Extérieur') && !/^Porte/.test(i.piece)).slice(0, facade ? 13 : 14);
   const refs = [facade, ...rooms].filter(Boolean);
-  const names = images.filter(i => !i.piece.includes('Extérieur')).map(i => i.piece).join(', ');
+  const refLabel = r => r === facade ? 'facade of the house' : r.piece;
+  const names = images.filter(i => !i.piece.startsWith('Extérieur') && !/^Porte/.test(i.piece)).map(i => i.piece).join(', ');
+  const fl = isVilla ? classifyFloors(images.filter(i => !i.piece.startsWith('Extérieur') && !/^Porte/.test(i.piece))) : null;
+  const floorLine = fl && fl.u.length ? `\nFLOORS: the house has TWO levels, both visible in the cutaway (roof removed on both, the upper floor stacked directly above the ground floor, shown in exploded view). GROUND FLOOR = ${fl.g.join(', ') || 'living areas'}. UPPER FLOOR = ${fl.u.join(', ')}. OUTDOOR areas at ground level around the house = ${fl.o.join(', ') || 'garden'}.` : '';
   const prompt = `Photorealistic 3D architectural cutaway render of the whole ${isVilla ? 'villa' : 'apartment'}, seen from above at an isometric angle with the roof and the upper walls removed so that all interior rooms are visible at once, like a 3D floor plan.
-Rooms to show and connect with realistic corridors and doors: ${names}.${connections && connections.length ? `\nThese pairs of rooms MUST be directly next to each other and linked by a door: ${connections.join('; ')}.` : ''}
-The reference images show the real design of the rooms${facade ? ' and the facade of the house' : ''}: reproduce exactly their floors, wall colors, materials, furniture and decoration style in each corresponding room, so the whole house looks like one coherent project.
+Rooms to show and connect with realistic corridors and doors: ${names}.${floorLine}
+ARCHITECTURAL LOGIC (mandatory, as in a real well-designed ${isVilla ? 'house' : 'apartment'} plan):
+- The entrance hall is on the street side with the front door${isVilla ? ' and the staircase starts in or next to the hall' : ''}.
+- Living room, dining room and kitchen form the day zone: the kitchen touches the dining room or living room, with a wide opening or a bar counter between them.
+- Garage attached to the house on the entrance side, with an inside door to the hall, kitchen or utility room.
+- Kitchen, utility rooms and WC are grouped together so that plumbing walls are shared; bathrooms and shower rooms are grouped too.
+- Bedrooms form the night zone, served by one hallway or landing; the master bedroom is next to its dressing room and its bathroom.
+- Terrace and pool are on the garden side, opening onto the living or dining room through large glass doors; the pool is next to the terrace.
+- Every living room and bedroom has at least one window on an outer wall; walls are straight and follow one coherent grid; corridors are about 1.2 m wide; room proportions stay realistic.${connections && connections.length ? `\nThese pairs of rooms MUST be directly next to each other and linked by a door: ${connections.join('; ')}.` : ''}
+REFERENCE IMAGES IN ORDER: ${refs.map((r, i) => `image ${i + 1} = ${refLabel(r)}`).join('; ')}.
+EACH ROOM MUST KEEP THE EXACT DESIGN OF ITS OWN REFERENCE IMAGE: same furniture and same arrangement of the furniture, same floors, wall colors, materials and decoration. Do NOT redesign, replace, merge or invent any room. If space is tight, simplify the architecture around the rooms, never the rooms themselves.
 Everything is fully finished: painted walls, finished floors, no raw concrete anywhere. LIGHTS: even if the reference images show lights switched on, render EVERY light fixture (pendants, chandeliers, sconces, lamps, LED strips, spots) completely OFF: dark, no glow, no warm halo, natural daylight only. No people.`;
   if (engine === 'kie') return await callKieGenerate(apiKey, prompt, refs.map(r => r.url));
   const d = u => u.includes(',') ? u.split(',')[1] : u;
-  const parts = refs.map(r => ({ inlineData: { data: d(r.url), mimeType: 'image/png' } }));
+  const parts = [];
+  refs.forEach((r, i) => { parts.push({ text: `Reference image ${i + 1}: ${refLabel(r)}` }); parts.push({ inlineData: { data: d(r.url), mimeType: 'image/png' } }); });
   parts.push({ text: prompt });
   return await callVertexGenerate(apiKey, parts);
 };
