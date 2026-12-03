@@ -1448,6 +1448,9 @@ const App = ({ apiKey, engine, onLogout }) => {
   const [linkErr, setLinkErr] = useState('');
   const dragRef = useRef(null);
   const movedRef = useRef(false);
+  const appendRef = useRef(false);
+  const [projBusy, setProjBusy] = useState(false);
+  useEffect(() => { if (state.page === 'accueil') appendRef.current = false; }, [state.page]);
   const planRef = useRef(null);
   const planPoint = e => { const r = planRef.current.getBoundingClientRect(); return { x: Math.max(3, Math.min(97, (e.clientX - r.left) / r.width * 100)), y: Math.max(6, Math.min(94, (e.clientY - r.top) / r.height * 100)) }; };
   const onPlanClick = e => { if (!placingId) return; setPlanPos(pp => ({ ...pp, [placingId]: planPoint(e) })); setPlacingId(''); };
@@ -1479,7 +1482,17 @@ const App = ({ apiKey, engine, onLogout }) => {
     const ids = state.imagesFinales.map(i => i.id);
     if (ids.length < 2 || ids.every(id => planPos[id])) return;
     const lay = autoLayout(ids, links);
-    setPlanPos(prev => { const out = { ...prev }; ids.forEach(id => { if (!out[id]) out[id] = lay[id]; }); return out; });
+    setPlanPos(prev => {
+      const out = { ...prev };
+      const free = (x, y) => ids.every(id => !out[id] || Math.abs(out[id].x - x) >= 20 || Math.abs(out[id].y - y) >= 22);
+      ids.forEach(id => {
+        if (out[id]) return;
+        let spot = null;
+        for (let yy = 18; yy <= 82 && !spot; yy += 16) for (let xx = 12; xx <= 88 && !spot; xx += 12) if (free(xx, yy)) spot = { x: xx, y: yy };
+        out[id] = spot || lay[id];
+      });
+      return out;
+    });
   }, [state.page, state.imagesFinales, planPos]);
   useEffect(() => {
     if (state.page !== 'resultat' || movedRef.current) return;
@@ -1761,7 +1774,10 @@ const App = ({ apiKey, engine, onLogout }) => {
         }
         finalResults.push({ id: `f-${empty.id}`, piece: empty.piece, url, prompt: 'Final', referencePhoto: empty.referencePhoto, ...(slices.length ? { slices } : {}) });
       }
-      updateState({ imagesFinales: finalResults, page: 'resultat', loading: false });
+      if (appendRef.current) {
+        appendRef.current = false; restoringRef.current = true;
+        updateState(pr => ({ ...pr, imagesFinales: [...pr.imagesFinales, ...finalResults], page: 'resultat', loading: false }));
+      } else updateState({ imagesFinales: finalResults, page: 'resultat', loading: false });
     } catch (err) {
       setError("Erreur API : " + (err?.message || "Vérifiez votre clé API."));
       updateState({ loading: false });
@@ -1825,6 +1841,29 @@ const App = ({ apiKey, engine, onLogout }) => {
   };
 
   const totalCloseups = (state.imagesVides || []).reduce((n, i) => n + buildRoomItems(i.piece, i.perso).filter(x => x.closeup).length, 0);
+
+  const startAppend = () => {
+    appendRef.current = true;
+    updateState(p => ({ ...p, imagesVides: [], config: { ...p.config, modeOptionnel: true, piecesMulti: [], pieceOptionnelle: '', typePieceOptionnelle: '' }, page: 'mode-optionnel' }));
+  };
+  const addRoomImages = async (files) => {
+    setProjBusy(true);
+    try {
+      const added = [];
+      for (const f of Array.from(files)) {
+        try { added.push({ id: `imp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, piece: f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '), url: await fileToPngDataUrl(f), prompt: 'Import' }); } catch (e) { console.warn('Image ignorée', f.name); }
+      }
+      if (added.length) { restoringRef.current = true; updateState(pr => ({ ...pr, imagesFinales: [...pr.imagesFinales, ...added] })); }
+    } finally { setProjBusy(false); }
+  };
+  const renameRoom = (id, name) => updateState(pr => ({ ...pr, imagesFinales: pr.imagesFinales.map(i => i.id === id ? { ...i, piece: name } : i) }));
+  const deleteRoom = (id) => {
+    if (state.imagesFinales.length <= 1) return;
+    restoringRef.current = true;
+    setLinks(ls => ls.filter(l => l.from !== id && l.to !== id)); setSelLink('');
+    setPlanPos(pp => { const o = { ...pp }; delete o[id]; return o; });
+    updateState(pr => ({ ...pr, imagesFinales: pr.imagesFinales.filter(i => i.id !== id) }));
+  };
 
   const runArchiSplit = async (imageId) => {
     const image = state.imagesFinales.find(img => img.id === imageId);
@@ -2139,7 +2178,7 @@ const App = ({ apiKey, engine, onLogout }) => {
     // PAGE MODE OPTIONNEL
     state.page === 'mode-optionnel' && React.createElement('div', { className: "min-h-screen bg-slate-50 pb-40" },
       React.createElement('header', { className: "p-8 border-b bg-white sticky top-0 z-30 flex justify-between items-center shadow-sm" },
-        React.createElement('button', { onClick: () => updateState({ page: 'accueil' }), className: "p-4 hover:bg-slate-100 rounded-full" }, React.createElement(ChevronLeft, { size: 24 })),
+        React.createElement('button', { onClick: () => updateState({ page: appendRef.current ? 'resultat' : 'accueil' }), className: "p-4 hover:bg-slate-100 rounded-full" }, React.createElement(ChevronLeft, { size: 24 })),
         React.createElement('h2', { className: "text-2xl font-serif font-bold italic" }, "Mode Pièce Unique"),
         engineBadge
       ),
@@ -2477,6 +2516,20 @@ const App = ({ apiKey, engine, onLogout }) => {
         )
       ),
       React.createElement('main', { className: "max-w-7xl mx-auto p-12 space-y-20" },
+        React.createElement('div', { className: "space-y-6 bg-white/5 rounded-[3rem] border border-white/10 p-8" },
+          React.createElement('h3', { className: "text-3xl font-black" }, "Mon projet : ajouter ou modifier des pièces"),
+          React.createElement('p', { className: "text-slate-400" }, "Tes pièces actuelles, ta vue 3D, ton plan et tes portes sont conservés."),
+          React.createElement('div', { className: "flex flex-wrap gap-3" },
+            React.createElement('button', { onClick: startAppend, className: "px-6 py-4 bg-blue-600 rounded-2xl font-black hover:bg-blue-500" }, "➕ Générer de nouvelles pièces"),
+            React.createElement('label', { className: "px-6 py-4 bg-white/10 rounded-2xl font-black cursor-pointer hover:bg-white/20" }, projBusy ? "Import..." : "📥 Ajouter une pièce depuis une image (gratuit)",
+              React.createElement('input', { type: 'file', accept: 'image/*', multiple: true, className: 'hidden', onChange: e => { addRoomImages(e.target.files); e.target.value = ''; } }))),
+          React.createElement('details', null,
+            React.createElement('summary', { className: "cursor-pointer text-sm font-black uppercase tracking-wider text-slate-400" }, "Renommer ou supprimer mes pièces"),
+            React.createElement('div', { className: "mt-4 space-y-3" },
+              state.imagesFinales.map(i => React.createElement('div', { key: 'g' + i.id, className: "flex items-center gap-3" },
+                React.createElement('img', { src: i.url, className: "w-16 h-12 object-cover rounded-lg shrink-0", alt: "" }),
+                React.createElement('input', { value: i.piece, onChange: e => renameRoom(i.id, e.target.value), className: "flex-1 min-w-0 p-3 rounded-xl bg-slate-900 border border-white/10 text-white font-bold" }),
+                React.createElement('button', { onClick: () => { if (window.confirm('Supprimer « ' + i.piece + ' » de mon projet ?')) deleteRoom(i.id); }, disabled: state.imagesFinales.length <= 1, className: "px-4 py-3 bg-red-600/30 text-red-300 rounded-xl font-black disabled:opacity-30" }, "✕")))))),
         React.createElement('div', { className: "space-y-32" },
           state.imagesFinales.map(img =>
             React.createElement('div', { key: img.id, className: "space-y-12" },
