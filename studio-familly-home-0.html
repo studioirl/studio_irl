@@ -396,7 +396,7 @@ function showModeGrid() {
         </button>
         <button class="engine-btn" id="btn-aistudio" onclick="selectEngine('aistudio')">
           <span>🔹 Google AI Studio</span>
-          <span class="engine-price">Clé AIza...</span>
+          <span class="engine-price">Clé AQ... / AIza...</span>
         </button>
         <button class="engine-btn" id="btn-kie" onclick="selectEngine('kie')">
           <span>🍌 kie.ai</span>
@@ -695,7 +695,7 @@ function selectEngine(engine) {
     note.textContent = '⚡ Vertex AI Express Mode — console.cloud.google.com/vertex-ai/studio/express';
   } else if (engine === 'aistudio') {
     keyLabel.textContent = '🔑 Clé API Google AI Studio';
-    keyInput.placeholder = 'AIza...';
+    keyInput.placeholder = 'AQ... ou AIza...';
     note.className = 'engine-note vertex';
     note.textContent = '🔹 Google AI Studio — aistudio.google.com/apikey';
   } else {
@@ -752,9 +752,6 @@ function selectMode(m){
   state.apiKey=document.getElementById('apiKeyInput').value.trim();
   if(!state.apiKey)state.apiKey=sessionStorage.getItem('sfh_apikey')||'';
   if(!state.apiKey){showSplashError('Entrez votre clé API');return;}
-  if(selectedEngine==='aistudio'&&!state.apiKey.startsWith('AIza')){
-    if(!confirm('⚠️ Cette clé ne commence pas par "AIza". Les clés Google AI Studio commencent par AIza. Continuer quand même ?'))return;
-  }
   if(selectedEngine==='vertex'&&!state.apiKey.startsWith('AQ')){
     if(!confirm('⚠️ Cette clé ne commence pas par "AQ". Les clés Vertex AI Express Mode commencent par AQ. Continuer quand même ?'))return;
   }
@@ -1150,7 +1147,7 @@ async function callVertex(actionOverride,isFinalStep){
     try{
       updateLoadingStep(attempt===0?LOADING_STEPS[0]:`Nouvelle tentative ${attempt}/${waitTimes.length}...`);
       const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-      if(!res.ok){const txt=await res.text();let d;try{d=JSON.parse(txt);}catch(e){}const msg=d?.error?.message||txt;if(res.status===401)throw new Error('Clé API invalide.');if(res.status===403)throw new Error('Accès refusé. Vérifiez votre clé ('+(selectedEngine==='aistudio'?'Google AI Studio AIza...':'Vertex AI AQ...')+').');if(res.status===404)throw new Error('Modèle introuvable.');if(res.status===429)throw new Error(`ERREUR 429: ${msg}`);throw new Error(`Erreur ${res.status}: ${msg}`);}
+      if(!res.ok){const txt=await res.text();let d;try{d=JSON.parse(txt);}catch(e){}const msg=d?.error?.message||txt;if(res.status===401)throw new Error('Clé API invalide.');if(res.status===403)throw new Error('Accès refusé. Vérifiez votre clé ('+(selectedEngine==='aistudio'?'Google AI Studio':'Vertex AI AQ...')+').');if(res.status===404)throw new Error('Modèle introuvable.');if(res.status===429)throw new Error(`ERREUR 429: ${msg}`);throw new Error(`Erreur ${res.status}: ${msg}`);}
       const data=await res.json();const parts2=data.candidates?.[0]?.content?.parts||[];for(const p of parts2){if(p.inlineData?.data){const _d=`data:image/png;base64,${p.inlineData.data}`;sfhReportSize(_d,'vertex');return _d;}}
       if(data.candidates?.[0]?.finishReason==='SAFETY')throw new Error('Génération bloquée par les filtres de sécurité.');
       throw new Error('Aucune image dans la réponse.');
