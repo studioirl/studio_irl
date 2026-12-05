@@ -348,7 +348,7 @@
   .del-x { position:absolute; top:6px; right:6px; width:26px; height:26px; border:none; border-radius:50%; background:rgba(0,0,0,.6); color:white; font-size:15px; line-height:26px; padding:0; cursor:pointer; z-index:3; display:flex; align-items:center; justify-content:center; }
   .del-x:hover, .del-x:active { background:#dc2626; }
   .photo-tile .tile-time { position:absolute; bottom:6px; right:7px; color:white; font-size:9px; font-family:'Space Mono',monospace; font-weight:700; text-shadow:0 1px 4px rgba(0,0,0,.8); }
-  .viewer { position:fixed; inset:0; background:rgba(8,10,16,.95); z-index:200; display:none; flex-direction:column; }
+  .viewer { position:fixed; inset:0; background:rgba(8,10,16,.95); z-index:200; display:none; flex-direction:column; padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); box-sizing:border-box; }
   .viewer.open { display:flex; }
   .viewer-top { display:flex; justify-content:space-between; align-items:center; padding:16px 20px; color:white; gap:12px; }
   .viewer-date { font-size:12px; font-weight:800; letter-spacing:.1em; text-transform:uppercase; text-align:center; }
@@ -3439,22 +3439,42 @@ function downloadResult(id) {
   if (r) downloadImage(r.dataUrl, fileNameFor(r));
 }
 
-function downloadImage(dataUrl, filename) {
+// iPhone : on ne quitte jamais l'application (pas d'ouverture plein écran sans bouton de retour).
+// 1) feuille de partage native (« Enregistrer l'image »)  2) sinon, aperçu dans l'appli avec une croix pour fermer.
+function showSaveOverlay(dataUrl) {
+  let ov = document.getElementById('saveOverlay');
+  if (ov) ov.remove();
+  ov = document.createElement('div');
+  ov.id = 'saveOverlay';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(7,8,13,.96);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px);gap:14px;';
+  const close = document.createElement('button');
+  close.textContent = '✕  Fermer';
+  close.style.cssText = 'align-self:flex-end;background:#fff;color:#07080d;border:0;border-radius:999px;padding:12px 20px;font:600 15px -apple-system,Helvetica,Arial,sans-serif;';
+  close.onclick = () => ov.remove();
+  const img = document.createElement('img');
+  img.src = dataUrl;
+  img.style.cssText = 'max-width:100%;max-height:72vh;object-fit:contain;border-radius:12px;-webkit-touch-callout:default;';
+  const tip = document.createElement('div');
+  tip.textContent = "Appuie longuement sur l'image, puis « Enregistrer dans Photos ».";
+  tip.style.cssText = 'color:#fff;font:500 14px -apple-system,Helvetica,Arial,sans-serif;text-align:center;opacity:.85;';
+  ov.append(close, img, tip);
+  document.body.appendChild(ov);
+}
+
+async function downloadImage(dataUrl, filename) {
   if (isMobile && /iPhone|iPad|iPod/i.test(navigator.userAgent)) {
     try {
-      const byteStr = atob(dataUrl.split(',')[1]);
       const mime = dataUrl.split(',')[0].split(':')[1].split(';')[0];
-      const ab = new ArrayBuffer(byteStr.length);
-      const ia = new Uint8Array(ab);
+      const byteStr = atob(dataUrl.split(',')[1]);
+      const ia = new Uint8Array(byteStr.length);
       for (let i = 0; i < byteStr.length; i++) ia[i] = byteStr.charCodeAt(i);
-      const blob = new Blob([ab], { type: mime });
-      const blobUrl = URL.createObjectURL(blob);
-      const w = window.open(blobUrl, '_blank');
-      setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
-      if (!w) alert("Appuie longuement sur l'image dans le nouvel onglet, puis choisis « Enregistrer l'image ».");
-    } catch(e) {
-      alert("Appuie longuement sur l'image pour l'enregistrer.");
-    }
+      const file = new File([ia], filename || 'STUDIO_CAPTURE_0000.jpg', { type: mime });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file] }); return; }
+        catch (e) { if (e && e.name === 'AbortError') return; }
+      }
+    } catch (e) {}
+    showSaveOverlay(dataUrl);
     return;
   }
   const a = document.createElement('a');
@@ -3674,6 +3694,75 @@ renderUploadGrid();
 renderLocationUpload();
 renderResults();
 if (prefillSavedApiKey()) enterStudio(true);
+</script>
+<script>
+/* Studio IRL : acces reserve aux membres + suivi (Admin > Activite). A coller juste avant </body>. Remplace l'ancien bloc de suivi. */
+(function(){
+  var U='https://xhzcowaylsejztxfnfho.supabase.co',K='sb_publishable_bHuZIz4gwNrgFq8IPn0c9Q_9cHBXVRq';
+  var MEMBRES='https://studioirl.github.io/studio_irl/membres.html';
+  var NAME=(document.title||location.pathname.split('/').pop()||'studio').trim().slice(0,100);
+  var css=document.createElement('style');
+  css.textContent='body>*:not(#irlGate){visibility:hidden!important}'
+   +'#irlGate{position:fixed;inset:0;z-index:2147483647;background:#110d16;color:#f6eee3;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto}'
+   +'#irlGate .c{width:100%;max-width:400px;background:#1d1723;border:2px solid #382e44;border-radius:22px;overflow:hidden}'
+   +'#irlGate .k{height:22px;background:repeating-linear-gradient(115deg,#f6eee3 0 16px,#1b1520 16px 32px)}'
+   +'#irlGate .i{padding:24px}'
+   +'#irlGate h1{margin:0 0 6px;font-size:1.35rem}#irlGate p{margin:0 0 16px;color:#aa9eb0}'
+   +'#irlGate input{box-sizing:border-box;width:100%;font:inherit;color:#f6eee3;background:#271f31;border:2px solid #382e44;border-radius:14px;padding:12px 14px;margin:0 0 10px;outline:none}'
+   +'#irlGate input:focus{border-color:#ff9a3c}'
+   +'#irlGate button{width:100%;border:0;border-radius:999px;padding:13px;font:700 16px system-ui,sans-serif;color:#1b1520;background:linear-gradient(135deg,#ff9a3c,#ffc93c);cursor:pointer}'
+   +'#irlGate button:disabled{opacity:.6}'
+   +'#irlGate a{color:#f2b84b}#irlGate .s{margin-top:14px;font-size:.9rem;color:#aa9eb0;text-align:center}'
+   +'#irlGate .e{color:#ff8a8d;font-size:.92rem;min-height:1.2em;margin:4px 0 8px}';
+  document.head.appendChild(css);
+  var g=document.createElement('div');g.id='irlGate';
+  g.innerHTML='<div class="c"><div class="k"></div><div class="i" id="irlIn"><p>Chargement\u2026</p></div></div>';
+  document.body.appendChild(g);
+  var box=g.querySelector('#irlIn'),sb=null;
+  function esc(t){var d=document.createElement('div');d.textContent=t;return d.innerHTML}
+  function open(){g.remove();css.remove();}
+  function screen(h){box.innerHTML=h}
+  function login(msg){
+    screen('<h1>\ud83c\udfac Espace r\u00e9serv\u00e9 aux membres</h1><p>Connecte-toi avec ton compte Studio IRL (le m\u00eame que pour l\u2019espace membres). Tu ne le fais qu\u2019une fois.</p>'
+     +'<form id="irlF"><input type="email" id="irlE" placeholder="Ton email" autocomplete="email" required>'
+     +'<input type="password" id="irlP" placeholder="Ton mot de passe" autocomplete="current-password" required>'
+     +'<div class="e" id="irlM">'+(msg?esc(msg):'')+'</div><button type="submit" id="irlB">Entrer dans le studio</button></form>'
+     +'<div class="s">Pas encore de compte ou mot de passe oubli\u00e9 ?<br><a href="'+MEMBRES+'" target="_blank" rel="noopener">Va sur l\u2019espace membres</a></div>');
+    document.getElementById('irlF').onsubmit=function(e){
+      e.preventDefault();var b=document.getElementById('irlB');b.disabled=true;
+      sb.auth.signInWithPassword({email:document.getElementById('irlE').value.trim(),password:document.getElementById('irlP').value}).then(function(r){
+        if(r.error){b.disabled=false;document.getElementById('irlM').textContent=/invalid/i.test(r.error.message)?'Email ou mot de passe incorrect.':/confirm/i.test(r.error.message)?'Confirme d\u2019abord ton email depuis l\u2019espace membres.':'Erreur : '+r.error.message;return}
+        check();
+      },function(){b.disabled=false;document.getElementById('irlM').textContent='Pas de connexion internet. R\u00e9essaie.';});
+    };
+  }
+  function refused(email){
+    screen('<h1>\ud83d\udd12 Acc\u00e8s pas encore ouvert</h1><p>Tu es connect\u00e9(e) avec <b>'+esc(email)+'</b>, mais cette adresse n\u2019a pas encore acc\u00e8s aux studios. Ton acc\u00e8s sera ouvert apr\u00e8s v\u00e9rification de ton achat.</p>'
+     +'<button id="irlR">R\u00e9essayer</button><div class="s"><a href="#" id="irlO">Changer de compte</a></div>');
+    document.getElementById('irlR').onclick=check;
+    document.getElementById('irlO').onclick=function(e){e.preventDefault();sb.auth.signOut().then(function(){login()})};
+  }
+  function track(){
+    try{var t='studioirl_act_'+NAME;if(Date.now()-(+localStorage.getItem(t)||0)<18e5)return;localStorage.setItem(t,Date.now());}catch(e){}
+    sb.from('activity_log').insert({kind:'studio',name:NAME}).then(function(){},function(){});
+  }
+  function check(){
+    screen('<p>V\u00e9rification de ton acc\u00e8s\u2026</p>');
+    sb.auth.getSession().then(function(r){
+      var s=r.data&&r.data.session;if(!s){login();return}
+      Promise.all([sb.rpc('is_vip'),sb.rpc('is_admin')]).then(function(a){
+        if(a[0].error&&a[1].error){screen('<h1>Connexion impossible</h1><p>V\u00e9rifie ta connexion internet.</p><button id="irlR">R\u00e9essayer</button>');document.getElementById('irlR').onclick=check;return}
+        if(a[0].data===true||a[1].data===true){open();if(a[1].data!==true)track();}
+        else refused(s.user.email);
+      });
+    },function(){login()});
+  }
+  var s=document.createElement('script');
+  s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.8/dist/umd/supabase.min.js';
+  s.onload=function(){try{sb=window.supabase.createClient(U,K,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});check();}catch(e){screen('<p>Erreur de chargement. Recharge la page.</p>')}};
+  s.onerror=function(){screen('<h1>Connexion impossible</h1><p>V\u00e9rifie ta connexion internet, puis recharge la page.</p>')};
+  document.head.appendChild(s);
+})();
 </script>
 </body>
 </html>
