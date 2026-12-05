@@ -1146,6 +1146,7 @@ async function callVertex(actionOverride,isFinalStep){
   if(state.interphone){if(state.interphonePortal){parts.push({text:'PORTAIL RÉFÉRENCE :'});parts.push(makeImagePart(state.interphonePortal));}if(state.interphoneVisitor){parts.push({text:'VISITEUR (DNA) :'});parts.push(makeImagePart(state.interphoneVisitor));}if(state.interphoneStep===2&&state.interphoneInterior){parts.push({text:'ÉCRAN INTERPHONE INTÉRIEUR :'});parts.push(makeImagePart(state.interphoneInterior));}if(state.interphoneStep===3&&state.interphonePortalOpen){parts.push({text:'PORTAIL OUVERT :'});parts.push(makeImagePart(state.interphonePortalOpen));}}
   try{if(window.KIT)KIT.collect().imgs.forEach(im=>{parts.push({text:im.label});parts.push(makeImagePart(im.data));});}catch(_){}
   if(state.dressing){state.dressingOutfits.forEach(o=>{if(o.source==='image'&&o.image){parts.push({text:`TENUE POUR ${o.label.toUpperCase()} :`});parts.push(makeImagePart(o.image));}(o.pieces||[]).forEach(pc=>{if(pc.image){parts.push({text:`${pc.catLabel} POUR ${o.label.toUpperCase()} :`});parts.push(makeImagePart(pc.image));}});});}
+  try{const _sh=window.ARM&&ARM.shelf();if(_sh&&_sh.imgs.length){parts.push({text:'VÊTEMENTS À RANGER DANS LE DRESSING (photos de référence) :'});_sh.imgs.forEach(x=>parts.push(makeImagePart(x.image)));}}catch(_){}
   if(state.dishImg){parts.push({text:'PHOTO DE RÉFÉRENCE DU PLAT :'});parts.push(makeImagePart(state.dishImg));}
   }
 
@@ -1189,7 +1190,7 @@ const SFH_KW='Plan rapproché, prise sur le vif, photo imparfaite, capturée sur
 function sfhKwOn(){try{return localStorage.getItem('sfh_kw_v1')==='1';}catch(e){return false;}}
 function sfhKwToggle(){const on=!sfhKwOn();try{localStorage.setItem('sfh_kw_v1',on?'1':'0');}catch(e){}sfhKwPaint();}
 function sfhKwPaint(){const b=document.getElementById('kwBtn');if(!b)return;const on=sfhKwOn();b.textContent=(on?'✅ Mots-clés réalisme : ACTIVÉS':'⬜ Mots-clés réalisme : désactivés');b.style.background=on?'rgba(143,191,138,0.18)':'transparent';b.style.borderColor=on?'#8FBF8A':'rgba(255,255,255,0.15)';b.style.color=on?'#8FBF8A':'var(--text2)';}
-function sfhKw(){return sfhKwOn()?'\n'+SFH_KW:'';}
+function sfhKw(){return (sfhKwOn()&&!window.__sfhNoKw)?'\n'+SFH_KW:'';}
 async function callKie(actionOverride,isFinalStep){
   updateLoadingStep('Envoi de l\'avatar vers kie.ai...');
   const _c=window.__sfhCustom||null;
@@ -1217,6 +1218,7 @@ async function callKie(actionOverride,isFinalStep){
   try{if(window.KIT)for(const im of KIT.collect().imgs){if(imageUrls.length>=8)break;try{imageUrls.push(await uploadImageToKie(im.data));}catch(_){}}}catch(_){}
   if(state.dressing){const dimgs=[];state.dressingOutfits.forEach(o=>{if(o.source==='image'&&o.image)dimgs.push(o.image);(o.pieces||[]).forEach(pc=>{if(pc.image)dimgs.push(pc.image);});});for(const di of dimgs){if(imageUrls.length>=8)break;try{imageUrls.push(await uploadImageToKie(di));}catch(_){}}}
   }
+  if(!_c){try{const _sh=window.ARM&&ARM.shelf();if(_sh)for(const x of _sh.imgs){if(imageUrls.length>=10)break;try{imageUrls.push(await uploadImageToKie(x.image));}catch(_){}}}catch(_){}}
   if(!_c&&state.roomImg){for(const a of sfhAnglesNow()){try{imageUrls.push(await uploadImageToKie(a));}catch(_){}}try{imageUrls.push(await uploadImageToKie(state.roomImg));}catch(_){}}
   const prompt=(_c?_c.prompt:buildKiePrompt(actionOverride,isFinalStep))+sfhKw();
   updateLoadingStep('Création de la tâche Nano Banana 2...');
@@ -2366,7 +2368,7 @@ var DB_NAME='studio_panorama_db',DB_STORE='history';
     {
       id:'principale', order:0, def:true,
       label:'Vue principale',
-      camera:"Reprends exactement le point de vue et le cadrage de la photo originale : c'est la même image, la pièce ne bouge pas d'un millimètre.",
+      camera:"Reprends le point de vue et la direction de la photo originale : c'est la même pièce, qui ne bouge pas d'un millimètre. Par défaut le cadrage est celui de la photo.",
       avatar:"Les personnes sont ajoutées dans cette image, à des endroits réels de la pièce visible (assises sur le canapé, debout près de la table, appuyées contre un mur...), jamais devant un fond différent."
     },
     {
@@ -2460,31 +2462,107 @@ var DB_NAME='studio_panorama_db',DB_STORE='history';
   ];
 
 /* ---------------- Historique (même base que le studio Panorama autonome) ---------------- */
+var FULL_STORE='history_full',HISTORY_MAX=10;
 function openDB(){
   return new Promise(function(resolve,reject){
-    var req=indexedDB.open(DB_NAME,1);
-    req.onupgradeneeded=function(){var db=req.result;if(!db.objectStoreNames.contains(DB_STORE))db.createObjectStore(DB_STORE,{keyPath:'id',autoIncrement:true});};
+    var req=indexedDB.open(DB_NAME,2);
+    req.onupgradeneeded=function(){
+      var db=req.result;
+      if(!db.objectStoreNames.contains(DB_STORE))db.createObjectStore(DB_STORE,{keyPath:'id',autoIncrement:true});
+      if(!db.objectStoreNames.contains(FULL_STORE))db.createObjectStore(FULL_STORE,{keyPath:'id'});
+    };
     req.onsuccess=function(){resolve(req.result);};
     req.onerror=function(){reject(req.error);};
   });
 }
-function saveToHistory(coverDataUrl,fullSet,id){
+function compressDataUrl(dataUrl,maxSide,quality){
+  return new Promise(function(resolve){
+    var img=new Image();
+    img.onload=function(){
+      var w=img.naturalWidth,h=img.naturalHeight;
+      var k=Math.min(1,maxSide/Math.max(w,h));
+      var c=document.createElement('canvas');
+      c.width=Math.max(1,Math.round(w*k));c.height=Math.max(1,Math.round(h*k));
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      try{resolve(c.toDataURL('image/jpeg',quality));}catch(e){resolve(null);}
+    };
+    img.onerror=function(){resolve(null);};
+    img.src=dataUrl;
+  });
+}
+function compressSet(fullSet){
+  var out=[];
+  fullSet.forEach(function(r){if(r&&r.ok&&r.dataUrl)out.push({id:r.id,label:r.label,ok:true,dataUrl:r.dataUrl});});
+  return Promise.resolve(out);
+}
+function writeHistory(thumb,set,id,ts){
   return openDB().then(function(db){
     return new Promise(function(res){
-      var tx=db.transaction(DB_STORE,'readwrite');
-      var st=tx.objectStore(DB_STORE);
-      var obj={coverDataUrl:coverDataUrl,fullSet:fullSet,ts:Date.now()};
+      var tx=db.transaction([DB_STORE,FULL_STORE],'readwrite');
+      var meta=tx.objectStore(DB_STORE),full=tx.objectStore(FULL_STORE);
+      var obj={thumb:thumb,ts:ts||Date.now(),n:set.length};
       if(id)obj.id=id;
-      var newId=null;
-      var req=st.put(obj);
-      req.onsuccess=function(){newId=req.result;};
-      // on ne garde que les 12 derniers
-      var keys=st.getAllKeys();
-      keys.onsuccess=function(){var ks=keys.result||[];ks.slice(0,Math.max(0,ks.length-12)).forEach(function(k){st.delete(k);});};
+      var newId=id||null;
+      var req=meta.put(obj);
+      req.onsuccess=function(){newId=req.result;full.put({id:newId,fullSet:set});};
       tx.oncomplete=function(){res(newId);};
       tx.onerror=function(){res(null);};
+      tx.onabort=function(){res(null);};
     });
-  }).catch(function(e){console.warn('IndexedDB save failed',e);return null;});
+  }).catch(function(){return null;});
+}
+function pruneOldest(keep){
+  return openDB().then(function(db){
+    return new Promise(function(res){
+      var tx=db.transaction([DB_STORE,FULL_STORE],'readwrite');
+      var meta=tx.objectStore(DB_STORE),full=tx.objectStore(FULL_STORE);
+      var rq=meta.getAllKeys();
+      rq.onsuccess=function(){var keys=rq.result||[];keys.slice(0,Math.max(0,keys.length-keep)).forEach(function(k){meta.delete(k);full.delete(k);});};
+      tx.oncomplete=function(){res();};
+      tx.onerror=tx.onabort=function(){res();};
+    });
+  }).catch(function(){});
+}
+function saveToHistory(coverDataUrl,fullSet,id){
+  return Promise.all([compressDataUrl(coverDataUrl,360,0.8),compressSet(fullSet)]).then(function(r){
+    if(!r[0]||!r[1].length)return null;
+    return writeHistory(r[0],r[1],id).then(function(newId){
+      if(newId)return pruneOldest(HISTORY_MAX).then(function(){return newId;});
+      return openDB().then(function(db){
+        return new Promise(function(res){
+          var rq=db.transaction(DB_STORE,'readonly').objectStore(DB_STORE).count();
+          rq.onsuccess=function(){res(rq.result||0);};rq.onerror=function(){res(0);};
+        });
+      }).then(function(n){return pruneOldest(Math.max(1,n-5));}).then(function(){return writeHistory(r[0],r[1],id);});
+    });
+  }).catch(function(e){console.warn('Historique non enregistré',e);return null;});
+}
+function migrateLegacy(){
+  return openDB().then(function(db){
+    return new Promise(function(res){
+      var rq=db.transaction(DB_STORE,'readonly').objectStore(DB_STORE).getAllKeys();
+      rq.onsuccess=function(){res(rq.result||[]);};rq.onerror=function(){res([]);};
+    });
+  }).then(function(keys){
+    var chain=Promise.resolve();
+    keys.forEach(function(k){
+      chain=chain.then(function(){
+        return openDB().then(function(db){
+          return new Promise(function(res){
+            var rq=db.transaction(DB_STORE,'readonly').objectStore(DB_STORE).get(k);
+            rq.onsuccess=function(){res(rq.result);};rq.onerror=function(){res(null);};
+          });
+        }).then(function(rec){
+          if(!rec||!rec.fullSet)return;
+          return Promise.all([compressDataUrl(rec.coverDataUrl,360,0.8),compressSet(rec.fullSet)]).then(function(r){
+            if(!r[0]||!r[1].length)return;
+            return writeHistory(r[0],r[1],rec.id,rec.ts);
+          });
+        }).catch(function(){});
+      });
+    });
+    return chain;
+  }).catch(function(){});
 }
 function loadHistory(){
   return openDB().then(function(db){
@@ -2492,17 +2570,30 @@ function loadHistory(){
       var tx=db.transaction(DB_STORE,'readonly');
       var items=[];
       var req=tx.objectStore(DB_STORE).openCursor(null,'prev');
-      req.onsuccess=function(e){var c=e.target.result;if(c&&items.length<12){items.push(c.value);c.continue();}else resolve(items);};
+      req.onsuccess=function(e){
+        var c=e.target.result;
+        if(c&&items.length<HISTORY_MAX){var v=c.value;items.push({id:v.id,ts:v.ts,thumb:v.thumb||v.coverDataUrl,fullSet:v.fullSet||null});c.continue();}
+        else resolve(items);
+      };
       req.onerror=function(){resolve(items);};
     });
   }).catch(function(){return [];});
 }
+function loadFullSet(item){
+  if(item.fullSet)return Promise.resolve(item.fullSet);
+  return openDB().then(function(db){
+    return new Promise(function(res){
+      var rq=db.transaction(FULL_STORE,'readonly').objectStore(FULL_STORE).get(item.id);
+      rq.onsuccess=function(){res(rq.result?rq.result.fullSet:null);};rq.onerror=function(){res(null);};
+    });
+  }).catch(function(){return null;});
+}
 function renderHistoryStrip(items){
   var strip=$('#pn-history');if(!strip)return;strip.innerHTML='';
   items.forEach(function(item){
-    var img=document.createElement('img');img.className='pn-hthumb';img.src=item.coverDataUrl;
+    var img=document.createElement('img');img.className='pn-hthumb';img.src=item.thumb;
     img.title=new Date(item.ts).toLocaleString('fr-FR');
-    img.addEventListener('click',function(){if(item.fullSet)renderAngleResults(item.fullSet);});
+    img.addEventListener('click',function(){loadFullSet(item).then(function(set){if(set)renderAngleResults(set);});});
     strip.appendChild(img);
   });
 }
@@ -2518,11 +2609,13 @@ function toDU(img){return 'data:'+img.mime+';base64,'+img.base64;}
 function ext(){return P.fileType==='jpeg'?'jpg':'png';}
 
   function analyzeRoomLock(){
-    var key = (selectedEngine==='vertex'||selectedEngine==='aistudio') ? (state.apiKey||'').trim() : '';
+    var key='',host='vertex';
+    if(selectedEngine==='vertex'||selectedEngine==='aistudio'){key=(state.apiKey||'').trim();host=selectedEngine;}
+    else{try{var K=JSON.parse(localStorage.getItem('sfh_keys_v1')||'{}')||{};if(K.vertex){key=String(K.vertex).trim();host='vertex';}else if(K.aistudio){key=String(K.aistudio).trim();host='aistudio';}}catch(e){}}
     if(!key || !P.roomImage) return Promise.resolve(null);
 
     var model = 'gemini-2.5-flash';
-    var url = (selectedEngine==='aistudio'?'https://generativelanguage.googleapis.com/v1beta/models/':'https://aiplatform.googleapis.com/v1/publishers/google/models/') + model + ':generateContent';
+    var url = (host==='aistudio'?'https://generativelanguage.googleapis.com/v1beta/models/':'https://aiplatform.googleapis.com/v1/publishers/google/models/') + model + ':generateContent';
     var prompt = "Observe cette photo de pièce et décris en français, en une fiche courte et factuelle (12 lignes maximum, pas de markdown, pas de titres) : 0) le plan de la pièce vu depuis l'endroit où la photo a été prise : ce qu'il y a sur le mur de face, sur le mur de gauche, sur le mur de droite, la position de chaque meuble (gauche/centre/droite, proche/loin) et ce qui se trouve probablement derrière le photographe d'après les indices visibles ; 1) le moment de la journée et la qualité de lumière exacte (ex: fin d'après-midi, lumière chaude rasante venant de la gauche) ; 2) la liste des meubles et éléments de décor clairement visibles (sans en inventer) ; 3) le style architectural et les matériaux dominants. Cette fiche servira de référence stricte pour générer d'autres angles de la même pièce sans jamais changer la lumière ni ajouter/supprimer de mobilier.";
 
     var body = {
@@ -2595,6 +2688,11 @@ function ext(){return P.fileType==='jpeg'?'jpg':'png';}
     } else if(hasAvatar){
       lines.push("");
       lines.push("Aucun scénario fourni : choisis toi-même une action plausible et cohérente avec ce lieu précis et cette portion de la pièce, jamais une action générique sans lien avec l'environnement visible.");
+    }
+
+    if(hasAvatar && (placement || scenario)){
+      lines.push("");
+      lines.push("PRIORITÉ AU CADRAGE DEMANDÉ : si l'utilisatrice indique une taille de plan ou une distance (plan rapproché, gros plan, plan taille, plan large...), cette indication s'applique à cette vue : la caméra se rapproche ou s'éloigne en conséquence, directement sur les personnes concernées, au lieu de garder le cadrage de la photo originale. Le décor visible autour reste celui de la même pièce.");
     }
 
     lines.push("");
@@ -2682,8 +2780,9 @@ function genRaw(prompt,images){
   var oldAR=state.aspectRatio;
   window.__sfhCustom={prompt:prompt,images:images.map(function(d){return {data:d};}),cap:10,raw:true,textLast:true,fmt:(P.fileType==='png'?'png':'jpg')};
   state.aspectRatio=P.format;
+  window.__sfhNoKw=true;
   var run=selectedEngine==='kie'?callKie():callVertex();
-  return Promise.resolve(run).then(function(r){state.aspectRatio=oldAR;window.__sfhCustom=null;return r;},function(e){state.aspectRatio=oldAR;window.__sfhCustom=null;throw e;});
+  return Promise.resolve(run).then(function(r){state.aspectRatio=oldAR;window.__sfhCustom=null;window.__sfhNoKw=false;return r;},function(e){state.aspectRatio=oldAR;window.__sfhCustom=null;window.__sfhNoKw=false;throw e;});
 }
 
 /* ---------------- Contexte de série ---------------- */
@@ -2740,10 +2839,12 @@ function syncResultsUI(){
 }
 function persistProgress(){
   if(!P.lastResults.length)return Promise.resolve();
-  // copies allégées dans l'historique (1920 px)
-  return Promise.all(P.lastResults.map(function(r){return compress(r.dataUrl,3072,.93).then(function(c){return {id:r.id,label:r.label,dataUrl:c,ok:true};});})).then(function(light){
-    return saveToHistory(light[0].dataUrl,light,P.historyId);
-  }).then(function(id){if(id)P.historyId=id;return loadHistory();}).then(renderHistoryStrip).catch(function(){});
+  var cover=P.lastResults[0].dataUrl;
+  return saveToHistory(cover,P.lastResults,P.historyId).then(function(id){
+    if(id){P.historyId=id;}
+    else{var sl=$('#pn-status');if(sl)sl.textContent+=' ⚠ Historique plein : télécharge tes images, cette série n\'a pas pu être gardée.';}
+    return loadHistory();
+  }).then(renderHistoryStrip).catch(function(){});
 }
 
 function generateOne(i){
@@ -2833,6 +2934,16 @@ function setAngleResult(id,dataUrl,ok,errMsg){
   if(ok&&dataUrl){
     stage.innerHTML='';var img=document.createElement('img');img.src=dataUrl;img.alt='';stage.appendChild(img);
     status.textContent='✔';status.className='angle-status ok';setCardButton(id,'↻ Refaire');
+    var probe=new Image();
+    probe.onload=function(){
+      status.textContent='✔ '+probe.naturalWidth+'×'+probe.naturalHeight+' ';
+      var dl=document.createElement('a');dl.href='#';dl.textContent='↓';dl.title="Télécharger l'image en taille réelle";
+      dl.style.cssText='color:var(--orbit,#5EEAD4);text-decoration:none;margin-left:6px;';
+      dl.addEventListener('click',function(ev){ev.preventDefault();var e2=dataUrl.indexOf('image/jpeg')===5?'jpg':'png';
+        fetch(dataUrl).then(function(r){return r.blob();}).then(function(blob){downloadBlobUrl(URL.createObjectURL(blob),'studio-panorama_'+id+'.'+e2);});});
+      status.appendChild(dl);
+    };
+    probe.src=dataUrl;
   }else{
     var msg=errMsg?String(errMsg):'échec';if(msg.length>140)msg=msg.slice(0,140)+'…';
     setStageText(id,'✖ '+msg);status.textContent='✖';status.className='angle-status err';setCardButton(id,'↻ Réessayer');
@@ -2982,7 +3093,7 @@ function renderPeopleStep(){
   var inp=el('input');inp.type='file';inp.accept='image/*,.heic,.heif';inp.multiple=true;inp.style.display='none';
   inp.onchange=function(e){
     var files=[].slice.call(e.target.files||[]);var chain=Promise.resolve();
-    files.forEach(function(f){chain=chain.then(function(){return fileToDataURL(f).then(function(raw){return compress(raw,1280,.9);}).then(function(c){
+    files.forEach(function(f){chain=chain.then(function(){return fileToDataURL(f).then(function(raw){return compress(raw,2048,.92);}).then(function(c){
       P.people.push({label:'Photo '+(P.people.length+1),img:c,sel:selectedPeople().length<MAX_AVATARS});}).catch(function(){toast('Photo illisible.');});});});
     chain.then(function(){P.ctxPromise=null;renderPeopleStep();});
   };
@@ -3059,7 +3170,7 @@ function open(from){
     var eng=selectedEngine==='kie'?'KIE.AI · Nano Banana 2':selectedEngine==='aistudio'?'GOOGLE AI STUDIO · Gemini':'VERTEX AI · Gemini';
     $('#pn-engine').textContent='Moteur : '+eng+' (celui choisi à l\'accueil, même clé).';
     renderRoomStep();renderPeopleStep();
-    loadHistory().then(renderHistoryStrip);
+    migrateLegacy().then(loadHistory).then(renderHistoryStrip);
     setScreens(true);
   });
 }
@@ -3143,6 +3254,20 @@ const cat=k=>CATS.find(c=>c.k===k);
 const uid=()=>'a'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function people(){return (state.dressingOutfits||[]).map(o=>({id:o.id,label:o.label}));}
+function shelfList(){
+  const sl=sel[who]||[];
+  const list=items.filter(mine).sort((a,b)=>(sl.includes(b.id)?1:0)-(sl.includes(a.id)?1:0));
+  const imgs=list.filter(x=>x.image).slice(0,8);
+  const texts=list.filter(x=>!x.image&&(x.text||x.label)).slice(0,Math.max(0,8-imgs.length));
+  return {imgs,texts};
+}
+function shelfOn(){return !!(state.dressing&&state.dressShow&&state.room&&state.room.key==='dressing');}
+function shelf(){
+  if(!shelfOn()||!loaded)return null;
+  const L=shelfList();
+  if(!L.imgs.length&&!L.texts.length)return null;
+  return L;
+}
 
 function render(){
   const box=document.getElementById('armoireBox');if(!box)return;
@@ -3154,6 +3279,8 @@ function render(){
   <div style="font-size:10px;color:var(--text3);margin-bottom:6px">Habiller :</div><div id="armWho" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${P.map(p=>`<button type="button" data-arm-who="${p.id}" style="padding:7px 12px;border-radius:999px;font-size:11px;cursor:pointer;border:1px solid rgba(244,114,182,0.45);background:${p.id===who?'#f472b6':'transparent'};color:${p.id===who?'#111713':'var(--text)'};font-weight:${p.id===who?'800':'500'}">${isKid(p.id)?'🧒 ':''}${esc(p.label)}</button>`).join('')}</div>`;
   const curKey=(state.room&&state.room.key)||'';
   h+=`<div style="font-size:10px;font-weight:700;color:var(--text2);margin:0 0 6px">🏠 Pièce où l'avatar est habillé</div><select id="armRoom" style="width:100%;background:rgba(255,255,255,0.06);border:1px solid rgba(244,114,182,0.3);border-radius:8px;color:var(--text);padding:9px;font-size:12px"><option value="">Choisir la pièce…</option>${ROOMS.map(c=>`<optgroup label="${esc(c.label)}">${c.rooms.map(r=>`<option value="${r.key}" ${r.key===curKey?'selected':''}>${r.icon} ${esc(r.label)}</option>`).join('')}</optgroup>`).join('')}</select><div style="font-size:10px;margin:5px 0 12px;color:${state.roomImg?'#86efac':'#fca5a5'}">${!curKey?'Aucune pièce choisie.':(state.roomImg?'✅ Photo de la pièce prête.':'⚠️ Pas de photo pour cette pièce : ajoute-la dans « Pièce » (ou dans Ma maison).')}</div>`;
+  {const L=shelfList(),n=L.imgs.length+L.texts.length,isDr=curKey==='dressing';
+  h+=`<div style="border:1px solid rgba(244,114,182,0.35);border-radius:12px;padding:10px;margin:0 0 12px;background:rgba(255,255,255,0.03)"><button type="button" id="armShelf" style="width:100%;padding:11px;border-radius:10px;border:1px solid ${state.dressShow?'#f472b6':'rgba(255,255,255,0.2)'};background:${state.dressShow?'rgba(244,114,182,0.18)':'transparent'};color:var(--text);font-size:12px;font-weight:700;cursor:pointer">${state.dressShow?'✅':'⬜'} Ranger mes vêtements dans le dressing vide</button><div style="font-size:10px;color:var(--text3);margin-top:6px;line-height:1.5">Pour une photo de dressing aux étagères et à la barre vides : les vêtements de ton armoire (8 maximum) sont rangés dedans. Désactivé par défaut.</div>${state.dressShow?`<div style="font-size:10px;margin-top:5px;color:${isDr?(n?'#86efac':'#fca5a5'):'#fca5a5'}">${!isDr?'⚠️ Choisis la pièce « Dressing » ci-dessus.':(n?'✅ '+n+' vêtement(s) seront rangés dans le dressing.':'⚠️ Ton armoire est vide pour cette personne : ajoute des vêtements ci-dessous.')}</div>`:''}</div>`;}
   CATS.forEach(c=>{
     const list=items.filter(x=>x.cat===c.k&&mine(x));
     const n=Math.max(MINSLOTS,list.length);
@@ -3183,6 +3310,7 @@ function render(){
   box.querySelectorAll('[data-arm-who]').forEach(b=>b.onclick=()=>{who=b.getAttribute('data-arm-who');save();render();});
   box.querySelector('#armFrame').oninput=e=>{state.dressingFrame=e.target.value.trim();};
   box.querySelector('#armApply').onclick=apply;
+  box.querySelector('#armShelf').onclick=()=>{state.dressShow=!state.dressShow;render();};
   box.querySelector('#armClear').onclick=()=>{sel[who]=[];const o=state.dressingOutfits.find(x=>x.id===who);if(o)o.pieces=[];save();render();};
   box.querySelectorAll('[data-arm-pick]').forEach(d=>d.onclick=e=>{if(e.target.closest('[data-arm-edit]'))return;toggle(d.dataset.armPick);});
   box.querySelectorAll('[data-arm-edit]').forEach(d=>d.onclick=e=>{e.stopPropagation();edit(d.dataset.armEdit);});
@@ -3234,7 +3362,11 @@ function edit(id,catKey){
   };
   const d=m.querySelector('#armDel');if(d)d.onclick=()=>{items=items.filter(x=>x.id!==editing.id);Object.keys(sel).forEach(k=>sel[k]=(sel[k]||[]).filter(x=>x!==editing.id));save();close();render();};
 }
-window.ARM={render,_items:()=>items};
+const SH_FR=L=>{const nm=[...L.imgs,...L.texts].map(x=>x.label||cat(x.cat).one);const tx=L.texts.length?' Autres pièces décrites en texte : '+L.texts.map(x=>x.text||x.label).join(' ; ')+'.':'';return 'DRESSING À GARNIR : sur la photo de la pièce, les étagères, la barre et les rangements sont vides. Y ranger uniquement les vêtements et accessoires des photos jointes ('+nm.join(', ')+') : pliés sur les étagères, sur cintres sur la barre, chaussures sur le meuble à chaussures. N\'ajouter aucun autre vêtement. Le reste de la pièce reste identique.'+tx;};
+const SH_EN=L=>{const nm=[...L.imgs,...L.texts].map(x=>x.label||cat(x.cat).one);const tx=L.texts.length?' Other pieces described in text: '+L.texts.map(x=>x.text||x.label).join('; ')+'.':'';return 'Dressing to fill: in the room photo the shelves, the hanging rail and the storage are empty. Put only the clothes and accessories from the attached garment photos in them ('+nm.join(', ')+'): folded on the shelves, on hangers on the rail, shoes on the shoe rack. Do not add any other clothing. The rest of the room stays identical. This is the only allowed change to the room.'+tx;};
+const o_bpS=window.buildPrompt;window.buildPrompt=function(){const out=o_bpS.apply(this,arguments);const L=shelf();return L?out+'\n\n'+SH_FR(L):out;};
+const o_bkS=window.buildKiePrompt;window.buildKiePrompt=function(){const out=o_bkS.apply(this,arguments);const L=shelf();return L?out+'\n\n'+SH_EN(L):out;};
+window.ARM={render,_items:()=>items,shelf};
 load();
 })();
 </script>
