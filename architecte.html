@@ -926,7 +926,8 @@ async function callKieGenerate(apiKey, promptText, referenceImageDataUri, aspect
 // ============================================================
 // UNIFIED GENERATE IMAGE
 // ============================================================
-const generateImage = async (engine, apiKey, piece, type, subType, isEmpty = false, decorationParams = {}, gardenType, structureImageBase64, referencePhoto) => {
+const generateImage = async (engine, apiKey, piece, type, subType, isEmpty = false, decorationParams = {}, gardenType, structureImageBase64, referencePhoto, refMode) => {
+  const inspireOnly = refMode === 'inspire';
   const mainPrompt = buildPrompt(piece, type, subType, isEmpty, decorationParams, gardenType);
 
   if (engine === 'kie') {
@@ -939,7 +940,7 @@ const generateImage = async (engine, apiKey, piece, type, subType, isEmpty = fal
     const refImage = refList.length ? refList : null;
     const itemNote = itemPhotos.length ? `\nITEM REFERENCE IMAGES — each one is the exact model of one element of the room: ${itemPhotos.map((i, k) => `image ${itemStart + k} = ${i.label}${i.where ? ` (placement: ${i.where})` : ''}`).join('; ')}. Reproduce each one faithfully, exactly once.` : '';
     const styleNote = referencePhoto && !isEmpty
-      ? `\nSTYLE REFERENCE — MANDATORY: Reproduce a result nearly identical in style to the reference image. Same color palette, same materials, same furniture style, same lighting mood, same atmosphere. The result must look like it belongs to the same interior design project. DO NOT ignore the reference. DO NOT generate a generic room.`
+      ? (inspireOnly ? `\nINSPIRATION REFERENCE: take inspiration from the reference image ONLY for its color palette, materials, finishes and overall mood. Do NOT copy it: create your own different layout, furniture arrangement and objects. The result must be clearly a new room, not a copy of the reference.` : `\nSTYLE REFERENCE — MANDATORY: Reproduce a result nearly identical in style to the reference image. Same color palette, same materials, same furniture style, same lighting mood, same atmosphere. The result must look like it belongs to the same interior design project. DO NOT ignore the reference. DO NOT generate a generic room.`)
       : ((!isEmpty && structureImageBase64) ? "\nSTRUCTURE REFERENCE: use this image ONLY for the room geometry (proportions, door and window placements). It shows UNFINISHED raw concrete: in the result EVERY wall, floor and ceiling must be fully finished (painted walls, finished flooring, painted ceiling) with NO raw concrete visible anywhere." : '');
     return await callKieGenerate(apiKey, mainPrompt + styleNote + itemNote, refImage);
   }
@@ -951,7 +952,7 @@ const generateImage = async (engine, apiKey, piece, type, subType, isEmpty = fal
   if (referencePhoto && !isEmpty) {
     const refData = referencePhoto.includes(',') ? referencePhoto.split(',')[1] : referencePhoto;
     parts.push({ inlineData: { data: refData, mimeType: 'image/jpeg' } });
-    parts.push({ text: `⚠️ STYLE REFERENCE — THIS IS YOUR MOST IMPORTANT INSTRUCTION:
+    parts.push({ text: inspireOnly ? `INSPIRATION REFERENCE: take inspiration from this image ONLY for its color palette, materials, finishes and overall mood. Do NOT copy it: create your own different layout, furniture arrangement and objects. The result must be clearly a new room, not a copy of this image. All light fixtures remain UNLIT/OFF.` : `⚠️ STYLE REFERENCE — THIS IS YOUR MOST IMPORTANT INSTRUCTION:
 You MUST reproduce a result that looks nearly identical in style to this reference image.
 - SAME color palette: reproduce the exact same tones, shades, warmth/coolness
 - SAME materials: same wood tones, same stone textures, same fabric types, same finishes
@@ -1007,6 +1008,17 @@ Everything is fully finished: painted walls, finished floors, no raw concrete an
     { inlineData: { data: d(toImg.url), mimeType: 'image/png' } },
     { text: prompt }
   ];
+  return await callVertexGenerate(apiKey, parts);
+};
+
+// Retouche : on garde l'image telle quelle et on applique seulement la modification demandée
+const editImageWithInstruction = async (engine, apiKey, url, instruction, photo) => {
+  const prompt = `IMAGE 1 is the current photo. Edit it: apply ONLY this change requested by the owner: ${instruction.trim()}${photo ? '\nIMAGE 2 is the exact model of the element to use for this change: reproduce it faithfully (same shape, colour, material).' : ''}
+Keep EVERYTHING else strictly identical to IMAGE 1: same camera angle and framing, same room, walls, floor, furniture, objects and positions. Do not add, remove or move anything that was not asked. Every light fixture stays completely OFF (dark, no glow). No people.`;
+  const refs = photo ? [url, photo] : [url];
+  if (engine === 'kie') return await callKieGenerate(apiKey, prompt, refs);
+  const parts = refs.map(r => ({ inlineData: { data: r.includes(',') ? r.split(',')[1] : r, mimeType: mimeOf(r) } }));
+  parts.push({ text: prompt });
   return await callVertexGenerate(apiKey, parts);
 };
 
@@ -1496,6 +1508,38 @@ const App = ({ apiKey, engine, onLogout }) => {
     catch (err) { setLinkErr('Erreur : ' + (err?.message || 'génération impossible')); }
     setLinkBusy('');
   };
+  const [edits, setEdits] = useState({});
+  const [editBusy, setEditBusy] = useState('');
+  const [editErr, setEditErr] = useState({ k: '', m: '' });
+  const setEd = (k, patch) => setEdits(m => ({ ...m, [k]: { ...(m[k] || {}), ...patch } }));
+  const runEdit = async (k, url, apply) => {
+    const e = edits[k] || {};
+    if (!(e.txt || '').trim()) { setEditErr({ k, m: "Écris d'abord ce que tu veux changer." }); return; }
+    setEditErr({ k: '', m: '' }); setEditBusy(k);
+    try { const nu = await editImageWithInstruction(engine, apiKey, url, e.txt, e.photo); apply(nu); setEd(k, { txt: '', photo: null }); }
+    catch (err) { setEditErr({ k, m: 'Erreur : ' + (err?.message || 'modification impossible') }); }
+    setEditBusy('');
+  };
+  const editBox = (k, url, apply, hasPrev, undo) => {
+    const e = edits[k] || {};
+    if (!e.open) return React.createElement('div', { className: "flex flex-wrap gap-3 px-4" },
+      React.createElement('button', { onClick: () => setEd(k, { open: true }), className: "px-6 py-3 bg-amber-500/20 text-amber-300 rounded-2xl font-black hover:bg-amber-500/30 cursor-pointer" }, "✏️ Modifier cette image"),
+      hasPrev && React.createElement('button', { onClick: undo, className: "px-6 py-3 bg-white/10 rounded-2xl font-black hover:bg-white/20 cursor-pointer" }, "↩ Version précédente"));
+    return React.createElement('div', { className: "space-y-4 p-6 bg-black/30 rounded-3xl border border-amber-500/30 mx-4" },
+      React.createElement('div', { className: "font-black" }, "✏️ Qu'est-ce que tu veux changer ?"),
+      React.createElement('div', { className: "text-sm text-slate-400" }, "L'image reste la même, seule ta modification est appliquée (1 génération). Ex : « remplace le lustre par un lustre en rotin », « mets le canapé en beige », « enlève le tapis »."),
+      React.createElement('textarea', { value: e.txt || '', onChange: ev => setEd(k, { txt: ev.target.value }), rows: 3, placeholder: "Ta modification…", className: "w-full p-4 rounded-2xl bg-slate-900 border border-white/10 text-white" }),
+      React.createElement('div', { className: "flex flex-wrap items-center gap-3" },
+        React.createElement('label', { className: "px-5 py-3 bg-white/10 rounded-2xl font-bold cursor-pointer hover:bg-white/20" }, e.photo ? "📷 Photo ajoutée (changer)" : "📷 Ajouter une photo de l'objet (facultatif)",
+          React.createElement('input', { type: "file", accept: "image/*", className: "hidden", onChange: ev => { const f = ev.target.files?.[0]; if (f) { const r = new FileReader(); r.onload = x => setEd(k, { photo: x.target.result }); r.readAsDataURL(f); } ev.target.value = ''; } })),
+        e.photo && React.createElement('img', { src: e.photo, className: "h-12 w-12 object-cover rounded-xl", alt: "" }),
+        e.photo && React.createElement('button', { onClick: () => setEd(k, { photo: null }), className: "text-slate-400 underline cursor-pointer" }, "retirer")),
+      editErr.k === k && editErr.m && React.createElement('div', { className: "text-red-300 font-bold" }, editErr.m),
+      React.createElement('div', { className: "flex flex-wrap gap-3" },
+        React.createElement('button', { onClick: () => runEdit(k, url, apply), disabled: !!editBusy, className: "px-8 py-4 bg-blue-600 rounded-2xl font-black hover:bg-blue-500 disabled:opacity-40 cursor-pointer" }, editBusy === k ? 'Modification en cours...' : 'Appliquer la modification'),
+        hasPrev && React.createElement('button', { onClick: undo, disabled: !!editBusy, className: "px-6 py-4 bg-white/10 rounded-2xl font-black hover:bg-white/20 cursor-pointer" }, "↩ Version précédente"),
+        React.createElement('button', { onClick: () => setEd(k, { open: false }), className: "px-6 py-4 bg-white/10 rounded-2xl font-black hover:bg-white/20 cursor-pointer" }, "Fermer")));
+  };
   const [vue3d, setVue3d] = useState(null);
   const [vue3dLoading, setVue3dLoading] = useState(false);
   const relayout = () => { movedRef.current = false; setPlanPos(autoLayout(state.imagesFinales.map(i => i.id), links)); };
@@ -1786,7 +1830,7 @@ const App = ({ apiKey, engine, onLogout }) => {
         const perso = empty.perso || {};
         const roomItems = buildRoomItems(empty.piece, perso);
         const roomParams = { ...decoParams, roomItems, openKitchen: !!perso.openKitchen, bikeCount: perso.bikeCount || 2, ...(baseName.startsWith('Dressing') ? { dressingDesc: empty.description } : {}) };
-        const url = await generateImage(engine, apiKey, baseName, state.config.type, sub, false, roomParams, state.config.gardenType, empty.url, empty.referencePhoto);
+        const url = await generateImage(engine, apiKey, baseName, state.config.type, sub, false, roomParams, state.config.gardenType, empty.url, empty.referencePhoto, empty.refMode);
         const slices = [];
         for (const it of roomItems.filter(x => x.closeup)) {
           updateState({ loadingMessage: `${engine === 'kie' ? '🍌' : '🔷'} Gros plan : ${it.fr} (${empty.piece})...` });
@@ -2495,6 +2539,10 @@ const App = ({ apiKey, engine, onLogout }) => {
                       React.createElement('button', { onClick: () => updateState(pr => ({ ...pr, imagesVides: pr.imagesVides.map(i => i.id===img.id ? { ...i, referencePhoto: undefined } : i) })), className: "absolute top-2 right-2 p-1.5 bg-red-500 rounded-lg hover:bg-red-600 transition-all opacity-0 group-hover:opacity-100" }, React.createElement(Trash2, { size: 14 })),
                       React.createElement('div', { className: "absolute bottom-2 left-2 bg-blue-600 px-2 py-1 rounded text-[9px] font-black uppercase" }, "INSPIRATION OK")
                     ),
+                img.referencePhoto && React.createElement('div', { className: "grid grid-cols-2 gap-2" },
+                  [['copy', '🎯 Copier le style'], ['inspire', '✨ Inspirer sans copier']].map(([m, lab]) =>
+                    React.createElement('button', { key: m, onClick: () => updateState(pr => ({ ...pr, imagesVides: pr.imagesVides.map(i => i.id === img.id ? { ...i, refMode: m } : i) })), className: "p-3 rounded-xl text-xs font-black cursor-pointer border-2 " + (((img.refMode || 'copy') === m) ? "bg-blue-600 border-blue-400 text-white" : "bg-white/5 border-white/10 text-slate-400 hover:bg-white/10") }, lab))),
+                img.referencePhoto && React.createElement('div', { className: "text-[10px] text-slate-500" }, (img.refMode || 'copy') === 'inspire' ? "Reprend seulement les couleurs, matières et l'ambiance. Meubles et disposition différents." : "Reproduit la pièce de la photo quasi à l'identique (meubles, disposition, style)."),
                 persoPanel(img)
               )
             )
@@ -2568,6 +2616,10 @@ const App = ({ apiKey, engine, onLogout }) => {
                 React.createElement('img', { src: img.url, className: "w-full h-full object-cover transition-transform duration-[5s] group-hover:scale-105", alt: img.piece }),
                 React.createElement('div', { className: "absolute top-8 left-8 px-6 py-3 bg-white/10 backdrop-blur-md rounded-full border border-white/20 text-[12px] font-black uppercase tracking-widest" }, "Master View 4K")
               ),
+              editBox('room:' + img.id, img.url,
+                nu => updateState(pr => ({ ...pr, imagesFinales: pr.imagesFinales.map(x => x.id === img.id ? { ...x, prev: x.url, url: nu } : x) })),
+                !!img.prev,
+                () => updateState(pr => ({ ...pr, imagesFinales: pr.imagesFinales.map(x => x.id === img.id ? { ...x, url: x.prev, prev: x.url } : x) }))),
               img.promptFull && React.createElement('details', { className: "px-4" },
                 React.createElement('summary', { className: "cursor-pointer text-xs font-black uppercase tracking-widest text-slate-500 hover:text-blue-400" }, "Voir la consigne utilisée pour cette image"),
                 React.createElement('pre', { className: "mt-4 p-6 bg-black/40 rounded-2xl text-[11px] text-slate-400 whitespace-pre-wrap font-mono leading-relaxed max-h-96 overflow-y-auto" }, img.promptFull)
@@ -2656,7 +2708,11 @@ const App = ({ apiKey, engine, onLogout }) => {
               ),
               l.url && React.createElement('div', { className: "relative aspect-video rounded-3xl overflow-hidden border border-white/10" },
                 React.createElement('img', { src: l.url, className: "w-full h-full object-cover", alt: `${a.piece} → ${b.piece}` }),
-                React.createElement('button', { onClick: () => downloadBlob(l.url, `Porte_${a.piece}_vers_${b.piece}.png`), className: "absolute top-4 right-4 p-3 bg-blue-600 rounded-xl" }, React.createElement(Download, { size: 18 })))
+                React.createElement('button', { onClick: () => downloadBlob(l.url, `Porte_${a.piece}_vers_${b.piece}.png`), className: "absolute top-4 right-4 p-3 bg-blue-600 rounded-xl" }, React.createElement(Download, { size: 18 }))),
+              l.url && editBox('door:' + l.id, l.url,
+                nu => setLinks(ls => ls.map(x => x.id === l.id ? { ...x, prev: x.url, url: nu } : x)),
+                !!l.prev,
+                () => setLinks(ls => ls.map(x => x.id === l.id ? { ...x, url: x.prev, prev: x.url } : x)))
             );
           })()
         ),
