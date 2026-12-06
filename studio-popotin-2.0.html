@@ -836,13 +836,15 @@ async function callVertexAPI() {
         throw new Error('Erreur ' + res.status + ': ' + msg);
       }
       var candidate = data && data.candidates && data.candidates[0];
-      if (!candidate) throw new Error('Aucune reponse du modele.');
+      if (!candidate) throw new Error('Aucune reponse du modele' + ((data && data.promptFeedback && data.promptFeedback.blockReason) ? ' (blocage : ' + data.promptFeedback.blockReason + ')' : '') + '.');
       if (candidate.finishReason === 'SAFETY') throw new Error('Generation bloquee par les filtres de securite. Reformulez votre demande.');
       var cparts = (candidate.content && candidate.content.parts) || [];
       for (var i = 0; i < cparts.length; i++) {
         if (cparts[i].inlineData && cparts[i].inlineData.data) return 'data:image/png;base64,' + cparts[i].inlineData.data;
       }
-      throw new Error('Image non trouvee dans la reponse Vertex.');
+      var why = candidate.finishReason || 'inconnue';
+      var said = cparts.filter(function(p) { return p.text; }).map(function(p) { return p.text; }).join(' ').replace(/[<>&]/g, ' ').trim();
+      throw new Error('Image non trouvee dans la reponse Vertex (raison : ' + why + ')' + (said ? ' - reponse du modele : ' + said.slice(0, 300) : '') + '.');
     } catch(err) {
       lastErr = err;
       var emsg = String(err.message || '').toLowerCase();
