@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Studio ADN">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#04060c">
+<title>Studio ADN</title>
+<style>
+  :root{
+    --bg:#04060c; --bg2:#0a0f1c;
+    --cyan:#3ef2e0; --violet:#8f7bff;
+    --ink:#e9f3ff; --muted:#8e9ab3; --line:rgba(120,200,255,.16);
+    --glass:rgba(16,24,42,.72); --danger:#ff7a8a;
+    --grad:linear-gradient(120deg,var(--cyan),var(--violet));
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+  body{
+    background:radial-gradient(1200px 700px at 50% -10%,#10203a 0%,var(--bg) 60%) fixed,var(--bg);
+    color:var(--ink);
+    font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .app{max-width:760px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;padding:0 18px}
+  header{display:none;align-items:center;justify-content:space-between;padding:calc(14px + env(safe-area-inset-top)) 0 14px;border-bottom:1px solid var(--line)}
+  header.on{display:flex}
+  header h1{font-size:17px;letter-spacing:.18em;margin:0;font-weight:700;text-transform:uppercase;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hbtns{display:flex;gap:8px}
+  .ghost{background:rgba(255,255,255,.03);border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:7px 14px;font-size:13.5px;cursor:pointer}
+  .ghost:hover{border-color:var(--cyan)}
+  .btn{
+    background:var(--grad);color:#041018;border:0;border-radius:14px;padding:15px 20px;
+    font-size:16px;font-weight:700;cursor:pointer;width:100%;
+    box-shadow:0 0 28px rgba(62,242,224,.28),0 0 60px rgba(143,123,255,.18);
+  }
+  .btn:disabled{opacity:.4;cursor:default;box-shadow:none}
+  .screen{display:none;flex:1;flex-direction:column;padding:22px 0 26px}
+  .screen.on{display:flex}
+
+  /* Hologramme */
+  .holo{position:relative;width:100%;display:flex;justify-content:center;margin:6px 0 4px}
+  .holo .float{position:relative;animation:float 6s ease-in-out infinite}
+  .holo canvas{display:block}
+  .holo .scan{
+    position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;opacity:.35;
+    background:repeating-linear-gradient(0deg,rgba(62,242,224,.10) 0 1px,transparent 1px 4px);
+    -webkit-mask:radial-gradient(closest-side,#000 55%,transparent);mask:radial-gradient(closest-side,#000 55%,transparent);
+    animation:flicker 4s steps(1) infinite;
+  }
+  .holo .base{
+    position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);
+    width:58%;height:22px;border-radius:50%;
+    background:radial-gradient(closest-side,rgba(62,242,224,.55),rgba(143,123,255,.18) 60%,transparent);
+    filter:blur(4px);
+  }
+  @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+  @keyframes flicker{0%{opacity:.35}47%{opacity:.35}48%{opacity:.15}49%{opacity:.4}100%{opacity:.35}}
+
+  .center{text-align:center;align-items:center}
+  .brand{font-size:30px;letter-spacing:.22em;font-weight:800;text-transform:uppercase;margin:16px 0 6px;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .tag{color:var(--muted);margin:0 0 22px;max-width:440px}
+  .lead{font-size:21px;line-height:1.4;font-weight:600;max-width:480px;margin:18px 0 26px}
+  .lead em{font-style:normal;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .panel{width:100%;max-width:440px;text-align:left}
+  h2{font-size:22px;margin:4px 0 6px}
+  p.sub{color:var(--muted);margin:0 0 20px}
+  label{display:block;font-size:14px;font-weight:600;margin:16px 0 6px}
+  .hint{font-weight:400;color:var(--muted)}
+  a{color:var(--cyan)}
+  input[type=password],input[type=text],textarea{
+    width:100%;border:1px solid var(--line);background:var(--glass);border-radius:12px;
+    padding:13px 14px;font:inherit;color:inherit;outline:none
+  }
+  textarea{resize:vertical;min-height:96px}
+  input:focus,textarea:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(62,242,224,.12)}
+  ::placeholder{color:#5f6b84}
+  .modes{display:grid;gap:12px}
+  .mode{background:var(--glass);border:1px solid var(--line);border-radius:16px;padding:20px;cursor:pointer;text-align:left;font:inherit;color:inherit;width:100%}
+  .mode:hover{border-color:var(--cyan);box-shadow:0 0 24px rgba(62,242,224,.12)}
+  .mode b{display:block;font-size:17px;margin-bottom:4px}
+  .mode span{color:var(--muted);font-size:14.5px}
+  .drop{border:1.5px dashed var(--line);border-radius:16px;background:var(--glass);padding:20px;text-align:center;cursor:pointer;color:var(--muted)}
+  .drop img{max-width:100%;max-height:260px;border-radius:10px;display:block;margin:0 auto}
+  .err{color:var(--danger);font-size:14px;margin-top:12px;min-height:1em}
+  .back{background:none;border:0;color:var(--muted);font:inherit;padding:0;margin-bottom:10px;cursor:pointer;align-self:flex-start}
+
+  /* Chat */
+  #chat{padding-bottom:0}
+  .thread{flex:1;display:flex;flex-direction:column;gap:14px;padding-bottom:16px}
+  .msg{max-width:88%;padding:12px 15px;border-radius:16px;white-space:pre-wrap;word-wrap:break-word}
+  .msg.user{align-self:flex-end;background:var(--grad);color:#041018;font-weight:500;border-bottom-right-radius:6px}
+  .msg.model{align-self:flex-start;background:var(--glass);border:1px solid var(--line);border-bottom-left-radius:6px}
+  .msg.user img{max-width:180px;border-radius:10px;display:block;margin-bottom:8px}
+  .code{position:relative;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:12px;margin:10px 0;padding:42px 14px 14px;font:13.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;word-break:break-word;color:#cfe9ff}
+  .copy{position:absolute;top:8px;right:8px;background:var(--grad);color:#041018;border:0;border-radius:8px;padding:5px 11px;font:700 12.5px -apple-system,Segoe UI,sans-serif;cursor:pointer}
+  .typing{align-self:flex-start;color:var(--cyan);font-size:14px;padding:4px 2px;opacity:.85}
+  .composer{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 30%);padding:14px 0 calc(12px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:flex-end}
+  .composer textarea{min-height:50px;max-height:180px;resize:none}
+  .send{width:auto;padding:14px 18px;border-radius:12px}
+  .errbox{border-color:var(--danger)!important}
+
+  @media (prefers-reduced-motion:reduce){ .holo .float,.holo .scan{animation:none} }
+</style>
+</head>
+<body>
+<div class="app">
+  <header id="top">
+    <h1>Studio ADN</h1>
+    <div class="hbtns">
+      <button class="ghost" id="btnNew">Nouvel avatar</button>
+      <button class="ghost" id="btnKey">Clé API</button>
+    </div>
+  </header>
+
+  <!-- 1. Entrée : clé gratuite -->
+  <section class="screen on center" id="welcome">
+    <div class="holo"><div class="float"><canvas data-dna="big"></canvas><div class="scan"></div></div><div class="base"></div></div>
+    <div class="brand">Studio ADN</div>
+    <p class="tag">Entre ta clé gratuite Google AI Studio pour accéder au studio.</p>
+    <div class="panel">
+      <input type="password" id="apiKey" placeholder="Colle ta clé Google AI Studio" autocomplete="off">
+      <p class="hint" style="font-size:13.5px;margin:8px 2px 0">Pas encore de clé ? Crée-la gratuitement sur <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com</a>. Elle reste enregistrée sur ton appareil uniquement.</p>
+      <div class="err" id="keyErr"></div>
+      <button class="btn" id="enter" style="margin-top:6px">Entrer</button>
+    </div>
+  </section>
+
+  <!-- 2. Accueil -->
+  <section class="screen center" id="intro">
+    <div class="holo"><div class="float"><canvas data-dna="big"></canvas><div class="scan"></div></div><div class="base"></div></div>
+    <p class="lead">Avec <em>Studio ADN</em>, tu vas construire l'identité de ton alter ego dans les moindres détails.</p>
+    <div class="panel"><button class="btn" id="start">Commence à construire l'ADN de ton avatar</button></div>
+  </section>
+
+  <!-- 3. Choix du mode -->
+  <section class="screen" id="home">
+    <h2>Que veux-tu faire ?</h2>
+    <p class="sub">Choisis un mode pour commencer.</p>
+    <div class="modes">
+      <button class="mode" id="goCreate">
+        <b>Créer un avatar de zéro</b>
+        <span>Je réponds à quelques questions et je reçois le prompt studio de mon avatar.</span>
+      </button>
+      <button class="mode" id="goEdit">
+        <b>Modifier un avatar existant</b>
+        <span>J'importe la photo de mon avatar et j'écris ce que je veux changer.</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- 4. Formulaire modification -->
+  <section class="screen" id="edit">
+    <button class="back" id="editBack">← Retour</button>
+    <h2>Modifier un avatar</h2>
+    <p class="sub">Importe la photo de base de ton avatar et décris les modifications.</p>
+
+    <label>Photo de l'avatar</label>
+    <div class="drop" id="drop">Touche ici pour importer une photo</div>
+    <input type="file" id="file" accept="image/*" hidden>
+
+    <label>Prompt ou ADN existant <span class="hint">(facultatif)</span></label>
+    <textarea id="oldPrompt" placeholder="Colle ici le prompt ou l'ADN actuel de ton avatar, si tu l'as."></textarea>
+
+    <label>Ce que tu veux modifier</label>
+    <textarea id="changes" placeholder="Ex. : cheveux plus longs, bouclés, châtain foncé."></textarea>
+
+    <div class="err" id="editErr"></div>
+    <button class="btn" id="editGo" style="margin-top:8px">Lancer la modification</button>
+  </section>
+
+  <!-- 5. Conversation -->
+  <section class="screen" id="chat">
+    <div class="thread" id="thread"></div>
+    <div class="composer">
+      <textarea id="input" rows="1" placeholder="Ta réponse…"></textarea>
+      <button class="btn send" id="send">Envoyer</button>
+    </div>
+  </section>
+</div>
+
+<script>
+// ═══ À REMPLACER par l'adresse de ton relais Cloudflare ═══
+const RELAY_URL = 'https://studio-irl-relais.VOTRE-SOUS-DOMAINE.workers.dev';
+const STUDIO = 'studio-adn';
+const MODEL = 'gemini-3.8-flash';
+
+const $ = id => document.getElementById(id);
+const store = {
+  get(k){ try{ return localStorage.getItem(k) || ''; }catch(e){ return ''; } },
+  set(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+};
+
+let history = [];      // contenu envoyé à Gemini (rôles user / model)
+let busy = false;
+let blocked = false;   // un message a échoué : il faut d'abord réessayer
+let photo = null;      // { mime, data, url }
+
+/* ═════════ Hologramme ADN ═════════ */
+const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const helices = [];
+function setupDNA(canvas){
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.min(320, window.innerWidth - 60), h = Math.round(w * 1.15);
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+  const ctx = canvas.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  const parts = Array.from({length: 26}, () => ({ x: Math.random()*w, y: Math.random()*h, s: .3+Math.random()*1.2, v: .15+Math.random()*.45 }));
+  helices.push({ canvas, ctx, w, h, parts });
+}
+function drawDNA(H, t){
+  const { ctx, w, h, parts } = H;
+  ctx.clearRect(0,0,w,h);
+  const cx = w/2, R = w*0.25, pairs = 22, top = h*0.06, step = (h*0.88)/(pairs-1);
+  const rot = t*0.0011;
+
+  // poussières lumineuses
+  for(const p of parts){
+    p.y -= p.v; if(p.y < -4){ p.y = h+4; p.x = Math.random()*w; }
+    ctx.fillStyle = 'rgba(160,230,255,' + (0.25 + 0.25*Math.sin(t*0.003 + p.x)) + ')';
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.s, 0, 6.283); ctx.fill();
+  }
+
+  const A = [], B = [];
+  for(let i=0;i<pairs;i++){
+    const a = i*0.42 + rot;
+    const y = top + i*step;
+    const sway = Math.sin(y*0.012 + t*0.0009)*7;
+    A.push({ x: cx + R*Math.sin(a) + sway, y, z: Math.cos(a) });
+    B.push({ x: cx - R*Math.sin(a) + sway, y, z: -Math.cos(a) });
+  }
+
+  // barreaux : les deux points se rejoignent au centre
+  ctx.lineCap = 'round';
+  for(let i=0;i<pairs;i++){
+    const a = A[i], b = B[i];
+    const cyc = ((t*0.00045 + i*0.085) % 1);
+    const grow = Math.min(1, cyc / 0.35);
+    const fade = cyc > 0.8 ? 1 - (cyc - 0.8)/0.2 : 1;
+    const depth = (a.z + b.z)/2;
+    const alpha = (0.35 + 0.25*(1+depth)/2) * fade;
+    const mx = (a.x+b.x)/2, my = (a.y+b.y)/2;
+    const ax = a.x + (mx-a.x)*grow, bx = b.x + (mx-b.x)*grow;
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(62,242,224,' + alpha + ')';
+    ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(ax, a.y + (my-a.y)*grow); ctx.stroke();
+    ctx.strokeStyle = 'rgba(143,123,255,' + alpha + ')';
+    ctx.beginPath(); ctx.moveTo(b.x,b.y); ctx.lineTo(bx, b.y + (my-b.y)*grow); ctx.stroke();
+    if(grow >= 1){
+      const flash = Math.max(0, 1 - (cyc-0.35)/0.25);
+      ctx.fillStyle = 'rgba(255,255,255,' + (0.25 + 0.7*flash)*fade + ')';
+      ctx.shadowColor = '#bff'; ctx.shadowBlur = 10*flash;
+      ctx.beginPath(); ctx.arc(mx, my, 1.6 + 2*flash, 0, 6.283); ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+  }
+
+  // brins qui s'entortillent
+  function strand(P, color){
+    ctx.shadowColor = color; ctx.shadowBlur = 14;
+    for(let i=0;i<P.length-1;i++){
+      const p = P[i], q = P[i+1];
+      const d = ((p.z+q.z)/2 + 1)/2;
+      ctx.strokeStyle = color; ctx.globalAlpha = 0.25 + 0.75*d;
+      ctx.lineWidth = 2 + 2.5*d;
+      ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(q.x,q.y); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    for(const p of P){
+      const d = (p.z+1)/2;
+      ctx.fillStyle = color; ctx.globalAlpha = 0.35 + 0.65*d;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 2 + 3*d, 0, 6.283); ctx.fill();
+    }
+    ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+  }
+  // le brin le plus « au fond » d'abord
+  const zA = A.reduce((s,p)=>s+p.z,0);
+  if(zA < 0){ strand(A,'#3ef2e0'); strand(B,'#8f7bff'); }
+  else { strand(B,'#8f7bff'); strand(A,'#3ef2e0'); }
+}
+function loop(t){
+  for(const H of helices){ if(H.canvas.offsetParent !== null) drawDNA(H, t); }
+  if(!reduceMotion) requestAnimationFrame(loop);
+}
+document.querySelectorAll('canvas[data-dna]').forEach(setupDNA);
+requestAnimationFrame(loop);
+
+/* ═════════ Écrans ═════════ */
+function show(id){
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+  $('top').classList.toggle('on', !['welcome','intro'].includes(id));
+  if(reduceMotion) requestAnimationFrame(loop);
+  window.scrollTo(0,0);
+}
+
+/* ═════════ Entrée : clé ═════════ */
+$('apiKey').value = store.get('adn_key');
+$('enter').onclick = async () => {
+  const k = $('apiKey').value.trim();
+  $('keyErr').textContent = '';
+  if(!k){ $('keyErr').textContent = 'Colle ta clé Google AI Studio pour entrer.'; return; }
+  $('enter').disabled = true; $('enter').textContent = 'Vérification…';
+  const ok = await checkKey(k);
+  $('enter').disabled = false; $('enter').textContent = 'Entrer';
+  if(ok === false){ $('keyErr').textContent = 'Cette clé ne fonctionne pas. Vérifie-la sur aistudio.google.com.'; return; }
+  store.set('adn_key', k);
+  show('intro');
+};
+$('apiKey').addEventListener('keydown', e => { if(e.key === 'Enter') $('enter').click(); });
+
+/* Vérifie la clé auprès de Google (true / false, ou null si pas de réponse) */
+async function checkKey(k){
+  try{
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', { headers: { 'x-goog-api-key': k } });
+    if(r.ok) return true;
+    if([400,401,403].includes(r.status)) return false;
+    return null;
+  }catch(e){ return null; }
+}
+
+$('btnKey').onclick = () => { if(!busy) show('welcome'); };
+$('start').onclick = () => show('home');
+
+/* ═════════ Mode création ═════════ */
+$('goCreate').onclick = () => {
+  resetChat();
+  show('chat');
+  sendUser([{ text: 'MODE : CRÉATION' }], null, true);
+};
+
+/* ═════════ Mode modification ═════════ */
+$('goEdit').onclick = () => show('edit');
+$('editBack').onclick = () => show('home');
+$('drop').onclick = () => $('file').click();
+$('file').onchange = async e => {
+  const f = e.target.files && e.target.files[0];
+  if(!f) return;
+  try{
+    photo = await prepareImage(f);
+    $('drop').innerHTML = '';
+    const img = document.createElement('img');
+    img.src = photo.url; img.alt = 'Photo de l\'avatar';
+    $('drop').appendChild(img);
+    $('editErr').textContent = '';
+  }catch(err){
+    $('editErr').textContent = 'Impossible de lire cette image. Essaie une autre photo.';
+  }
+  e.target.value = '';
+};
+$('editGo').onclick = () => {
+  const changes = $('changes').value.trim();
+  if(!photo){ $('editErr').textContent = 'Importe la photo de ton avatar.'; return; }
+  if(!changes){ $('editErr').textContent = 'Écris ce que tu veux modifier.'; return; }
+  resetChat();
+  const old = $('oldPrompt').value.trim();
+  let txt = 'MODE : MODIFICATION\n\nModifications souhaitées :\n' + changes;
+  if(old) txt += '\n\nPrompt / ADN existant :\n' + old;
+  show('chat');
+  sendUser(
+    [{ inlineData: { mimeType: photo.mime, data: photo.data } }, { text: txt }],
+    { text: 'Modifications souhaitées :\n' + changes + (old ? '\n\n(Prompt existant joint)' : ''), img: photo.url },
+    false
+  );
+};
+
+/* Réduit la photo (max 1600 px) pour un envoi rapide */
+function prepareImage(file){
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const max = 1600;
+      let w = img.naturalWidth, h = img.naturalHeight;
+      const s = Math.min(1, max / Math.max(w, h));
+      w = Math.round(w * s); h = Math.round(h * s);
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      c.getContext('2d').drawImage(img, 0, 0, w, h);
+      const dataUrl = c.toDataURL('image/jpeg', 0.92);
+      resolve({ mime: 'image/jpeg', data: dataUrl.split(',')[1], url: dataUrl });
+      URL.revokeObjectURL(url);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('image')); };
+    img.src = url;
+  });
+}
+
+/* ═════════ Conversation ═════════ */
+function resetChat(){
+  history = [];
+  blocked = false; $('send').disabled = false;
+  $('thread').innerHTML = '';
+  $('input').value = '';
+}
+$('btnNew').onclick = () => {
+  if(busy) return;
+  resetChat();
+  photo = null;
+  $('drop').textContent = 'Touche ici pour importer une photo';
+  $('oldPrompt').value = ''; $('changes').value = ''; $('editErr').textContent = '';
+  show('home');
+};
+
+$('send').onclick = sendFromInput;
+$('input').addEventListener('keydown', e => {
+  if(e.key === 'Enter' && !e.shiftKey && !('ontouchstart' in window)){
+    e.preventDefault(); sendFromInput();
+  }
+});
+$('input').addEventListener('input', () => {
+  const t = $('input'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 180) + 'px';
+});
+
+function sendFromInput(){
+  const v = $('input').value.trim();
+  if(!v || busy || blocked) return;
+  $('input').value = ''; $('input').style.height = 'auto';
+  sendUser([{ text: v }], { text: v }, false);
+}
+
+async function sendUser(parts, display, hidden){
+  if(busy) return;
+  history.push({ role: 'user', parts });
+  if(!hidden) addUserBubble(display);
+  busy = true; $('send').disabled = true;
+  const typing = document.createElement('div');
+  typing.className = 'typing'; typing.textContent = 'Studio ADN analyse…';
+  $('thread').appendChild(typing); scrollEnd();
+
+  try{
+    const reply = await callRelay();
+    typing.remove();
+    history.push({ role: 'model', parts: [{ text: reply }] });
+    addModelBubble(reply);
+  }catch(err){
+    typing.remove();
+    history.pop(); // la question n'a pas abouti : on la retire pour pouvoir renvoyer
+    blocked = true;
+    addError(err.message, () => { blocked = false; sendUser(parts, display, true); });
+  }finally{
+    busy = false; $('send').disabled = blocked;
+  }
+}
+
+async function callRelay(){
+  const body = JSON.stringify({
+    studio: STUDIO,
+    model: MODEL,
+    engine: 'aistudio',
+    contents: history
+  });
+  const waits = [0, 2000, 5000];
+  let last;
+  for(const w of waits){
+    if(w) await new Promise(r => setTimeout(r, w));
+    let res;
+    try{
+      res = await fetch(RELAY_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': store.get('adn_key') },
+        body
+      });
+    }catch(e){
+      last = new Error('Connexion impossible. Vérifie ta connexion internet.');
+      continue;
+    }
+    let data = null;
+    try{ data = await res.json(); }catch(e){}
+    if(res.ok){
+      const parts = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts || [];
+      const text = parts.filter(p => !p.thought && p.text).map(p => p.text).join('').trim();
+      if(text) return text;
+      last = new Error('Réponse vide. Réessaie.');
+      continue;
+    }
+    last = new Error(explain(res.status, data));
+    if(![429, 500, 502, 503].includes(res.status)) break;
+  }
+  throw last;
+}
+
+function explain(status, data){
+  const msg = (data && (data.error && (data.error.message || data.error))) || '';
+  const m = String(msg);
+  if(status === 400 && /api key|API_KEY/i.test(m)) return 'Ta clé API n\'est pas valide. Change-la avec le bouton « Clé API ».';
+  if(status === 401) return 'Clé API manquante. Ajoute-la avec le bouton « Clé API ».';
+  if(status === 403 && /Origine/.test(m)) return 'Ce studio n\'est pas autorisé sur ce relais.';
+  if(status === 403) return 'Accès refusé par Google. Vérifie ta clé avec le bouton « Clé API ».';
+  if(status === 429) return 'Limite gratuite atteinte pour le moment. Attends une minute puis réessaie.';
+  if(status === 404) return 'Studio ou modèle introuvable.';
+  if(status >= 500) return 'Le service est surchargé. Réessaie dans un instant.';
+  return m || 'Une erreur est survenue.';
+}
+
+/* ═════════ Affichage ═════════ */
+function addUserBubble(d){
+  const b = document.createElement('div');
+  b.className = 'msg user';
+  if(d.img){ const i = document.createElement('img'); i.src = d.img; i.alt = ''; b.appendChild(i); }
+  b.appendChild(document.createTextNode(d.text));
+  $('thread').appendChild(b); scrollEnd();
+}
+
+function addModelBubble(text){
+  const b = document.createElement('div');
+  b.className = 'msg model';
+  const chunks = text.split(/```[a-zA-Z]*\n?/);
+  chunks.forEach((chunk, i) => {
+    if(i % 2 === 1){
+      const box = document.createElement('div');
+      box.className = 'code';
+      const code = chunk.replace(/\n+$/, '');
+      box.textContent = code;
+      const c = document.createElement('button');
+      c.className = 'copy'; c.textContent = 'Copier';
+      c.onclick = () => copy(code, c);
+      box.appendChild(c);
+      b.appendChild(box);
+    }else if(chunk.trim()){
+      const span = document.createElement('span');
+      span.innerHTML = inline(chunk.replace(/^\n+|\n+$/g, ''));
+      b.appendChild(span);
+    }
+  });
+  $('thread').appendChild(b); scrollEnd();
+}
+
+function addError(message, retry){
+  const b = document.createElement('div');
+  b.className = 'msg model errbox';
+  b.appendChild(document.createTextNode(message + '\n'));
+  const r = document.createElement('button');
+  r.className = 'ghost'; r.textContent = 'Réessayer'; r.style.marginTop = '8px';
+  r.onclick = () => { b.remove(); retry(); };
+  b.appendChild(r);
+  $('thread').appendChild(b); scrollEnd();
+}
+
+function inline(s){
+  const esc = s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  return esc.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^#{1,4}\s*(.+)$/gm, '<b>$1</b>');
+}
+
+function copy(text, btn){
+  const done = () => { btn.textContent = 'Copié ✓'; setTimeout(() => btn.textContent = 'Copier', 1800); };
+  if(navigator.clipboard && window.isSecureContext){
+    navigator.clipboard.writeText(text).then(done, () => fallback());
+  }else fallback();
+  function fallback(){
+    const t = document.createElement('textarea');
+    t.value = text; t.setAttribute('readonly',''); t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.appendChild(t); t.select(); t.setSelectionRange(0, text.length);
+    try{ document.execCommand('copy'); done(); }catch(e){}
+    t.remove();
+  }
+}
+
+function scrollEnd(){ requestAnimationFrame(() => window.scrollTo(0, document.body.scrollHeight)); }
+
+/* Clé déjà enregistrée : on passe directement à l'accueil */
+if(store.get('adn_key')) show('intro');
+</script>
+</body>
+</html>
