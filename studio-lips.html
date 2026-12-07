@@ -2,8 +2,16 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Studio Lips 2 - S.IRL</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Studio Lips 2.0 - S.IRL</title>
+<meta name="theme-color" content="#0a0a0c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Studio Lips">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <script src="https://cdn.tailwindcss.com"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
@@ -917,7 +925,7 @@ function ModeSynthesizer({ footprints, selectedId, onSelectId, persistedText, on
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
-        <div className="lg:col-span-1 space-y-6">
+        <div className="lg:col-span-1 space-y-6 order-2 lg:order-1">
           <div className="space-y-4">
             <label className="block text-[10px] font-black text-gray-500 uppercase tracking-widest">SIGNATURES</label>
             <div className="flex flex-col gap-2 max-h-[200px] overflow-y-auto pr-2 custom-scrollbar">
@@ -997,7 +1005,7 @@ function ModeSynthesizer({ footprints, selectedId, onSelectId, persistedText, on
           )}
         </div>
 
-        <div className="lg:col-span-3 space-y-6">
+        <div className="lg:col-span-3 space-y-6 order-1 lg:order-2">
           <div className="space-y-4">
             <label className="block text-[10px] font-black text-gray-500 uppercase tracking-widest">SCRIPT</label>
             <div className="glass rounded-[2rem] p-6 border border-white/10 relative">
@@ -1142,6 +1150,53 @@ function LipsIllustration({ className }) {
 }
 
 /* =========================================================
+   INSTALLATION SUR TÉLÉPHONE (icône sur l'écran d'accueil)
+   ========================================================= */
+let deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstallPrompt = e; window.dispatchEvent(new Event('sl-installable')); });
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+function InstallButton() {
+  const [canPrompt, setCanPrompt] = useState(!!deferredInstallPrompt);
+  const [help, setHelp] = useState(false);
+  const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  useEffect(() => {
+    const on = () => setCanPrompt(true);
+    window.addEventListener('sl-installable', on);
+    return () => window.removeEventListener('sl-installable', on);
+  }, []);
+  if (isStandalone) return null;
+  const install = async () => {
+    if (deferredInstallPrompt) {
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice.catch(() => {});
+      deferredInstallPrompt = null;
+      setCanPrompt(false);
+    } else setHelp(h => !h);
+  };
+  return (
+    <div className="mt-6">
+      <button onClick={install} className="mx-auto flex items-center gap-2 px-6 py-3 rounded-full border border-pink-500/40 text-pink-300 text-[11px] font-black uppercase tracking-widest hover:bg-pink-600/20 transition-all">
+        <i className="fas fa-mobile-alt"></i> Installer l'appli sur mon téléphone
+      </button>
+      {help && !canPrompt && (
+        <div className="glass rounded-2xl p-4 mt-4 text-left text-xs text-gray-300 max-w-sm mx-auto space-y-2">
+          {isIOS ? (
+            <p><b>Sur iPhone (Safari) :</b> touche le bouton Partager <i className="fas fa-share-square mx-1"></i> en bas de l'écran, puis « Sur l'écran d'accueil ».</p>
+          ) : (
+            <p><b>Sur Android (Chrome) :</b> touche le menu <b>⋮</b> en haut à droite, puis « Installer l'application » ou « Ajouter à l'écran d'accueil ».</p>
+          )}
+          <p className="text-gray-500">L'icône Studio Lips apparaît ensuite sur ton téléphone, comme une vraie appli.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* =========================================================
    APP RACINE
    ========================================================= */
 function App() {
@@ -1243,7 +1298,7 @@ function App() {
         <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-pink-600/10 rounded-full blur-[120px]"></div>
         <div className="max-w-lg z-10">
           <LipsIllustration className="w-64 mx-auto mb-4" />
-          <h1 className="text-5xl md:text-6xl font-black tracking-tighter mb-3 bg-gradient-to-b from-white to-gray-500 bg-clip-text text-transparent uppercase italic">STUDIO LIPS</h1>
+          <h1 className="text-5xl md:text-6xl font-black tracking-tighter mb-3 bg-gradient-to-b from-white to-gray-500 bg-clip-text text-transparent uppercase italic pr-2">STUDIO LIPS <span className="text-pink-500">2.0</span></h1>
           <p className="text-base text-gray-300 font-medium leading-relaxed mb-8">Crée une voix sur mesure inspirée de ton timbre et de tes caractéristiques vocales, pour donner à ton alter ego une voix qui lui ressemble et qui porte un peu de toi.</p>
           <ol className="text-left text-sm text-gray-300 space-y-3 mb-8 glass rounded-3xl p-6">
             <li><span className="text-pink-400 font-black mr-2">1.</span>Ouvre <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" className="text-pink-400 underline">aistudio.google.com/apikey</a> et connecte-toi avec ton compte Google.</li>
@@ -1252,7 +1307,7 @@ function App() {
           </ol>
           <input type="password" value={keyInput} onChange={(e) => setKeyInput(e.target.value)} placeholder="AQ...." className="bg-white/5 border border-white/10 rounded-2xl px-6 py-4 w-full text-white font-bold outline-none focus:border-pink-500 text-center mb-6" />
           <button onClick={saveApiKey} className="w-full py-4 bg-pink-600 text-white rounded-2xl font-black uppercase text-xs tracking-widest shadow-xl shadow-pink-600/30">
-            JE CRÉE MON TIMBRE DE VOIX
+            VALIDER
           </button>
           <p className="text-[10px] text-gray-600 mt-4">La clé reste uniquement dans ce navigateur.</p>
         </div>
@@ -1267,12 +1322,12 @@ function App() {
         <div className="absolute bottom-[-10%] right-[-10%] w-[30%] h-[30%] bg-fuchsia-600/10 rounded-full blur-[100px]"></div>
         <div className="max-w-4xl z-10">
           <LipsIllustration className="w-full max-w-xl mx-auto mb-6" />
-          <h1 className="text-6xl md:text-8xl font-black tracking-tighter mb-4 bg-gradient-to-b from-white to-gray-500 bg-clip-text text-transparent uppercase italic">STUDIO LIPS</h1>
-          <p className="text-xl md:text-2xl text-white font-black uppercase tracking-widest mb-3">Transforme tes textes en voix off pleines d'émotion</p>
-          <p className="text-sm text-gray-500 font-bold mb-12">Enregistre-toi, l'IA crée une voix inspirée de la tienne et la fait jouer comme une actrice.</p>
+          <h1 className="text-5xl sm:text-6xl md:text-8xl font-black tracking-tighter mb-4 bg-gradient-to-b from-white to-gray-500 bg-clip-text text-transparent uppercase italic pr-2">STUDIO LIPS <span className="text-pink-500">2.0</span></h1>
+          <p className="text-lg md:text-xl text-gray-200 font-medium leading-relaxed max-w-2xl mx-auto mb-12">Enregistre ta voix, crée une voix inspirée de la tienne et donne vie à tes textes avec les émotions et les intonations d'une véritable actrice.</p>
           <button onClick={() => setView('app')} className="group relative px-14 py-6 font-bold text-white bg-pink-600 rounded-full shadow-2xl shadow-pink-600/40 hover:scale-105 active:scale-95 transition-all uppercase tracking-widest text-sm overflow-hidden">
-            <span className="relative z-10">COMMENCER L'EXPÉRIENCE</span>
+            <span className="relative z-10">JE CRÉE MON TIMBRE DE VOIX</span>
           </button>
+          <InstallButton />
           <button onClick={() => setView('setup')} className="block mx-auto mt-6 text-[10px] text-gray-600 hover:text-gray-400 uppercase font-bold tracking-widest">
             Changer de clé
           </button>
@@ -1283,19 +1338,19 @@ function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#0a0a0c]">
-      <header className="border-b border-white/5 py-4 px-6 md:px-12 flex items-center justify-between sticky top-0 glass z-50">
+      <header className="border-b border-white/5 py-3 px-3 sm:px-6 md:px-12 flex gap-2 items-center justify-between sticky top-0 glass z-50">
         <div className="flex items-center gap-3 cursor-pointer" onClick={() => setView('landing')}>
           <div className="w-8 h-8 bg-pink-600 rounded-lg flex items-center justify-center"><i className="fas fa-wave-square text-white text-xs"></i></div>
-          <h1 className="text-lg font-bold tracking-tight">STUDIO <span className="text-pink-500 italic">LIPS</span></h1>
+          <h1 className="text-lg font-bold tracking-tight hidden sm:block">STUDIO <span className="text-pink-500 italic">LIPS 2.0</span></h1>
         </div>
         <nav className="flex items-center gap-1 bg-white/5 p-1 rounded-full border border-white/5">
-          <button onClick={() => setActiveMode('extract')} className={`px-5 py-2 rounded-full text-[10px] font-black uppercase tracking-widest transition-all ${activeMode === 'extract' ? 'bg-pink-600 text-white' : 'text-gray-500'}`}>1. Capture</button>
-          <button onClick={() => setActiveMode('synthesize')} className={`px-5 py-2 rounded-full text-[10px] font-black uppercase tracking-widest transition-all ${activeMode === 'synthesize' ? 'bg-pink-600 text-white' : 'text-gray-500'}`}>2. Synthèse</button>
+          <button onClick={() => setActiveMode('extract')} className={`px-3 sm:px-5 py-2 rounded-full text-[10px] font-black uppercase tracking-wider sm:tracking-widest whitespace-nowrap transition-all ${activeMode === 'extract' ? 'bg-pink-600 text-white' : 'text-gray-500'}`}>1. Capture</button>
+          <button onClick={() => setActiveMode('synthesize')} className={`px-3 sm:px-5 py-2 rounded-full text-[10px] font-black uppercase tracking-wider sm:tracking-widest whitespace-nowrap transition-all ${activeMode === 'synthesize' ? 'bg-pink-600 text-white' : 'text-gray-500'}`}>2. Synthèse</button>
         </nav>
         <button onClick={clearAll} className="text-[10px] font-black text-gray-600 hover:text-red-500 transition-colors uppercase tracking-widest">Réinitialiser</button>
       </header>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-6 py-12">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12" style={{ paddingBottom: "calc(3rem + env(safe-area-inset-bottom))" }}>
         {activeMode === 'extract' ? (
           <ModeExtractor onFingerprintCreated={handleFingerprintCreated} apiKey={apiKey} />
         ) : (
@@ -1349,6 +1404,75 @@ function App() {
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(<App />);
+</script>
+<script>
+/* Studio IRL : acces reserve aux membres + suivi (Admin > Activite). A coller juste avant </body>. Remplace l'ancien bloc de suivi. */
+(function(){
+  var U='https://xhzcowaylsejztxfnfho.supabase.co',K='sb_publishable_bHuZIz4gwNrgFq8IPn0c9Q_9cHBXVRq';
+  var MEMBRES='https://studioirl.github.io/studio_irl/membres.html';
+  var NAME=(document.title||location.pathname.split('/').pop()||'studio').trim().slice(0,100);
+  var css=document.createElement('style');
+  css.textContent='body>*:not(#irlGate){visibility:hidden!important}'
+   +'#irlGate{position:fixed;inset:0;z-index:2147483647;background:#110d16;color:#f6eee3;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto}'
+   +'#irlGate .c{width:100%;max-width:400px;background:#1d1723;border:2px solid #382e44;border-radius:22px;overflow:hidden}'
+   +'#irlGate .k{height:22px;background:repeating-linear-gradient(115deg,#f6eee3 0 16px,#1b1520 16px 32px)}'
+   +'#irlGate .i{padding:24px}'
+   +'#irlGate h1{margin:0 0 6px;font-size:1.35rem}#irlGate p{margin:0 0 16px;color:#aa9eb0}'
+   +'#irlGate input{box-sizing:border-box;width:100%;font:inherit;color:#f6eee3;background:#271f31;border:2px solid #382e44;border-radius:14px;padding:12px 14px;margin:0 0 10px;outline:none}'
+   +'#irlGate input:focus{border-color:#ff9a3c}'
+   +'#irlGate button{width:100%;border:0;border-radius:999px;padding:13px;font:700 16px system-ui,sans-serif;color:#1b1520;background:linear-gradient(135deg,#ff9a3c,#ffc93c);cursor:pointer}'
+   +'#irlGate button:disabled{opacity:.6}'
+   +'#irlGate a{color:#f2b84b}#irlGate .s{margin-top:14px;font-size:.9rem;color:#aa9eb0;text-align:center}'
+   +'#irlGate .e{color:#ff8a8d;font-size:.92rem;min-height:1.2em;margin:4px 0 8px}';
+  document.head.appendChild(css);
+  var g=document.createElement('div');g.id='irlGate';
+  g.innerHTML='<div class="c"><div class="k"></div><div class="i" id="irlIn"><p>Chargement…</p></div></div>';
+  document.body.appendChild(g);
+  var box=g.querySelector('#irlIn'),sb=null;
+  function esc(t){var d=document.createElement('div');d.textContent=t;return d.innerHTML}
+  function open(){g.remove();css.remove();}
+  function screen(h){box.innerHTML=h}
+  function login(msg){
+    screen('<h1>🎬 Espace réservé aux membres</h1><p>Connecte-toi avec ton compte Studio IRL (le même que pour l’espace membres). Tu ne le fais qu’une fois.</p>'
+     +'<form id="irlF"><input type="email" id="irlE" placeholder="Ton email" autocomplete="email" required>'
+     +'<input type="password" id="irlP" placeholder="Ton mot de passe" autocomplete="current-password" required>'
+     +'<div class="e" id="irlM">'+(msg?esc(msg):'')+'</div><button type="submit" id="irlB">Entrer dans le studio</button></form>'
+     +'<div class="s">Pas encore de compte ou mot de passe oublié ?<br><a href="'+MEMBRES+'" target="_blank" rel="noopener">Va sur l’espace membres</a></div>');
+    document.getElementById('irlF').onsubmit=function(e){
+      e.preventDefault();var b=document.getElementById('irlB');b.disabled=true;
+      sb.auth.signInWithPassword({email:document.getElementById('irlE').value.trim(),password:document.getElementById('irlP').value}).then(function(r){
+        if(r.error){b.disabled=false;document.getElementById('irlM').textContent=/invalid/i.test(r.error.message)?'Email ou mot de passe incorrect.':/confirm/i.test(r.error.message)?'Confirme d’abord ton email depuis l’espace membres.':'Erreur : '+r.error.message;return}
+        check();
+      },function(){b.disabled=false;document.getElementById('irlM').textContent='Pas de connexion internet. Réessaie.';});
+    };
+  }
+  function refused(email){
+    screen('<h1>🔒 Accès pas encore ouvert</h1><p>Tu es connecté(e) avec <b>'+esc(email)+'</b>, mais cette adresse n’a pas encore accès aux studios. Ton accès sera ouvert après vérification de ton achat.</p>'
+     +'<button id="irlR">Réessayer</button><div class="s"><a href="#" id="irlO">Changer de compte</a></div>');
+    document.getElementById('irlR').onclick=check;
+    document.getElementById('irlO').onclick=function(e){e.preventDefault();sb.auth.signOut().then(function(){login()})};
+  }
+  function track(){
+    try{var t='studioirl_act_'+NAME;if(Date.now()-(+localStorage.getItem(t)||0)<18e5)return;localStorage.setItem(t,Date.now());}catch(e){}
+    sb.from('activity_log').insert({kind:'studio',name:NAME}).then(function(){},function(){});
+  }
+  function check(){
+    screen('<p>Vérification de ton accès…</p>');
+    sb.auth.getSession().then(function(r){
+      var s=r.data&&r.data.session;if(!s){login();return}
+      Promise.all([sb.rpc('is_vip'),sb.rpc('is_admin')]).then(function(a){
+        if(a[0].error&&a[1].error){screen('<h1>Connexion impossible</h1><p>Vérifie ta connexion internet.</p><button id="irlR">Réessayer</button>');document.getElementById('irlR').onclick=check;return}
+        if(a[0].data===true||a[1].data===true){open();if(a[1].data!==true)track();}
+        else refused(s.user.email);
+      });
+    },function(){login()});
+  }
+  var s=document.createElement('script');
+  s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.8/dist/umd/supabase.min.js';
+  s.onload=function(){try{sb=window.supabase.createClient(U,K,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});check();}catch(e){screen('<p>Erreur de chargement. Recharge la page.</p>')}};
+  s.onerror=function(){screen('<h1>Connexion impossible</h1><p>Vérifie ta connexion internet, puis recharge la page.</p>')};
+  document.head.appendChild(s);
+})();
 </script>
 </body>
 </html>
