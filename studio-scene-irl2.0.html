@@ -397,12 +397,13 @@ button, label { touch-action:manipulation; }
                     <button class="mode-btn active" id="modeAutoBtn" onclick="setMode('auto')">FLUX NATUREL</button>
                     <button class="mode-btn inactive" id="modeManualBtn" onclick="setMode('manual')">DIRECTION</button>
                     <button class="mode-btn inactive" id="modeMemoryBtn" onclick="setMode('memory')">MODE MEMORY</button>
+                    <button class="mode-btn inactive" id="modeAroundBtn" onclick="setMode('around')">AUTOUR</button>
                   </div>
                   <h2 class="seq-title">Ligne de Temps</h2>
                 </div>
                 <div id="memoryBanner" style="display:none;" class="memory-banner">
-                  <p class="memory-banner-label">RECONSTRUCTION CAUSALE</p>
-                  <p>L'image est une memoire deja en cours. Mode Memory remonte le temps et reconstruit la timeline invisible qui a conduit a cet instant.</p>
+                  <p class="memory-banner-label" id="memoryBannerLabel">RECONSTRUCTION CAUSALE</p>
+                  <p id="memoryBannerText">L'image est une memoire deja en cours. Mode Memory remonte le temps et reconstruit la timeline invisible qui a conduit a cet instant.</p>
                 </div>
                 <div>
                   <p class="format-label">Ecart de temps entre chaque scene</p>
@@ -494,6 +495,7 @@ var referenceImageFull = null;
 var referenceMime = 'image/jpeg';
 var analysisData = null;
 var currentMode = 'auto';
+var generatedMode = 'auto';
 var aspectRatio = '4:5';
 var timeGap = 'minutes';
 var sceneCount = 5;
@@ -611,8 +613,14 @@ async function textCall(parts, generationConfig) {
   return (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text) || '';
 }
 
+// Memorisation de la cle et du moteur sur cet appareil (stockage du navigateur)
+function storeGet(k) { try { return localStorage.getItem('studio_scene_' + k) || ''; } catch(e) { return ''; } }
+function storeSet(k, v) { try { localStorage.setItem('studio_scene_' + k, v); } catch(e) {} }
+
 function selectEngine(engine) {
   selectedEngine = engine;
+  storeSet('engine', engine);
+  document.getElementById('apiKeyInput').value = storeGet('key_' + engine);
   document.getElementById('btn-vertex').className = 'engine-btn' + (engine === 'vertex' ? ' active-vertex' : '');
   document.getElementById('btn-aistudio').className = 'engine-btn' + (engine === 'aistudio' ? ' active-aistudio' : '');
   document.getElementById('btn-kie').className = 'engine-btn' + (engine === 'kie' ? ' active-kie' : '');
@@ -625,6 +633,7 @@ function enterApp() {
   var errEl = document.getElementById('splash-error');
   if (!key) { errEl.textContent = 'Entrez votre cle API.'; errEl.style.display = 'block'; return; }
   if (selectedEngine === 'kie') { API_KEY_KIE = key; } else if (selectedEngine === 'aistudio') { API_KEY_AISTUDIO = key; } else { API_KEY_VERTEX = key; }
+  storeSet('key_' + selectedEngine, key);
   errEl.style.display = 'none';
   document.getElementById('splash').style.display = 'none';
   document.getElementById('app').classList.add('visible');
@@ -632,6 +641,8 @@ function enterApp() {
   document.getElementById('engineLabel').className = 'brand-engine' + (selectedEngine === 'kie' ? ' kie' : '');
 }
 document.getElementById('apiKeyInput').addEventListener('keydown', function(e) { if (e.key === 'Enter') enterApp(); });
+// Au chargement : retrouve le dernier moteur et sa cle
+(function() { var e = storeGet('engine'); selectEngine(e === 'kie' || e === 'aistudio' ? e : 'vertex'); })();
 
 function resetToSplash() {
   document.getElementById('splash').style.display = 'flex';
@@ -681,10 +692,14 @@ function setMode(mode) {
   document.getElementById('modeAutoBtn').className = 'mode-btn ' + (mode === 'auto' ? 'active' : 'inactive');
   document.getElementById('modeManualBtn').className = 'mode-btn ' + (mode === 'manual' ? 'active' : 'inactive');
   document.getElementById('modeMemoryBtn').className = 'mode-btn ' + (mode === 'memory' ? 'active' : 'inactive');
-  document.getElementById('manualTextarea').style.display = mode === 'manual' ? 'block' : 'none';
-  document.getElementById('sceneCountBlock').style.display = mode === 'memory' ? 'none' : 'block';
-  document.getElementById('memoryBanner').style.display = mode === 'memory' ? 'block' : 'none';
-  document.getElementById('genSeqLabel').textContent = mode === 'memory' ? 'RECONSTRUIRE LA TIMELINE' : 'DEPLOYER LA SEQUENCE VECUE';
+  document.getElementById('modeAroundBtn').className = 'mode-btn ' + (mode === 'around' ? 'active' : 'inactive');
+  document.getElementById('manualTextarea').style.display = mode === 'auto' ? 'none' : 'block';
+  document.getElementById('actionInput').placeholder = mode === 'memory' ? "Decrivez ce qui se passe sur l'image (ex : elle vient d'allumer la television). Optionnel." : mode === 'around' ? "Decrivez l'action autour de l'image. Optionnel." : "Decrivez l'evolution de la scene...";
+  document.getElementById('sceneCountBlock').style.display = (mode === 'memory' || mode === 'around') ? 'none' : 'block';
+  document.getElementById('memoryBanner').style.display = (mode === 'memory' || mode === 'around') ? 'block' : 'none';
+  document.getElementById('memoryBannerLabel').textContent = mode === 'around' ? 'AVANT ET APRES' : 'RECONSTRUCTION CAUSALE';
+  document.getElementById('memoryBannerText').textContent = mode === 'around' ? "L'image est le moment present. Les scenes d'avant reconstruisent ce qui l'a amenee, celles d'apres la prolongent, dans une seule suite." : "L'image est une memoire deja en cours. Mode Memory remonte le temps et reconstruit la timeline invisible qui a conduit a cet instant.";
+  document.getElementById('genSeqLabel').textContent = mode === 'memory' ? 'RECONSTRUIRE LA TIMELINE' : mode === 'around' ? 'CREER AVANT ET APRES' : 'DEPLOYER LA SEQUENCE VECUE';
   if (generatedPrompts.length > 0) renderStoryboard();
 }
 
@@ -694,6 +709,28 @@ function setAR(ar) {
     b.className = 'fmt-btn ' + (b.dataset.ar === ar ? 'active' : 'inactive');
   });
   if (generatedPrompts.length > 0) renderStoryboard();
+}
+
+function sideOf(p) { return (p && p.side) || 'apres'; }
+
+function offsetShort(k) {
+  return timeGap === 'secondes' ? (k * 10) + 's' : timeGap === 'heure' ? k + 'h' : (k * 3) + 'min';
+}
+
+function offsetLong(k) {
+  return timeGap === 'secondes' ? (k * 10) + ' secondes' : timeGap === 'heure' ? k + (k > 1 ? ' heures' : ' heure') : (k * 3) + ' minutes';
+}
+
+// Etiquette de temps exacte d une scene (T-15min avant l image source, T+3min apres) - vide hors modes Memory/Autour
+function timeLabelFor(i) {
+  if (generatedMode !== 'memory' && generatedMode !== 'around') return '';
+  var p = generatedPrompts[i], k = 0, j;
+  if (sideOf(p) === 'avant') {
+    for (j = i; j < generatedPrompts.length; j++) { if (sideOf(generatedPrompts[j]) === 'avant') k++; }
+    return 'T-' + offsetShort(k);
+  }
+  for (j = 0; j <= i; j++) { if (sideOf(generatedPrompts[j]) === 'apres') k++; }
+  return 'T+' + offsetShort(k);
 }
 
 function gapLabel() {
@@ -716,7 +753,10 @@ function updateScene(id, text) {
 // Une image a la fois pour que chaque scene s'appuie sur la voisine deja generee (Memory : de la plus recente a la plus ancienne)
 async function generateAll() {
   var queue = generatedPrompts.filter(function(p) { return String(p.scene).trim() && !generatedBlobUrls[p.id] && !generatingIds.has(p.id); }).map(function(p) { return p.id; });
-  if (currentMode === 'memory') queue.reverse();
+  var byId = {}; generatedPrompts.forEach(function(p) { byId[p.id] = p; });
+  var after = queue.filter(function(id) { return sideOf(byId[id]) === 'apres'; });
+  var before = queue.filter(function(id) { return sideOf(byId[id]) === 'avant'; }).reverse();
+  queue = after.concat(before);
   while (queue.length) { await renderPlan(queue.shift()); }
 }
 
@@ -729,8 +769,10 @@ function indexOfScene(id) {
 function getNeighborImage(id) {
   var idx = indexOfScene(id);
   if (idx < 0) return null;
-  var nIdx = currentMode === 'memory' ? idx + 1 : idx - 1;
+  var side = sideOf(generatedPrompts[idx]);
+  var nIdx = side === 'avant' ? idx + 1 : idx - 1;
   if (nIdx < 0 || nIdx >= generatedPrompts.length) return null;
+  if (sideOf(generatedPrompts[nIdx]) !== side) return null;
   return generatedBase64[generatedPrompts[nIdx].id] || null;
 }
 
@@ -761,7 +803,7 @@ function deleteScene(id) {
 function addScene(afterId) {
   var i = indexOfScene(afterId);
   if (i < 0) return;
-  generatedPrompts.splice(i + 1, 0, { id: String(Date.now()) + '-n' + Math.floor(Math.random() * 1000), scene: '' });
+  generatedPrompts.splice(i + 1, 0, { id: String(Date.now()) + '-n' + Math.floor(Math.random() * 1000), scene: '', side: sideOf(generatedPrompts[i]) });
   renderStoryboard();
 }
 
@@ -776,17 +818,18 @@ async function rewriteScene(id) {
   rewritingIds.add(id);
   renderStoryboard();
   hideAlert();
-  var isMemory = currentMode === 'memory';
-  var list = generatedPrompts.map(function(p, k) { return (k + 1) + '. ' + p.scene; }).join(' ');
+  var timeMode = generatedMode === 'memory' || generatedMode === 'around';
+  var tgt = timeLabelFor(idx);
+  var list = generatedPrompts.map(function(p, k) { var tl = timeLabelFor(k); return (k + 1) + '. ' + (tl ? '[' + tl + '] ' : '') + p.scene; }).join(' ');
   var prompt = 'REECRITURE D UNE SCENE. ' +
-    (isMemory ? 'Les scenes sont dans l ordre chronologique et menent a l image source (la derniere). ' : 'Les scenes se suivent dans l ordre et prolongent l image source. ') +
+    (timeMode ? 'Les scenes sont dans l ordre chronologique. T- = avant l image source, T+ = apres l image source (l image source elle-meme n est pas dans la liste). ' : 'Les scenes se suivent dans l ordre et prolongent l image source. ') +
     'CONTEXTE SOURCE : Lieu : ' + analysisData.environnement.lieu +
     '. Personnage : ' + analysisData.personnage.apparence +
     '. Objets presents : ' + (analysisData.personnage.objets_tenus.map(function(o){return o.objet;}).join(', ') || 'aucun') +
     '. SCENES : ' + list +
-    ' SCENE A REECRIRE : numero ' + (idx + 1) + '. ' +
+    ' SCENE A REECRIRE : numero ' + (idx + 1) + (tgt ? ' (' + tgt + ')' : '') + '. ' +
     (consigne.trim() ? 'CONSIGNE : ' + consigne.trim() + '.' : 'Propose une version differente de cette scene.') +
-    ' ECART DE TEMPS : chaque scene est separee de la suivante d environ ' + gapLabel() + '.' +
+    (timeMode ? ' ECART DE TEMPS : le pas entre deux scenes est de ' + offsetLong(1) + '. Respecte le moment indique (' + tgt + ').' : ' ECART DE TEMPS : chaque scene est separee de la suivante d environ ' + gapLabel() + '.') +
     ' REGLES : reste coherente avec les scenes avant et apres. Zero objet invente. Mouvement deja en cours.' +
     ' Reponds UNIQUEMENT en JSON : {"scene":"..."}';
   try {
@@ -855,7 +898,7 @@ async function handleGenerateSequence() {
   Object.values(generatedBlobUrls).forEach(function(u) { URL.revokeObjectURL(u); });
   generatedBlobUrls = {}; generatedBase64 = {};
   hideAlert();
-  var action = currentMode === 'manual' ? document.getElementById('actionInput').value.trim() : null;
+  var action = currentMode !== 'auto' ? document.getElementById('actionInput').value.trim() : null;
   var prompt;
   if (currentMode === 'memory') {
     prompt = 'MODE MEMORY - RECONSTRUCTION CAUSALE DE TIMELINE.' +
@@ -867,16 +910,33 @@ async function handleGenerateSequence() {
       '. Expression : ' + analysisData.personnage.expression_faciale +
       '. Objets : ' + analysisData.personnage.objets_tenus.map(function(o){return o.objet;}).join(', ') +
       '. Lumiere : ' + analysisData.lumiere.type + ', ' + analysisData.lumiere.direction +
-      '. MISSION : RECONSTRUIRE LES 5 MOMENTS QUI ONT CONDUIT A CET INSTANT.' +
-      ' ECART DE TEMPS : chaque moment est separe du suivant d environ ' + gapLabel() + '. Plus l ecart est grand, plus la difference entre deux moments doit etre visible (posture, objets, lumiere).' +
+      '. MISSION : RECONSTRUIRE LES MOMENTS QUI ONT CONDUIT A CET INSTANT.' +
+      (action ? ' ACTION QUI MENE A L IMAGE (donnee par l utilisateur) : ' + action + '. Les scenes doivent reconstruire exactement la demarche complete qui mene a cette action, etape par etape.' : '') +
+      ' ECART DE TEMPS EXACT : le pas entre deux scenes est de ' + offsetLong(1) + '. La derniere scene se passe ' + offsetLong(1) + ' avant l image finale, l avant-derniere ' + offsetLong(2) + ' avant, la suivante ' + offsetLong(3) + ' avant, et ainsi de suite (la scene qui est a k pas de la fin se passe k fois ' + offsetLong(1) + ' avant l image finale). Chaque scene doit etre coherente avec ce temps : plus on remonte, plus la posture, les objets et la lumiere different de l image finale. N ecris pas de duree dans le texte des scenes.' +
       ' REGLE 1 : Chaque objet visible dans l image finale doit avoir ete introduit dans un moment precedent. Aucun element sans transition logique.' +
       ' REGLE 2 : Memoire physique des objets : verre entame, chaise reculee, coussin deforme. Jamais places - toujours utilises naturellement.' +
       ' REGLE 3 : Corps en transition physique coherente. Poids realiste, appuis credibles.' +
       ' REGLE 4 : Traces d actions tres recentes visibles (fumee, mouvement, chaleur).' +
       ' REGLE 5 : Chaque action a une raison humaine credible. Rien pour l esthetique pure.' +
-      ' CHRONOLOGIE : remonte le temps par etapes logiques, de la plus ancienne a la plus recente, jusqu a quelques secondes avant l image.' +
+      ' CHRONOLOGIE : remonte le temps par etapes logiques, de la plus ancienne a la plus recente, jusqu a la derniere scene situee ' + offsetLong(1) + ' avant l image.' +
       ' NOMBRE DE SCENES : tu decides toi-meme du nombre de scenes necessaires (entre 3 et 8) selon la complexite de la situation. Chaque scene doit apporter une information causale nouvelle. Ne genere pas de scenes redondantes.' +
       ' Reponds UNIQUEMENT en JSON : {"scenes":["...","..."]}';
+  } else if (currentMode === 'around') {
+    prompt = 'MODE AUTOUR - SEQUENCE AVANT ET APRES L IMAGE SOURCE.' +
+      ' L image source est le moment present (T0). Tu crees une seule suite continue : des scenes AVANT qui menent a cet instant, et des scenes APRES qui le prolongent.' +
+      ' DONNEES DE L IMAGE SOURCE :' +
+      ' Lieu : ' + analysisData.environnement.lieu +
+      '. Personnage : ' + analysisData.personnage.apparence +
+      '. Posture actuelle : ' + analysisData.personnage.posture +
+      '. Expression : ' + analysisData.personnage.expression_faciale +
+      '. Objets : ' + analysisData.personnage.objets_tenus.map(function(o){return o.objet;}).join(', ') +
+      '. Lumiere : ' + analysisData.lumiere.type + ', ' + analysisData.lumiere.direction + '.' +
+      (action ? ' ACTION AUTOUR DE L IMAGE (donnee par l utilisateur) : ' + action + '. Les scenes avant menent a cette action, les scenes apres la prolongent.' : '') +
+      ' ECART DE TEMPS EXACT : le pas entre deux scenes est de ' + offsetLong(1) + '. Scenes AVANT : la derniere se passe ' + offsetLong(1) + ' avant l image source, l avant-derniere ' + offsetLong(2) + ' avant, la suivante ' + offsetLong(3) + ' avant, et ainsi de suite. Scenes APRES : la premiere se passe ' + offsetLong(1) + ' apres l image source, la suivante ' + offsetLong(2) + ' apres, et ainsi de suite. Chaque scene doit etre coherente avec ce temps. N ecris pas de duree dans le texte des scenes.' +
+      ' REGLES SCENES AVANT : chaque objet visible dans l image source doit avoir ete introduit dans une scene precedente. Objets utilises naturellement (verre entame, chaise reculee). Corps en transition physique coherente. Chaque action a une raison humaine credible.' +
+      ' REGLES SCENES APRES : progression logique a partir de l image source. Zero objet invente. Mouvement deja en cours. Pose statique INTERDITE.' +
+      ' NOMBRE DE SCENES : entre 2 et 4 scenes AVANT et entre 2 et 4 scenes APRES, selon la complexite. Chaque scene apporte une information nouvelle.' +
+      ' Reponds UNIQUEMENT en JSON : {"avant":["...","..."],"apres":["...","..."]} avec les scenes avant de la plus ancienne a la plus recente, et les scenes apres dans l ordre.';
   } else {
     prompt = 'ARC NARRATIF CINEMATOGRAPHIQUE.' +
       ' ACTION PRINCIPALE : ' + (action || 'Une sequence narrative complete commencant par l image source') +
@@ -895,14 +955,21 @@ async function handleGenerateSequence() {
     var m = clean.match(/\{[\s\S]*\}/);
     if (!m) throw new Error('JSON introuvable: ' + raw.slice(0, 200));
     var parsed = JSON.parse(m[0]);
-    var scenes = parsed.scenes || [];
+    var scenes = [];
+    if (currentMode === 'around') {
+      (parsed.avant || []).forEach(function(s) { scenes.push({ scene: s, side: 'avant' }); });
+      (parsed.apres || []).forEach(function(s) { scenes.push({ scene: s, side: 'apres' }); });
+    } else {
+      (parsed.scenes || []).forEach(function(s) { scenes.push({ scene: s, side: currentMode === 'memory' ? 'avant' : 'apres' }); });
+    }
     if (!scenes.length) throw new Error('Aucune scene generee.');
-    generatedPrompts = scenes.map(function(s, i) { return { id: String(Date.now()) + '-' + i, scene: s }; });
+    generatedPrompts = scenes.map(function(o, i) { return { id: String(Date.now()) + '-' + i, scene: o.scene, side: o.side }; });
+    generatedMode = currentMode;
     document.getElementById('generatingState').style.display = 'none';
     document.getElementById('storyboardArea').style.display = 'block';
-    document.getElementById('storyboardTitle').textContent = currentMode === 'memory' ? 'Timeline Invisible - Reconstruction Causale' : 'Storyboard Temporel';
+    document.getElementById('storyboardTitle').textContent = currentMode === 'memory' ? 'Timeline Invisible - Reconstruction Causale' : currentMode === 'around' ? 'Avant et Apres l Image Source' : 'Storyboard Temporel';
     renderStoryboard();
-    showSuccess(currentMode === 'memory' ? 'Timeline reconstruite.' : 'Storyboard genere !');
+    showSuccess(currentMode === 'memory' ? 'Timeline reconstruite.' : currentMode === 'around' ? 'Avant et apres crees.' : 'Storyboard genere !');
   } catch(err) {
     showAlert('error', 'Erreur storyboard : ' + err.message);
     document.getElementById('generatingState').style.display = 'none';
@@ -918,13 +985,12 @@ function getARClass() {
 function renderStoryboard() {
   var grid = document.getElementById('storyGrid');
   var arClass = getARClass();
-  var isMemory = currentMode === 'memory';
+  var isTime = generatedMode === 'memory' || generatedMode === 'around';
   grid.innerHTML = generatedPrompts.map(function(p, i) {
     var blobUrl = generatedBlobUrls[p.id];
     var loading = generatingIds.has(p.id);
-    var nLeft = generatedPrompts.length - i;
-    var label = isMemory ? ('T-' + (timeGap === 'secondes' ? (nLeft*10) + 's' : timeGap === 'heure' ? nLeft + 'h' : (nLeft*3) + 'min')) : ('Prise 0' + (i+1));
-    var genLabel = isMemory ? 'Reconstruire' : 'Generer le moment';
+    var label = isTime ? timeLabelFor(i) : ('Prise 0' + (i+1));
+    var genLabel = sideOf(p) === 'avant' ? 'Reconstruire' : 'Generer le moment';
     var imgHtml = '';
     if (blobUrl) {
       imgHtml = '<img src="' + blobUrl + '" alt="Instant ' + (i+1) + '">' +
@@ -936,7 +1002,7 @@ function renderStoryboard() {
     } else {
       imgHtml = '<button class="story-gen-btn" type="button" onclick="renderPlan(\'' + p.id + '\')"><div class="gen-circle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg></div><span class="gen-text">' + genLabel + '</span></button>';
     }
-    var footerBadge = isMemory ? '<span class="story-time-badge">' + label + '</span>' : '';
+    var footerBadge = isTime ? '<span class="story-time-badge">' + label + '</span>' : '';
     var rewriting = rewritingIds.has(p.id);
     var toolsHtml = '<div class="story-tools">' +
       '<button class="story-tool-btn" type="button" onclick="moveScene(\'' + p.id + '\',-1)"' + (i === 0 ? ' disabled' : '') + '>Monter</button>' +
@@ -954,7 +1020,7 @@ async function renderPlanVertex(id) {
   var item = null;
   for (var i = 0; i < generatedPrompts.length; i++) { if (generatedPrompts[i].id === id) { item = generatedPrompts[i]; break; } }
   if (!item) throw new Error('Scene introuvable.');
-  var isMemory = currentMode === 'memory';
+  var isMemory = sideOf(item) === 'avant';
   var instruction = isMemory
     ? 'PROTOCOLE MODE MEMORY - MOMENT PRECEDENT, RECONSTRUCTION CAUSALE.' +
       ' IMAGE FINALE DE REFERENCE : l image fournie represente l etat final, pas l etat a generer.' +
@@ -1028,7 +1094,7 @@ async function renderPlanKie(id) {
   var item = null;
   for (var i = 0; i < generatedPrompts.length; i++) { if (generatedPrompts[i].id === id) { item = generatedPrompts[i]; break; } }
   if (!item) throw new Error('Scene introuvable.');
-  var isMemory = currentMode === 'memory';
+  var isMemory = sideOf(item) === 'avant';
   var imageUrls = [];
   if (referenceImageFull) { try { imageUrls.push(await uploadImageToKie(referenceImageFull)); } catch(e) { console.warn(e); } }
   var neighbor = getNeighborImage(id);
