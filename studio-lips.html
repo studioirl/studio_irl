@@ -103,6 +103,26 @@ const VOCAL_ACTIONS = {
 
 const ALLOWED_VOCAL_ACTIONS = Object.keys(VOCAL_ACTIONS);
 
+
+// Langues proposées pour la voix (Gemini 3.8 TTS en gère plus de 130)
+const LANGUAGES = {
+  'fr-FR': { label: '🇫🇷 Français', native: 'French from France', sample: "Bonjour ! Voici ma nouvelle voix. <short pause> Je peux être douce et posée… ou pleine d'énergie, selon ce que tu as envie de raconter." },
+  'fr-CA': { label: '🇨🇦 Français (Québec)', native: 'Canadian French from Québec', sample: "Allô ! Voici ma nouvelle voix. <short pause> Je peux être douce et posée… ou pleine d'énergie, selon ce que tu as envie de raconter." },
+  'en-US': { label: '🇺🇸 Anglais (US)', native: 'American English', sample: "Hi! This is my new voice. <short pause> I can be soft and calm… or full of energy, depending on the story you want to tell." },
+  'en-GB': { label: '🇬🇧 Anglais (UK)', native: 'British English', sample: "Hello! This is my new voice. <short pause> I can be soft and calm… or full of energy, depending on the story you want to tell." },
+  'es-ES': { label: '🇪🇸 Espagnol', native: 'Spanish from Spain', sample: "¡Hola! Esta es mi nueva voz. <short pause> Puedo ser suave y tranquila… o llena de energía, según lo que quieras contar." },
+  'es-US': { label: '🌎 Espagnol (Amérique latine)', native: 'Latin American Spanish', sample: "¡Hola! Esta es mi nueva voz. <short pause> Puedo ser suave y tranquila… o llena de energía, según lo que quieras contar." },
+  'it-IT': { label: '🇮🇹 Italien', native: 'Italian', sample: "Ciao! Questa è la mia nuova voce. <short pause> Posso essere dolce e calma… o piena di energia, a seconda di ciò che vuoi raccontare." },
+  'de-DE': { label: '🇩🇪 Allemand', native: 'German', sample: "Hallo! Das ist meine neue Stimme. <short pause> Ich kann sanft und ruhig sein… oder voller Energie, je nachdem, was du erzählen möchtest." },
+  'pt-BR': { label: '🇧🇷 Portugais (Brésil)', native: 'Brazilian Portuguese', sample: "Olá! Esta é a minha nova voz. <short pause> Posso ser suave e calma… ou cheia de energia, dependendo do que você quer contar." },
+  'pt-PT': { label: '🇵🇹 Portugais (Portugal)', native: 'European Portuguese', sample: "Olá! Esta é a minha nova voz. <short pause> Posso ser suave e calma… ou cheia de energia, conforme o que queres contar." },
+  'nl-NL': { label: '🇳🇱 Néerlandais', native: 'Dutch', sample: "Hallo! Dit is mijn nieuwe stem. <short pause> Ik kan zacht en rustig zijn… of vol energie, afhankelijk van wat je wilt vertellen." },
+  'ar-EG': { label: '🇪🇬 Arabe', native: 'Arabic', sample: "مرحبًا! هذا هو صوتي الجديد. <short pause> يمكنني أن أكون هادئة ولطيفة… أو مليئة بالطاقة، حسب ما تريد أن تحكي." },
+  'ja-JP': { label: '🇯🇵 Japonais', native: 'Japanese', sample: "こんにちは！これが私の新しい声です。<short pause> 話したい内容に合わせて、やさしく落ち着いた声にも、元気いっぱいの声にもなれます。" }
+};
+const DEFAULT_LANG = 'fr-FR';
+function langInfo(code) { return LANGUAGES[code] || LANGUAGES[DEFAULT_LANG]; }
+
 const TEMPO_STYLE = { lent: 'slow pace', normal: '', rapide: 'fast pace' };
 
 // Les 30 voix officielles Gemini
@@ -441,7 +461,9 @@ MATURITÉ : âge perçu.
 ACCENT : accent régional ou étranger éventuel.
 RYTHME : débit, façon de respirer, attaque des phrases.
 
-voiceDesignPrompt : en ANGLAIS, 2 phrases maximum, décris UNIQUEMENT les traits permanents de cette voix pour la recréer (âge approximatif, genre, hauteur, timbre, texture, résonance, accent, débit naturel). Exemple : "A French woman in her early 30s with a low, slightly husky voice, warm chest resonance, soft breathy edges and a relaxed, unhurried delivery. Native Parisian French accent." Pas d'émotion passagère, pas de nom.
+voiceDesignPrompt : en FRANÇAIS, 2 phrases maximum, décris UNIQUEMENT les traits permanents de cette voix pour la recréer (âge approximatif, genre, hauteur, timbre, texture, résonance, accent, débit naturel). Exemple : "Une femme d'une trentaine d'années, voix plutôt grave et légèrement voilée, résonance chaude dans la poitrine, attaques douces et un peu soufflées, débit posé et détendu." Pas d'émotion passagère, pas de nom, et NE mentionne NI la nationalité, NI la langue, NI l'accent (la langue de la voix est choisie à part).
+
+Tous les autres textes (summary, textureDetail, accent) sont aussi en FRANÇAIS.
 
 voiceName : choisis parmi les voix prédéfinies celle qui s'en rapproche le plus (voix de secours).
 
@@ -478,7 +500,9 @@ Renvoie uniquement du JSON strict.` }
 }
 
 // Crée une voix sur mesure à partir d'une description (pas un clonage : une voix "inspirée" de la tienne)
-async function designVoice({ name, gender, description }, apiKey) {
+async function designVoice({ name, gender, description, lang }, apiKey) {
+  const L = langInfo(lang);
+  const code = LANGUAGES[lang] ? lang : DEFAULT_LANG;
   const data = await geminiFetch('voices', {
     store: true,
     voice: {
@@ -486,14 +510,21 @@ async function designVoice({ name, gender, description }, apiKey) {
       type: 'prompted',
       display_name: (name || 'Studio Lips').slice(0, 60),
       gender: gender === 'masculin' ? 'male' : 'female',
-      language_code: 'fr-FR',
-      prompted: { input: description }
+      language_code: code,
+      prompted: { input: `${description} Native speaker of ${L.native}: speaks it naturally with a native accent.` }
     }
   }, apiKey);
   const id = data.id || data.voice?.id || (data.name || '').split('/').pop();
   if (!id) throw new Error("Google n'a pas renvoyé d'identifiant de voix.");
   const sample = data.sample_audio || data.sampleAudio || data.voice?.sample_audio;
-  return { id, sampleBase64: sample?.data || null, sampleMime: sample?.mime_type || sample?.mimeType || 'audio/wav' };
+  let sampleBase64 = sample?.data || null, sampleMime = sample?.mime_type || sample?.mimeType || 'audio/wav';
+  // Extrait d'écoute dit dans la langue choisie, avec la nouvelle voix
+  try {
+    const pcm = await ttsCall([{ type: 'text', text: L.sample, annotations: [{ type: 'speech_metadata', style: 'natural, warm' }] }], id, apiKey);
+    sampleBase64 = await blobToBase64(createWavBlob(pcm, 24000));
+    sampleMime = 'audio/wav';
+  } catch (e) { console.warn("Extrait dans la langue choisie impossible, extrait Google utilisé", e); }
+  return { id, sampleBase64, sampleMime };
 }
 
 async function planSpeech(text, impactTarget, category, apiKey) {
@@ -509,7 +540,7 @@ Pour chaque segment :
 - text : le texte EXACT du script, sans rien ajouter ni enlever.
 - vocal_action : l'action vocale la plus juste (ou "none").
 - speech_tempo : lent, normal ou rapide.
-- nuance : en ANGLAIS, 3 à 8 mots qui décrivent l'émotion précise de cette phrase (ex: "quietly hurt, almost a whisper", "building confidence"). Fais évoluer l'émotion d'une phrase à l'autre pour créer un vrai arc, comme une actrice.
+- nuance : en FRANÇAIS, 3 à 8 mots qui décrivent l'émotion précise de cette phrase (ex : "blessée en silence, presque un murmure", "la confiance qui monte"). Fais évoluer l'émotion d'une phrase à l'autre pour créer un vrai arc, comme une actrice.
 
 Renvoie uniquement du JSON.` }]
     }],
@@ -644,6 +675,8 @@ async function synthesizeSpeech(plan, voice, customEmotion, impactTarget, apiKey
    COMPOSANT: ModeExtractor
    ========================================================= */
 function ModeExtractor({ onFingerprintCreated, apiKey }) {
+  const [lang, setLang] = useState(localStorage.getItem('studiolips_lang') || DEFAULT_LANG);
+  const changeLang = (v) => { setLang(v); localStorage.setItem('studiolips_lang', v); setDesigned(null); };
   const [isRecording, setIsRecording] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isDesigning, setIsDesigning] = useState(false);
@@ -730,7 +763,7 @@ function ModeExtractor({ onFingerprintCreated, apiKey }) {
     setIsDesigning(true);
     setError(null);
     try {
-      const v = await designVoice({ name: customName, gender: tempAnalysis.gender, description: description.trim() }, apiKey);
+      const v = await designVoice({ name: customName, gender: tempAnalysis.gender, description: description.trim(), lang }, apiKey);
       setDesigned(v);
       if (v.sampleBase64) {
         if (!previewRef.current) previewRef.current = new Audio();
@@ -758,6 +791,7 @@ function ModeExtractor({ onFingerprintCreated, apiKey }) {
         timestamp: Date.now(),
         ...tempAnalysis,
         voiceDesignPrompt: description.trim(),
+        languageCode: lang,
         designedVoiceId: designed?.id || null,
         designedSampleBase64: designed?.sampleBase64 || null,
         inflexion: EMOTION_MAP[tempAnalysis.emotion || 'neutre'].sub[0],
@@ -770,8 +804,19 @@ function ModeExtractor({ onFingerprintCreated, apiKey }) {
     } catch (e) { setError("Stockage plein. Supprime d'anciennes signatures."); }
   };
 
+  const langSelect = (
+    <div className="glass rounded-2xl px-5 py-4 flex flex-col sm:flex-row sm:items-center gap-3 border border-white/5">
+      <label className="text-[10px] font-black text-pink-400 uppercase tracking-widest shrink-0"><i className="fas fa-globe mr-2"></i>Langue de ta voix</label>
+      <select value={lang} onChange={(e) => changeLang(e.target.value)} className="flex-1 bg-white/5 border border-white/10 rounded-xl px-3 py-2 font-bold text-white outline-none cursor-pointer">
+        {Object.entries(LANGUAGES).map(([code, l]) => <option key={code} value={code} className="bg-[#0a0a0c]">{l.label}</option>)}
+      </select>
+      <span className="text-[10px] text-gray-500">La voix créée parlera cette langue avec un accent natif.</span>
+    </div>
+  );
+
   return (
     <div className="flex flex-col gap-6 w-full">
+      {langSelect}
       {error && (
         <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-2xl text-red-400 text-sm text-center font-bold break-words">
           <i className="fas fa-exclamation-triangle mr-2"></i>{error}
@@ -831,7 +876,7 @@ function ModeExtractor({ onFingerprintCreated, apiKey }) {
 
           <div>
             <label className="text-[10px] font-black text-pink-400 uppercase tracking-widest block mb-2 italic">Portrait de ta voix (modifiable)</label>
-            <p className="text-[10px] text-gray-500 mb-3">C'est cette description qui sert à fabriquer ta voix. Elle est en anglais car le moteur la comprend mieux. Tu peux la retoucher (ex : « a bit huskier », « deeper », « slower »), puis recréer la voix.</p>
+            <p className="text-[10px] text-gray-500 mb-3">C'est cette description qui sert à fabriquer ta voix. Tu peux la retoucher (ex : « un peu plus voilée », « plus grave », « débit plus lent »), puis recréer la voix.</p>
             <textarea value={description} onChange={(e) => setDescription(e.target.value)} className="w-full h-28 bg-white/5 border border-white/10 rounded-2xl p-4 text-sm text-gray-200 outline-none focus:border-pink-500 resize-none" />
           </div>
 
@@ -844,7 +889,7 @@ function ModeExtractor({ onFingerprintCreated, apiKey }) {
                 <i className="fas fa-play"></i> Réécouter
               </button>
             )}
-            <button onClick={saveSignature} className="flex-1 py-5 bg-pink-600 text-white rounded-[2rem] font-black uppercase text-xs tracking-widest shadow-2xl shadow-pink-600/40 hover:scale-[1.02] active:scale-95 transition-all">
+            <button onClick={saveSignature} className="flex-1 py-5 px-4 bg-pink-600 text-white rounded-[2rem] font-black uppercase text-[10px] sm:text-xs tracking-wider sm:tracking-widest shadow-2xl shadow-pink-600/40 hover:scale-[1.02] active:scale-95 transition-all">
               {designed ? 'Garder cette voix' : `Enregistrer (voix proche : ${tempAnalysis.voiceName})`}
             </button>
           </div>
@@ -896,12 +941,12 @@ function ModeSynthesizer({ footprints, selectedId, onSelectId, persistedText, on
     if (!selectedFootprint) return;
     const fp = selectedFootprint;
     const description = fp.voiceDesignPrompt ||
-      `A ${fp.maturity || 'adult'} French ${fp.gender === 'masculin' ? 'man' : 'woman'} with a ${fp.pitch === 'grave' ? 'low' : fp.pitch === 'aiguë' ? 'high' : 'medium'}-pitched voice. Texture: ${fp.textureDetail || fp.texture || 'natural'}. Native French accent.`;
+      `Une voix ${fp.gender === 'masculin' ? "d'homme" : 'de femme'} française, ${fp.maturity || 'adulte'}, hauteur ${fp.pitch || 'médium'}. Texture : ${fp.textureDetail || fp.texture || 'naturelle'}. Accent français natif.`;
     setIsDesigning(true);
     setError(null);
     try {
-      const v = await designVoice({ name: fp.name, gender: fp.gender, description }, apiKey);
-      await onUpdateFootprint({ ...fp, voiceDesignPrompt: description, designedVoiceId: v.id, designedSampleBase64: v.sampleBase64 });
+      const v = await designVoice({ name: fp.name, gender: fp.gender, description, lang: fp.languageCode || localStorage.getItem('studiolips_lang') || DEFAULT_LANG }, apiKey);
+      await onUpdateFootprint({ ...fp, voiceDesignPrompt: description, languageCode: fp.languageCode || localStorage.getItem('studiolips_lang') || DEFAULT_LANG, designedVoiceId: v.id, designedSampleBase64: v.sampleBase64 });
       setVoiceChoice('designed');
     } catch (err) { setError(`Création de la voix impossible : ${err.message}`); }
     finally { setIsDesigning(false); }
@@ -1140,7 +1185,7 @@ function ModeSynthesizer({ footprints, selectedId, onSelectId, persistedText, on
                     </div>
                     <div className="flex items-center gap-3">
                       <i className="fas fa-theater-masks text-[10px] text-pink-500"></i>
-                      <input value={segment.nuance || ''} onChange={(e) => handleUpdateNuance(idx, e.target.value)} placeholder="Émotion de cette phrase (ex : quietly hurt, almost a whisper)" className="flex-1 bg-white/5 border border-white/5 rounded-lg px-3 py-2 text-[10px] text-gray-300 outline-none focus:border-pink-500" />
+                      <input value={segment.nuance || ''} onChange={(e) => handleUpdateNuance(idx, e.target.value)} placeholder="Émotion de cette phrase (ex : blessée en silence, presque un murmure)" className="flex-1 bg-white/5 border border-white/5 rounded-lg px-3 py-2 text-[10px] text-gray-300 outline-none focus:border-pink-500" />
                     </div>
                   </div>
                 ))}
@@ -1487,7 +1532,7 @@ function App() {
                     <button onClick={(e) => deleteFootprint(fp.id, e)} className="text-gray-700 hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100"><i className="fas fa-times text-sm"></i></button>
                   </div>
                   <h4 className="font-black text-sm text-white truncate italic uppercase">{fp.name}</h4>
-                  <p className="text-[9px] text-gray-500 uppercase font-bold mt-1">{fp.gender} • {fp.pitch}</p>
+                  <p className="text-[9px] text-gray-500 uppercase font-bold mt-1">{fp.gender} • {fp.pitch} • {langInfo(fp.languageCode).label}</p>
                 </div>
               ))}
             </div>
