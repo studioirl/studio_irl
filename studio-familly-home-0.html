@@ -659,6 +659,7 @@ function showModeGrid() {
         </div>
         <label style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.2em;color:var(--text3);display:block;margin-bottom:6px">Description additionnelle</label>
         <textarea class="s-textarea" id="freeText" placeholder="Ambiance, détails supplémentaires..." rows="3" oninput="state.freeText=this.value"></textarea>
+        <div id="extraPhotosBox" style="margin:2px 0 12px"></div>
         <div id="chaosEmotionsBlock" style="display:none;margin-bottom:12px"><div style="background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.25);border-radius:16px;padding:16px"><div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.2em;color:#f87171;margin-bottom:12px">⚡ Émotions — Mode Chaos</div><label style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.15em;color:var(--text3);display:block;margin-bottom:6px">Émotion Adulte *</label><select class="s-select" id="chaosEmotionAdult" onchange="state.chaosEmotionAdult=this.value"><option value="">Sélectionner...</option><option value="fatigue">Fatigue</option><option value="épuisement">Épuisement</option><option value="frustration">Frustration</option><option value="agacement">Agacement</option><option value="surcharge mentale">Surcharge mentale</option><option value="stress">Stress</option><option value="lassitude">Lassitude</option><option value="résignation">Résignation</option><option value="débordement émotionnel">Débordement émotionnel</option></select><div id="chaosChildEmotion" style="display:none"><label style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.15em;color:var(--text3);display:block;margin-bottom:6px">Émotion Enfant</label><select class="s-select" id="chaosEmotionChild" onchange="state.chaosEmotionChild=this.value"><option value="">Sélectionner...</option><option value="excitation">Excitation</option><option value="agitation">Agitation</option><option value="frustration">Frustration</option><option value="colère">Colère</option><option value="pleurs">Pleurs</option><option value="énervement">Énervement</option><option value="euphorie">Euphorie</option></select></div><div id="chaosBabyEmotion" style="display:none"><label style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.15em;color:var(--text3);display:block;margin-bottom:6px">Émotion Bébé</label><select class="s-select" id="chaosEmotionBaby" onchange="state.chaosEmotionBaby=this.value"><option value="">Sélectionner...</option><option value="pleurs">Pleurs</option><option value="agitation">Agitation</option><option value="inconfort">Inconfort</option><option value="fatigue">Fatigue</option><option value="surstimulation">Surstimulation</option></select></div></div></div>
         <button type="button" id="kwBtn" onclick="sfhKwToggle()" style="width:100%;margin-top:12px;padding:12px;border-radius:14px;border:1px solid rgba(255,255,255,0.15);background:transparent;color:var(--text2);font-size:12px;font-weight:700;cursor:pointer">⬜ Mots-clés réalisme : désactivés</button>
         <div style="font-size:10px;color:var(--text3);margin-top:4px;text-align:center">Ajoute à la fin du prompt : « Plan rapproché, prise sur le vif, photo imparfaite, capturée sur le moment. Photo iPhone prise sur le vif, non retouchée, directement de la pellicule. Lumière naturelle, léger grain, couleurs naturelles, cadrage spontané un peu imparfait, peau avec ses vraies textures. »</div>
@@ -715,7 +716,7 @@ const state = {
   apiKey:'',appMode:'IDLE',energy:'calm',
   mainAvatar:'',names:{},partner:'',children:[],childCount:0,isBabyPresent:false,babyAgeInMonths:6,guests:[],guestCount:0,pets:[],petCount:0,
   room:null,roomSubtype:'',roomImg:'',
-  action:'',cameraAngle:'face',season:'spring',weather:'sunny',dayMoment:'matin',aspectRatio:'9:16',freeText:'',
+  action:'',cameraAngle:'face',season:'spring',weather:'sunny',dayMoment:'matin',aspectRatio:'9:16',freeText:'',extraPhotos:[],
   whatsapp:false,menage:false,portage:false,interphone:false,dressing:false,bbq:false,poussette:false,miroir:false,cheminee:false,tondeuse:false,piscine:false,
   piscineAction:'',piscineBrassard:'oui',piscineKidsAges:[],
   whatsappContact:'',whatsappCallType:'video',babyRef:'',carrierImg:'',bbqRef:'',strollerRef:'',strollerBaby:'',
@@ -1097,6 +1098,7 @@ async function generate(){
       showResult(result,selectedEngine);
       if(window.sfhAfterSingle)await window.sfhAfterSingle(result);
     }
+    if((state.extraPhotos||[]).length){state.extraPhotos=[];sfhExtraRender();}
   }catch(e){showError(e.message||'Erreur de génération.');}
   finally{setLoading(false);}
 }
@@ -1150,6 +1152,7 @@ async function callVertex(actionOverride,isFinalStep){
   if(state.dressing){state.dressingOutfits.forEach(o=>{if(o.source==='image'&&o.image){parts.push({text:`TENUE POUR ${o.label.toUpperCase()} :`});parts.push(makeImagePart(o.image));}(o.pieces||[]).forEach(pc=>{if(pc.image){parts.push({text:`${pc.catLabel} POUR ${o.label.toUpperCase()} :`});parts.push(makeImagePart(pc.image));}});});}
   try{const _sh=window.ARM&&ARM.shelf();if(_sh&&_sh.imgs.length){parts.push({text:'VÊTEMENTS À RANGER DANS LE DRESSING (photos de référence) :'});_sh.imgs.forEach(x=>parts.push(makeImagePart(x.image)));}}catch(_){}
   if(sfhCarOn()){parts.push({text:'VOITURE DE RÉFÉRENCE :'});parts.push(makeImagePart(state.carImg));}
+  sfhExtraList().forEach((x,i)=>{parts.push({text:'OBJET AJOUTÉ À LA SCÈNE '+(i+1)+(x.label?' ('+x.label+')':'')+' :'});parts.push(makeImagePart(x.img));});
   if(state.dishImg){parts.push({text:'PHOTO DE RÉFÉRENCE DU PLAT :'});parts.push(makeImagePart(state.dishImg));}
   }
 
@@ -1194,6 +1197,25 @@ function sfhKwOn(){try{return localStorage.getItem('sfh_kw_v1')==='1';}catch(e){
 function sfhKwToggle(){const on=!sfhKwOn();try{localStorage.setItem('sfh_kw_v1',on?'1':'0');}catch(e){}sfhKwPaint();}
 function sfhKwPaint(){const b=document.getElementById('kwBtn');if(!b)return;const on=sfhKwOn();b.textContent=(on?'✅ Mots-clés réalisme : ACTIVÉS':'⬜ Mots-clés réalisme : désactivés');b.style.background=on?'rgba(143,191,138,0.18)':'transparent';b.style.borderColor=on?'#8FBF8A':'rgba(255,255,255,0.15)';b.style.color=on?'#8FBF8A':'var(--text2)';}
 function sfhKw(){return (sfhKwOn()&&!window.__sfhNoKw)?'\n'+SFH_KW:'';}
+function sfhShrinkFile(file,max,q){return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',q));};im.onerror=rej;im.src=fr.result;};fr.onerror=rej;fr.readAsDataURL(file);});}
+function sfhExtraRender(){
+  const box=document.getElementById('extraPhotosBox');if(!box)return;
+  const L=state.extraPhotos||[];
+  let h=`<label style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.2em;color:var(--text3);display:block;margin-bottom:6px">📎 Photos ajoutées à la scène (${L.length}/3)</label><div style="font-size:10px;color:var(--text3);margin-bottom:8px;line-height:1.5">Ajoute la photo d'un objet, d'un plat, d'un gâteau… Il apparaît tel quel dans la scène. Elles se vident après chaque génération.</div>`;
+  L.forEach((x,i)=>{h+=`<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><img src="${x.img}" style="width:56px;height:56px;border-radius:10px;object-fit:cover;flex:none"><input type="text" class="s-select" style="margin:0;flex:1" placeholder="C'est quoi ? (ex : mon gâteau préféré)" value="${String(x.label||'').replace(/"/g,'&quot;')}" oninput="state.extraPhotos[${i}].label=this.value"><button type="button" onclick="sfhExtraDel(${i})" style="flex:none;width:34px;height:34px;border-radius:10px;border:1px solid rgba(255,255,255,0.2);background:transparent;color:var(--text);cursor:pointer">✕</button></div>`;});
+  if(L.length<3)h+=`<label style="display:block;text-align:center;padding:11px;border-radius:12px;border:1px dashed rgba(255,255,255,0.3);color:var(--text2);font-size:12px;font-weight:700;cursor:pointer">＋ Ajouter une photo<input type="file" accept="image/*" multiple style="display:none" onchange="sfhExtraAdd(this)"></label>`;
+  box.innerHTML=h;
+}
+async function sfhExtraAdd(inp){
+  const files=Array.from(inp.files||[]);inp.value='';
+  for(const f of files){if((state.extraPhotos||[]).length>=3)break;try{const img=await sfhShrinkFile(f,1600,.9);state.extraPhotos.push({img,label:''});}catch(_){showError('Cette photo n\'a pas pu être lue.');}}
+  sfhExtraRender();
+}
+function sfhExtraDel(i){state.extraPhotos.splice(i,1);sfhExtraRender();}
+function sfhExtraList(){return (state.extraPhotos||[]).filter(x=>x&&x.img).slice(0,3);}
+function sfhExtraFR(){const L=sfhExtraList();if(!L.length)return '';return 'OBJETS AJOUTÉS À LA SCÈNE (photos de référence jointes) : '+L.map((x,i)=>'objet '+(i+1)+(x.label?' ('+x.label+')':'')).join(', ')+'. Chaque objet est exactement celui de sa photo (même aspect, mêmes couleurs) et apparaît dans la scène, dans l\'action décrite.';}
+function sfhExtraEN(){const L=sfhExtraList();if(!L.length)return '';return 'Objects added to the scene (reference photos provided): '+L.map((x,i)=>'object '+(i+1)+(x.label?' ('+x.label+')':'')).join(', ')+'. Each object is exactly the one in its photo (same look, same colors) and appears in the scene, within the described action.';}
+document.addEventListener('DOMContentLoaded',sfhExtraRender);setTimeout(sfhExtraRender,300);
 function sfhCarOn(){return !!(state.room&&state.room.key==='garage_voiture'&&state.carImg);}
 function sfhDriveOn(){return !!((state.room&&state.room.key==='garage_voiture')||/voiture|conduire|volant|passager|véhicule|vehicule|\bcar\b|driv/i.test(String(state.action||'')));}
 const SFH_BELT_FR="CEINTURE DE SÉCURITÉ (obligatoire) : le conducteur et tous les passagers assis dans un véhicule portent toujours leur ceinture de sécurité attachée, bien visible en travers du corps.";
@@ -1224,6 +1246,7 @@ async function callKie(actionOverride,isFinalStep){
   }
   try{if(window.KIT)for(const im of KIT.collect().imgs){if(imageUrls.length>=8)break;try{imageUrls.push(await uploadImageToKie(im.data));}catch(_){}}}catch(_){}
   if(!_c&&sfhCarOn()){try{imageUrls.push(await uploadImageToKie(state.carImg));}catch(_){}}
+  if(!_c){for(const x of sfhExtraList()){if(imageUrls.length>=10)break;try{imageUrls.push(await uploadImageToKie(x.img));}catch(_){}}}
   if(state.dressing){const dimgs=[];state.dressingOutfits.forEach(o=>{if(o.source==='image'&&o.image)dimgs.push(o.image);(o.pieces||[]).forEach(pc=>{if(pc.image)dimgs.push(pc.image);});});for(const di of dimgs){if(imageUrls.length>=8)break;try{imageUrls.push(await uploadImageToKie(di));}catch(_){}}}
   }
   if(!_c){try{const _sh=window.ARM&&ARM.shelf();if(_sh)for(const x of _sh.imgs){if(imageUrls.length>=10)break;try{imageUrls.push(await uploadImageToKie(x.image));}catch(_){}}}catch(_){}}
@@ -1370,6 +1393,7 @@ function buildKiePrompt(actionOverride,isFinalStep){
   if(state.tondeuse)p.push('Lawnmower scene, mowing the lawn (reference photo provided).');
   if(sfhCarOn())p.push('The car in the scene is exactly the one in the reference photo (same model, color and shape).');
   if(sfhDriveOn())p.push(SFH_BELT_EN);
+  {const e=sfhExtraEN();if(e)p.push(e);}
   if(state.piscine){
     p.push('POOL MODE: Private outdoor pool, crystal-clear turquoise water, golden summer light, white/travertine poolside. Water reflections on bodies and floor, wet glistening skin in sun.');
     if(state.piscineAction)p.push('Pool action: '+state.piscineAction+'.');
@@ -1439,6 +1463,7 @@ function buildPrompt(actionOverride,isFinalStep){
   if(state.tondeuse)p.push('MODE TONDEUSE ACTIF : Tondeuse identique à la photo de référence. Tonte de pelouse en cours.');
   if(sfhCarOn())p.push('VOITURE : la voiture de la scène est exactement celle de la photo de référence jointe (même modèle, même couleur, même forme).');
   if(sfhDriveOn())p.push(SFH_BELT_FR);
+  {const e=sfhExtraFR();if(e)p.push(e);}
   if(state.piscine)p.push(buildPiscinePromptPart());
   if(state.energy==='chaos'){p.push('CHAOS : '+chaosRule(false));if(state.chaosEmotionAdult)p.push('EMOTION ADULTE : '+state.chaosEmotionAdult+' — visible sur le visage.');if(state.chaosEmotionChild)p.push('EMOTION ENFANT : '+state.chaosEmotionChild);if(state.chaosEmotionBaby)p.push('EMOTION BEBE : '+state.chaosEmotionBaby);}
   if(state.freeText)p.push(`\nNOTES : ${state.freeText}`);
