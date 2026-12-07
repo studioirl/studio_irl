@@ -590,15 +590,55 @@ function buildStyle(segment, cat, sub, impactTarget) {
 
 // Retire l'en-tête WAV si présent pour obtenir du PCM brut 24 kHz
 function toPcm(bytes) {
+  let pcm = bytes;
   if (bytes.length > 44 && String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]) === 'RIFF') {
+    pcm = bytes.subarray(44);
     for (let i = 12; i < Math.min(bytes.length - 8, 4096); i++) {
       if (bytes[i] === 0x64 && bytes[i + 1] === 0x61 && bytes[i + 2] === 0x74 && bytes[i + 3] === 0x61) {
-        return bytes.subarray(i + 8);
+        // Respecte la taille annoncée du bloc audio : les octets qui suivent (métadonnées)
+        // ne sont pas du son et produisaient un grésillement à la fin.
+        const size = bytes[i + 4] | (bytes[i + 5] << 8) | (bytes[i + 6] << 16) | (bytes[i + 7] << 24);
+        const start = i + 8;
+        const end = size > 0 && start + size <= bytes.length ? start + size : bytes.length;
+        pcm = bytes.subarray(start, end);
+        break;
       }
     }
-    return bytes.subarray(44);
   }
-  return bytes;
+  if (pcm.length % 2) pcm = pcm.subarray(0, pcm.length - 1);
+  return cleanEdges(pcm);
+}
+
+// Nettoie la fin de chaque prise : retire le bruit parasite (grésillement) ou le silence après
+// la dernière parole, puis applique un fondu d'entrée (10 ms) et de sortie (60 ms). Audio 24 kHz.
+function cleanEdges(pcmBytes, sr = 24000) {
+  const n = Math.floor(pcmBytes.length / 2);
+  if (n < sr / 4) return pcmBytes;
+  const src = new Int16Array(pcmBytes.buffer.slice(pcmBytes.byteOffset, pcmBytes.byteOffset + n * 2));
+  const win = Math.floor(sr * 0.02); // fenêtres de 20 ms
+  const maxTrim = Math.floor(sr * 1.5); // on ne touche qu'à la dernière seconde et demie
+  let end = n, noiseCut = 0;
+  while (end - win > n - maxTrim && end - win > 0) {
+    let energy = 0, zc = 0;
+    for (let i = end - win; i < end; i++) {
+      energy += src[i] * src[i];
+      if (i > end - win && (src[i] >= 0) !== (src[i - 1] >= 0)) zc++;
+    }
+    const rms = Math.sqrt(energy / win) / 32768;
+    const zcr = zc / win;
+    const silent = rms < 0.008;
+    const noisy = zcr > 0.35 && noiseCut < sr * 0.6; // bruit / interférence : change de signe sans arrêt, contrairement à la voix
+    if (silent) end -= win;
+    else if (noisy) { end -= win; noiseCut += win; }
+    else break;
+  }
+  if (!noiseCut) end = Math.min(n, end + Math.floor(sr * 0.08)); // garde un petit souffle naturel après la voix
+  const out = src.slice(0, end);
+  const fadeIn = Math.min(Math.floor(sr * 0.01), out.length);
+  for (let i = 0; i < fadeIn; i++) out[i] = Math.round(out[i] * (i / fadeIn));
+  const fadeOut = Math.min(Math.floor(sr * 0.06), out.length);
+  for (let i = 0; i < fadeOut; i++) { const k = out.length - 1 - i; out[k] = Math.round(out[k] * (i / fadeOut)); }
+  return new Uint8Array(out.buffer);
 }
 
 function findAudioData(node) {
