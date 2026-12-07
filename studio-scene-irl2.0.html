@@ -562,15 +562,35 @@ async function vertexCall(model, contents, generationConfig) {
   return res.json();
 }
 
-// kie.ai texte (Gemini 3.8 Flash via endpoint OpenAI-compatible) - meme cle que l'image kie.ai
+// kie.ai texte (endpoints OpenAI-compatibles) - meme cle que l'image kie.ai
+// Si un canal est en pause (503 / channel unavailable), on essaie automatiquement le suivant
+var KIE_TEXT_ENDPOINTS = ['gemini-3-8-flash-openai', 'gemini-3-7-flash-openai', 'gemini-3-6-flash-openai', 'gemini-3.1-pro'];
+var kieTextIdx = 0;
+
 async function kieTextCall(parts) {
+  var lastErr;
+  for (var k = 0; k < KIE_TEXT_ENDPOINTS.length; k++) {
+    var idx = (kieTextIdx + k) % KIE_TEXT_ENDPOINTS.length;
+    try {
+      var out = await kieTextCallOne(KIE_TEXT_ENDPOINTS[idx], parts);
+      kieTextIdx = idx;
+      return out;
+    } catch(err) {
+      lastErr = err;
+      if (!err.kieChannel) throw err;
+    }
+  }
+  throw lastErr;
+}
+
+async function kieTextCallOne(endpoint, parts) {
   var content = [];
   for (var i = 0; i < parts.length; i++) {
     var p = parts[i];
     if (p.text) content.push({ type: 'text', text: p.text });
     if (p.inlineData) content.push({ type: 'image_url', image_url: { url: 'data:' + p.inlineData.mimeType + ';base64,' + p.inlineData.data } });
   }
-  var res = await fetch('https://api.kie.ai/gemini-3-8-flash-openai/v1/chat/completions', {
+  var res = await fetch('https://api.kie.ai/' + endpoint + '/v1/chat/completions', {
     method: 'POST',
     headers: { 'Authorization': 'Bearer ' + API_KEY_KIE, 'Content-Type': 'application/json' },
     body: JSON.stringify({ messages: [{ role: 'user', content: content }], stream: false, reasoning_effort: 'low', max_tokens: 4096 })
@@ -595,7 +615,13 @@ async function kieTextCall(parts) {
     if (assembled) return assembled;
     throw new Error('Reponse kie.ai illisible: ' + rawBody.slice(0, 300));
   }
-  if (!res.ok) throw new Error((d.error && d.error.message) || d.msg || ('HTTP ' + res.status));
+  var chErr = null;
+  if (!res.ok || (d.code && d.code !== 200 && !d.choices)) {
+    chErr = new Error((d.error && d.error.message) || d.msg || ('HTTP ' + res.status));
+    var cm = String(chErr.message || '').toLowerCase();
+    chErr.kieChannel = res.status === 503 || res.status === 422 || d.code === 503 || d.code === 422 || cm.indexOf('channel') >= 0 || cm.indexOf('unavailable') >= 0 || cm.indexOf('paused') >= 0;
+    throw chErr;
+  }
   var text = d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content;
   if (!text) {
     var finishReason = d.choices && d.choices[0] && d.choices[0].finish_reason;
