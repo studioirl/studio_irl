@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Studio Lips - S.IRL</title>
+<title>Studio Lips 2 - S.IRL</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
@@ -14,6 +14,10 @@
   .glass{ background:rgba(255,255,255,0.03); backdrop-filter:blur(12px); border:1px solid rgba(255,255,255,0.08); }
   .custom-scrollbar::-webkit-scrollbar{ width:4px; }
   .custom-scrollbar::-webkit-scrollbar-thumb{ background:rgba(255,255,255,0.1); border-radius:4px; }
+  @keyframes slFloat { 0%{ transform:translate(0,0) rotate(0deg); opacity:0 } 15%{ opacity:1 } 100%{ transform:translate(200px,-170px) rotate(18deg); opacity:0 } }
+  .sl-note{ animation: slFloat 4.5s ease-out infinite; transform-box: fill-box; opacity:0 }
+  @keyframes slWave { 0%,100%{ opacity:0.15 } 50%{ opacity:0.9 } }
+  .sl-wave{ animation: slWave 1.8s ease-in-out infinite }
 </style>
 </head>
 <body>
@@ -26,48 +30,80 @@ const { useState, useRef, useEffect } = React;
    CONSTANTES (port direct de types.ts)
    ========================================================= */
 const EMOTION_MAP = {
-  neutre: { label: 'Neutre', sub: ['Professionnel', 'Factuel', 'Pédagogique'] },
-  calme: { label: 'Calme', sub: ['Apaisant', 'Posé', 'Serein'] },
-  empathique: { label: 'Empathique', sub: ['Bienveillant', 'Chaleureux', 'Intime'] },
-  joyeux: { label: 'Joyeux', sub: ['Lumineux', 'Enthousiaste', 'Inspirant'] },
-  déterminé: { label: 'Déterminé', sub: ['Assuré', 'Convaincant', 'Passionné'] },
-  sensible: { label: 'Sensible', sub: ['Authentique', 'Nostalgique', 'Ému'] },
-  énervement: { label: 'Énervement', sub: ['Agacé', 'Sec', 'Tendu', 'Froid'] },
-  lassitude: { label: 'Lassitude', sub: ['Blasé', 'Épuisé', 'Désabusé', 'Lent'] }
+  neutre: { label: 'Neutre', sub: ['Professionnel', 'Factuel', 'Pédagogique'], style: 'neutral' },
+  calme: { label: 'Calme', sub: ['Apaisant', 'Posé', 'Serein'], style: 'calm' },
+  empathique: { label: 'Empathique', sub: ['Bienveillant', 'Chaleureux', 'Intime'], style: 'empathetic' },
+  joyeux: { label: 'Joyeux', sub: ['Lumineux', 'Enthousiaste', 'Inspirant'], style: 'joyful' },
+  déterminé: { label: 'Déterminé', sub: ['Assuré', 'Convaincant', 'Passionné'], style: 'determined' },
+  sensible: { label: 'Sensible', sub: ['Authentique', 'Nostalgique', 'Ému'], style: 'emotional, sincere' },
+  énervement: { label: 'Énervement', sub: ['Agacé', 'Sec', 'Tendu', 'Froid'], style: 'irritated' },
+  lassitude: { label: 'Lassitude', sub: ['Blasé', 'Épuisé', 'Désabusé', 'Lent'], style: 'weary' }
+};
+
+// Traduction des nuances en consignes courtes (le champ "style" du modèle marche mieux en anglais)
+const SUB_STYLE = {
+  Professionnel: 'professional', Factuel: 'matter-of-fact', Pédagogique: 'clear and didactic',
+  Apaisant: 'soothing', Posé: 'composed', Serein: 'serene',
+  Bienveillant: 'kind and caring', Chaleureux: 'warm', Intime: 'intimate, close to the mic',
+  Lumineux: 'bright', Enthousiaste: 'enthusiastic', Inspirant: 'uplifting',
+  Assuré: 'confident', Convaincant: 'persuasive', Passionné: 'passionate',
+  Authentique: 'genuine', Nostalgique: 'nostalgic', Ému: 'moved, voice slightly trembling',
+  Agacé: 'annoyed', Sec: 'curt', Tendu: 'tense', Froid: 'cold and detached',
+  Blasé: 'jaded', Épuisé: 'exhausted', Désabusé: 'disillusioned', Lent: 'slow and heavy'
 };
 
 const IMPACT_MAP = {
-  confronter: { label: 'Confronter', icon: 'fa-shield-alt', description: 'Impact direct, tonalité stable, précise.' },
-  secouer: { label: 'Secouer', icon: 'fa-bolt', description: 'Débit rapide, accentuation marquée, haute énergie.' },
-  éveiller: { label: 'Éveiller', icon: 'fa-sun', description: 'Tonalité inspirante, clarté maximale.' },
-  rassurer: { label: 'Rassurer', icon: 'fa-heart', description: 'Débit lent, respiration audible, tonalité douce.' },
-  toucher: { label: 'Toucher', icon: 'fa-tint', description: 'Intimité, subtilité, pauses expressives.' },
-  inspirer: { label: 'Inspirer', icon: 'fa-lightbulb', description: 'Montée émotionnelle, intensité croissante.' },
-  remettre_en_question: { label: 'Questionner', icon: 'fa-question-circle', description: 'Tonalité lucide, pauses stratégiques.' },
-  révéler: { label: 'Révéler', icon: 'fa-eye', description: 'Tonalité mystérieuse puis claire.' },
-  déstabiliser: { label: 'Déstabiliser', icon: 'fa-random', description: 'Variations tonales, pauses inattendues.' },
-  provoquer: { label: 'Provoquer', icon: 'fa-fire', description: 'Tension légère, ironie appuyée.' }
+  confronter: { label: 'Confronter', icon: 'fa-shield-alt', description: 'Impact direct, tonalité stable, précise.', style: 'direct and steady, precise' },
+  secouer: { label: 'Secouer', icon: 'fa-bolt', description: 'Débit rapide, accentuation marquée, haute énergie.', style: 'fast, punchy, high energy, strong emphasis' },
+  éveiller: { label: 'Éveiller', icon: 'fa-sun', description: 'Tonalité inspirante, clarté maximale.', style: 'inspiring, very clear' },
+  rassurer: { label: 'Rassurer', icon: 'fa-heart', description: 'Débit lent, respiration audible, tonalité douce.', style: 'slow, soft, reassuring, audible breaths' },
+  toucher: { label: 'Toucher', icon: 'fa-tint', description: 'Intimité, subtilité, pauses expressives.', style: 'intimate, subtle, expressive pauses' },
+  inspirer: { label: 'Inspirer', icon: 'fa-lightbulb', description: 'Montée émotionnelle, intensité croissante.', style: 'building intensity, rising emotion' },
+  remettre_en_question: { label: 'Questionner', icon: 'fa-question-circle', description: 'Tonalité lucide, pauses stratégiques.', style: 'lucid, thoughtful, strategic pauses' },
+  révéler: { label: 'Révéler', icon: 'fa-eye', description: 'Tonalité mystérieuse puis claire.', style: 'mysterious, then clear' },
+  déstabiliser: { label: 'Déstabiliser', icon: 'fa-random', description: 'Variations tonales, pauses inattendues.', style: 'unpredictable tone shifts, unexpected pauses' },
+  provoquer: { label: 'Provoquer', icon: 'fa-fire', description: 'Tension légère, ironie appuyée.', style: 'slightly tense, pointed irony' }
 };
 
+// tag = son humain inséré dans le texte (balises officielles Gemini 3.8 TTS)
+// style = consigne de jeu pour la phrase (jamais lue à voix haute)
 const VOCAL_ACTIONS = {
-  none: { label: 'Standard', icon: 'fa-minus', performanceTrigger: "" },
-  ironie_legere: { label: 'Ironie légère', icon: 'fa-mask', performanceTrigger: "[wry, subtly ironic]" },
-  sourire_vocale: { label: 'Sourire simple', icon: 'fa-smile', performanceTrigger: "[warm, smiling]" },
-  sourire_ironique: { label: 'Sourire très ironique', icon: 'fa-grin-wink', performanceTrigger: "[smirking, sarcastic]" },
-  leger_rire: { label: 'Léger rire', icon: 'fa-laugh-beam', performanceTrigger: "[soft chuckle]" },
-  melancolie_passagere: { label: 'Mélancolie', icon: 'fa-cloud-showers-heavy', performanceTrigger: "[wistful, a little sad]" },
-  chuchotement: { label: 'Chuchoté pur (Air)', icon: 'fa-comment-dots', performanceTrigger: "[whispering, intimate]" },
-  baisse_voix: { label: 'Baisse de voix', icon: 'fa-level-down-alt', performanceTrigger: "[hushed, lowering voice, as if sharing a secret]" },
-  souffle_leger: { label: 'Souffle léger', icon: 'fa-wind', performanceTrigger: "[breathy]" },
-  hesitation_naturelle: { label: 'Hésitation humaine', icon: 'fa-question', performanceTrigger: "[hesitant]" },
-  pause_expressive: { label: 'Pause respiratoire', icon: 'fa-pause', performanceTrigger: "[pause]" },
-  soupir_lassitude: { label: 'Soupir profond', icon: 'fa-lungs', performanceTrigger: "[sighs, tired]" },
-  ton_sec_agace: { label: 'Ton sec/agacé', icon: 'fa-bolt', performanceTrigger: "[curt, annoyed, clipped]" },
-  gorge_serree: { label: 'Gorge serrée', icon: 'fa-compress-alt', performanceTrigger: "[voice tightening with emotion]" },
-  enthousiasme_contenu: { label: 'Enthousiasme contenu', icon: 'fa-fire-alt', performanceTrigger: "[restrained excitement]" }
+  none: { label: 'Standard', icon: 'fa-minus', tag: '', style: '' },
+  ironie_legere: { label: 'Ironie légère', icon: 'fa-mask', tag: '', style: 'wry, subtly ironic' },
+  sourire_vocale: { label: 'Sourire dans la voix', icon: 'fa-smile', tag: '', style: 'warm, smiling while speaking' },
+  sourire_ironique: { label: 'Sourire très ironique', icon: 'fa-grin-wink', tag: '', style: 'smirking, sarcastic' },
+  leger_rire: { label: 'Léger rire', icon: 'fa-laugh-beam', tag: '<chuckle>', style: 'amused' },
+  rire: { label: 'Vrai rire', icon: 'fa-laugh', tag: '<laugh>', style: 'laughing, amused' },
+  melancolie_passagere: { label: 'Mélancolie', icon: 'fa-cloud-showers-heavy', tag: '', style: 'wistful, a little sad' },
+  chuchotement: { label: 'Chuchoté', icon: 'fa-comment-dots', tag: '', style: 'whispering, intimate' },
+  baisse_voix: { label: 'Baisse de voix', icon: 'fa-level-down-alt', tag: '', style: 'hushed, lowering the voice, as if sharing a secret' },
+  souffle_leger: { label: 'Souffle léger', icon: 'fa-wind', tag: '<breath>', style: 'breathy' },
+  grande_inspiration: { label: 'Grande inspiration', icon: 'fa-lungs-virus', tag: '<heavy breath>', style: '' },
+  hesitation_naturelle: { label: 'Hésitation humaine', icon: 'fa-question', tag: '', style: 'hesitant, searching for words' },
+  pause_expressive: { label: 'Petite pause', icon: 'fa-pause', tag: '<short pause>', style: '' },
+  longue_pause: { label: 'Longue pause', icon: 'fa-hourglass-half', tag: '<long pause>', style: '' },
+  soupir_lassitude: { label: 'Soupir profond', icon: 'fa-lungs', tag: '<sigh>', style: 'tired' },
+  ton_sec_agace: { label: 'Ton sec/agacé', icon: 'fa-bolt', tag: '<tsk>', style: 'curt, annoyed, clipped' },
+  gorge_serree: { label: 'Gorge serrée', icon: 'fa-compress-alt', tag: '', style: 'voice tightening with emotion, holding back tears' },
+  sanglot: { label: 'Sanglot retenu', icon: 'fa-sad-tear', tag: '<sob>', style: 'on the verge of crying' },
+  surprise: { label: 'Souffle coupé', icon: 'fa-surprise', tag: '<gasp>', style: 'surprised' },
+  enthousiasme_contenu: { label: 'Enthousiasme contenu', icon: 'fa-fire-alt', tag: '', style: 'restrained excitement' },
+  colere_montante: { label: 'Colère qui monte', icon: 'fa-angry', tag: '', style: 'anger slowly rising, controlled' }
 };
 
 const ALLOWED_VOCAL_ACTIONS = Object.keys(VOCAL_ACTIONS);
+
+const TEMPO_STYLE = { lent: 'slow pace', normal: '', rapide: 'fast pace' };
+
+// Les 30 voix officielles Gemini
+const PREBUILT_VOICES = {
+  Zephyr: 'Lumineuse', Puck: 'Enjouée', Charon: 'Informative', Kore: 'Ferme', Fenrir: 'Vive',
+  Leda: 'Jeune', Orus: 'Ferme', Aoede: 'Légère', Callirrhoe: 'Détendue', Autonoe: 'Lumineuse',
+  Enceladus: 'Soufflée', Iapetus: 'Claire', Umbriel: 'Détendue', Algieba: 'Douce', Despina: 'Douce',
+  Erinome: 'Claire', Algenib: 'Rocailleuse', Rasalgethi: 'Informative', Laomedeia: 'Enjouée', Achernar: 'Tendre',
+  Alnilam: 'Ferme', Schedar: 'Égale', Gacrux: 'Mature', Pulcherrima: 'Affirmée', Achird: 'Amicale',
+  Zubenelgenubi: 'Décontractée', Sadachbia: 'Animée', Sadaltager: 'Savante', Sulafat: 'Chaleureuse', Vindemiatrix: 'Douce'
+};
 
 /* =========================================================
    AUDIO UTILS (port direct de audioUtils.ts)
@@ -215,44 +251,120 @@ function extractCompressedSample(file, maxSeconds = 45) {
 }
 
 /* =========================================================
-   VERTEX AI SERVICE (remplace geminiService.ts / @google/genai)
-   Endpoint Express Mode : aiplatform.googleapis.com, clé AQ...
+   HAUTEUR DE VOIX (calculée dans le navigateur, gratuit)
+   Mesure la fréquence moyenne de la voix (Hz) et la note correspondante.
    ========================================================= */
-const VERTEX_BASE = 'https://aiplatform.googleapis.com/v1/publishers/google/models';
+const NOTE_NAMES = ['Do', 'Do#', 'Ré', 'Ré#', 'Mi', 'Fa', 'Fa#', 'Sol', 'Sol#', 'La', 'La#', 'Si'];
+function hzToNote(hz) {
+  const midi = Math.round(69 + 12 * Math.log2(hz / 440));
+  return `${NOTE_NAMES[((midi % 12) + 12) % 12]}${Math.floor(midi / 12) - 2}`;
+}
 
-async function vertexCall(model, body, apiKey) {
-  const res = await fetch(`${VERTEX_BASE}/${model}:generateContent?key=${apiKey}`, {
+async function measurePitch(blob) {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const buf = await ctx.decodeAudioData(await blob.arrayBuffer());
+    ctx.close();
+    const sr = buf.sampleRate;
+    const data = buf.getChannelData(0);
+    const frame = 2048, hop = 1024;
+    const minLag = Math.floor(sr / 400), maxLag = Math.floor(sr / 70);
+    const pitches = [];
+    const maxFrames = Math.min(data.length, sr * 45);
+    for (let start = 0; start + frame < maxFrames; start += hop) {
+      let rms = 0;
+      for (let i = 0; i < frame; i++) rms += data[start + i] * data[start + i];
+      rms = Math.sqrt(rms / frame);
+      if (rms < 0.02) continue; // silence
+      let best = 0, bestLag = -1, energy = 0;
+      for (let i = 0; i < frame; i++) energy += data[start + i] * data[start + i];
+      for (let lag = minLag; lag <= maxLag; lag++) {
+        let sum = 0;
+        for (let i = 0; i < frame - lag; i++) sum += data[start + i] * data[start + i + lag];
+        if (sum > best) { best = sum; bestLag = lag; }
+      }
+      if (bestLag > 0 && best / energy > 0.5) pitches.push(sr / bestLag);
+    }
+    if (pitches.length < 10) return null;
+    pitches.sort((a, b) => a - b);
+    const median = pitches[Math.floor(pitches.length / 2)];
+    const low = pitches[Math.floor(pitches.length * 0.1)];
+    const high = pitches[Math.floor(pitches.length * 0.9)];
+    return { hz: Math.round(median), note: hzToNote(median), lowHz: Math.round(low), highHz: Math.round(high) };
+  } catch (e) {
+    console.warn('Mesure de hauteur impossible', e);
+    return null;
+  }
+}
+
+/* =========================================================
+   GEMINI API (clé gratuite Google AI Studio)
+   ========================================================= */
+const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta';
+const TTS_MODEL = 'gemini-3.8-flash-tts';
+const TEXT_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest'];
+
+async function geminiFetch(path, body, apiKey) {
+  const res = await fetch(`${GEMINI_BASE}/${path}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
     body: JSON.stringify(body)
   });
   if (!res.ok) {
     const errText = await res.text();
-    throw new Error(`Erreur Vertex (${res.status}) : ${errText.slice(0, 200)}`);
+    let msg = errText.slice(0, 300);
+    try { msg = JSON.parse(errText).error?.message || msg; } catch (e) {}
+    const err = new Error(friendlyError(res.status, msg));
+    err.status = res.status;
+    throw err;
   }
   return res.json();
 }
 
-async function analyzeVoice(base64Data, mimeType, apiKey) {
+function friendlyError(status, msg) {
+  if (status === 429) return "Quota gratuit du jour atteint (ou trop de demandes d'un coup). Réessaie dans quelques minutes ou demain.";
+  if (status === 400 && /API key/i.test(msg)) return "Clé invalide. Vérifie la clé collée au démarrage.";
+  if (status === 403) return "Accès refusé par Google : " + msg;
+  return `Erreur Google (${status}) : ${msg}`;
+}
+
+// Appel texte, en essayant plusieurs modèles si l'un n'est plus disponible
+async function textCall(body, apiKey) {
+  let lastErr;
+  for (const model of TEXT_MODELS) {
+    try { return await geminiFetch(`models/${model}:generateContent`, body, apiKey); }
+    catch (e) { lastErr = e; if (e.status !== 404 && e.status !== 400) throw e; }
+  }
+  throw lastErr;
+}
+
+async function analyzeVoice(base64Data, mimeType, pitchInfo, apiKey) {
+  const pitchLine = pitchInfo
+    ? `MESURE TECHNIQUE (fiable, faite sur l'enregistrement) : hauteur médiane ${pitchInfo.hz} Hz (note ${pitchInfo.note}), plage habituelle ${pitchInfo.lowHz}–${pitchInfo.highHz} Hz. Sers-t'en pour le genre et la tessiture.`
+    : '';
   const body = {
-    contents: {
+    contents: [{
       role: 'user',
       parts: [
         { inlineData: { mimeType, data: base64Data } },
-        { text: `ANALYSE D'IDENTITÉ VOCALE CRITIQUE.
-Examine l'échantillon pour extraire une empreinte biométrique vocale.
+        { text: `ANALYSE D'IDENTITÉ VOCALE.
+Écoute cet échantillon et décris la voix de la personne avec précision.
+${pitchLine}
 
-ATTENTION GENRE : Détermine avec certitude s'il s'agit d'une voix d'homme ou de femme en te basant sur la fréquence fondamentale (F0) et les résonances laryngées. Ne te laisse pas tromper par l'intonation.
+GENRE : voix d'homme ou de femme (fréquence fondamentale, résonances). Ne te laisse pas tromper par l'intonation.
+TEXTURE : signature granulaire (rugueuse, lisse, voilée, soufflée, métallique, nasale…).
+PITCH : grave, médium ou aiguë.
+MATURITÉ : âge perçu.
+ACCENT : accent régional ou étranger éventuel.
+RYTHME : débit, façon de respirer, attaque des phrases.
 
-TEXTURE : Identifie la signature granulaire (rugueuse, lisse, voilée, métallique).
-PITCH : Positionne précisément la voix (grave, médium, aiguë).
-MATURITÉ : Évalue l'âge perçu (jeune, adulte, mature, senior).
+voiceDesignPrompt : en ANGLAIS, 2 phrases maximum, décris UNIQUEMENT les traits permanents de cette voix pour la recréer (âge approximatif, genre, hauteur, timbre, texture, résonance, accent, débit naturel). Exemple : "A French woman in her early 30s with a low, slightly husky voice, warm chest resonance, soft breathy edges and a relaxed, unhurried delivery. Native Parisian French accent." Pas d'émotion passagère, pas de nom.
 
-VOIX CIBLE : Sélectionne la voix native (Puck, Charon, Kore, Fenrir, Zephyr) la plus proche pour servir de base stable.
+voiceName : choisis parmi les voix prédéfinies celle qui s'en rapproche le plus (voix de secours).
 
-Renvoyez uniquement du JSON strict.` }
+Renvoie uniquement du JSON strict.` }
       ]
-    },
+    }],
     generationConfig: {
       responseMimeType: "application/json",
       responseSchema: {
@@ -261,48 +373,69 @@ Renvoyez uniquement du JSON strict.` }
           gender: { type: "STRING", enum: ['féminin', 'masculin'] },
           cadence: { type: "STRING", enum: ['lente', 'normale', 'rapide'] },
           respiration: { type: "STRING", enum: ['audible', 'profonde', 'légère'] },
-          silences: { type: "STRING", enum: ['fréquents', 'courts', 'longs'] },
-          hesitations: { type: "STRING", enum: ['nombreuses', 'modérées', 'rares'] },
           pitch: { type: "STRING", enum: ['grave', 'médium', 'aiguë'] },
           warmth: { type: "STRING", enum: ['froide', 'neutre', 'chaleureuse'] },
-          texture: { type: "STRING", enum: ['nette', 'douce', 'rugueuse'] },
+          texture: { type: "STRING", enum: ['nette', 'douce', 'rugueuse', 'voilée', 'soufflée'] },
           textureDetail: { type: "STRING" },
-          organicFeel: { type: "STRING" },
-          emotion: { type: "STRING", enum: ['neutre', 'calme', 'empathique', 'joyeux', 'déterminé', 'sensible', 'énervement', 'lassitude'] },
+          accent: { type: "STRING" },
+          emotion: { type: "STRING", enum: Object.keys(EMOTION_MAP) },
           maturity: { type: "STRING", enum: ['jeune', 'adulte', 'mature', 'senior'] },
-          emotionalDensity: { type: "STRING" },
-          presence: { type: "STRING" },
-          voiceName: { type: "STRING", enum: ['Puck', 'Charon', 'Kore', 'Fenrir', 'Zephyr'] },
+          voiceName: { type: "STRING", enum: Object.keys(PREBUILT_VOICES) },
+          voiceDesignPrompt: { type: "STRING" },
           summary: { type: "STRING" }
         },
-        required: ['gender', 'pitch', 'voiceName', 'summary', 'maturity', 'textureDetail']
+        required: ['gender', 'pitch', 'voiceName', 'summary', 'maturity', 'textureDetail', 'voiceDesignPrompt']
       }
     }
   };
-  const data = await vertexCall('gemini-3-flash-preview', body, apiKey);
+  const data = await textCall(body, apiKey);
   const text = data.candidates?.[0]?.content?.parts?.find(p => p.text)?.text;
-  if (!text) throw new Error("Échec de l'analyse vocale (aucune réponse texte).");
+  if (!text) throw new Error("Échec de l'analyse vocale (aucune réponse).");
   return JSON.parse(text);
 }
 
-async function planSpeech(text, impactTarget, apiKey) {
+// Crée une voix sur mesure à partir d'une description (pas un clonage : une voix "inspirée" de la tienne)
+async function designVoice({ name, gender, description }, apiKey) {
+  const data = await geminiFetch('voices', {
+    store: true,
+    voice: {
+      model: TTS_MODEL,
+      type: 'prompted',
+      display_name: (name || 'Studio Lips').slice(0, 60),
+      gender: gender === 'masculin' ? 'male' : 'female',
+      language_code: 'fr-FR',
+      prompted: { input: description }
+    }
+  }, apiKey);
+  const id = data.id || data.voice?.id || (data.name || '').split('/').pop();
+  if (!id) throw new Error("Google n'a pas renvoyé d'identifiant de voix.");
+  const sample = data.sample_audio || data.sampleAudio || data.voice?.sample_audio;
+  return { id, sampleBase64: sample?.data || null, sampleMime: sample?.mime_type || sample?.mimeType || 'audio/wav' };
+}
+
+async function planSpeech(text, impactTarget, category, apiKey) {
   const body = {
-    contents: {
+    contents: [{
       role: 'user',
-      parts: [{ text: `Tu es un directeur artistique. Découpe ce script en segments cohérents pour une seule voix humaine stable : "${text}".
+      parts: [{ text: `Tu es un directeur d'acteurs pour des voix off. Découpe ce script en segments (une phrase ou un groupe de sens par segment) pour UNE seule voix : "${text}".
 
-IMPACT RECHERCHÉ : "${impactTarget || 'éveiller'}".
+IMPACT RECHERCHÉ SUR L'AUDITEUR : "${impactTarget || 'éveiller'}".
+HUMEUR DE BASE : "${category || 'neutre'}".
 
-Garantis que chaque segment contribue à une seule et même performance vocale unifiée.
-Renvoyez uniquement du JSON.` }]
-    },
+Pour chaque segment :
+- text : le texte EXACT du script, sans rien ajouter ni enlever.
+- vocal_action : l'action vocale la plus juste (ou "none").
+- speech_tempo : lent, normal ou rapide.
+- nuance : en ANGLAIS, 3 à 8 mots qui décrivent l'émotion précise de cette phrase (ex: "quietly hurt, almost a whisper", "building confidence"). Fais évoluer l'émotion d'une phrase à l'autre pour créer un vrai arc, comme une actrice.
+
+Renvoie uniquement du JSON.` }]
+    }],
     generationConfig: {
       responseMimeType: "application/json",
       responseSchema: {
         type: "OBJECT",
         properties: {
           emotional_impact_target: { type: "STRING", enum: Object.keys(IMPACT_MAP) },
-          speech_tempo_global: { type: "STRING" },
           speech_plan: {
             type: "ARRAY",
             items: {
@@ -310,74 +443,108 @@ Renvoyez uniquement du JSON.` }]
               properties: {
                 text: { type: "STRING" },
                 vocal_action: { type: "STRING", enum: ALLOWED_VOCAL_ACTIONS },
-                speech_tempo: { type: "STRING", enum: ['lent', 'normal', 'rapide'] }
+                speech_tempo: { type: "STRING", enum: ['lent', 'normal', 'rapide'] },
+                nuance: { type: "STRING" }
               },
-              required: ['text', 'vocal_action']
+              required: ['text', 'vocal_action', 'nuance']
             }
           }
         },
-        required: ['emotional_impact_target', 'speech_plan', 'speech_tempo_global']
+        required: ['emotional_impact_target', 'speech_plan']
       }
     }
   };
-  try {
-    const data = await vertexCall('gemini-3-flash-preview', body, apiKey);
-    const text2 = data.candidates?.[0]?.content?.parts?.find(p => p.text)?.text;
-    return JSON.parse(text2);
-  } catch (err) {
-    return { emotional_impact_target: impactTarget || 'confronter', speech_tempo_global: 'normal', speech_plan: [{ text, vocal_action: 'none' }] };
-  }
+  const data = await textCall(body, apiKey);
+  const text2 = data.candidates?.[0]?.content?.parts?.find(p => p.text)?.text;
+  return JSON.parse(text2);
 }
 
-async function synthesizeSpeech(plan, footprint, customEmotion, impactTarget, apiKey) {
-  const cat = (customEmotion && customEmotion.category) || footprint.emotion;
-  const sub = (customEmotion && customEmotion.sub) || EMOTION_MAP[cat].sub[0];
+// Construit la consigne de jeu (courte) d'un segment
+function buildStyle(segment, cat, sub, impactTarget) {
+  const parts = [];
+  const act = VOCAL_ACTIONS[segment.vocal_action || 'none'];
+  if (segment.nuance) parts.push(segment.nuance);
+  if (act && act.style) parts.push(act.style);
+  const base = [EMOTION_MAP[cat]?.style, SUB_STYLE[sub]].filter(Boolean).join(', ');
+  if (base && cat !== 'neutre') parts.push(base);
+  else if (base && !segment.nuance) parts.push(base);
+  if (impactTarget && IMPACT_MAP[impactTarget]) parts.push(IMPACT_MAP[impactTarget].style);
+  const tempo = TEMPO_STYLE[segment.speech_tempo];
+  if (tempo) parts.push(tempo);
+  return parts.join('; ');
+}
 
-  let scriptText = "";
-  if (typeof plan === 'string') {
-    scriptText = plan;
-  } else {
-    scriptText = plan.map(s => {
-      const actionData = s.vocal_action ? VOCAL_ACTIONS[s.vocal_action] : null;
-      const trigger = actionData ? actionData.performanceTrigger : "";
-      const tempo = s.speech_tempo ? `[tempo: ${s.speech_tempo}]` : "";
-      return `${trigger} ${tempo} ${s.text}`;
-    }).join(' ');
-  }
-
-  const impactInstruction = impactTarget ? `
-  INTENTION PSYCHOLOGIQUE (CIBLE AUDITEUR) : ${impactTarget}.` : "";
-
-  const fullPrompt = `Tu es un acteur vocal qui interprète, pas un lecteur automatique. Le texte contient des tags entre crochets (ex: [whispering], [sighs], [pause]) : respecte-les au pied de la lettre pour la prosodie, la respiration et le rythme.
-
-IDENTITÉ SOURCE : ${footprint.gender}, ${footprint.maturity}, pitch ${footprint.pitch}.
-SIGNATURE TEXTURELLE : ${footprint.textureDetail}.
-ÉTAT ÉMOTIONNEL CONSTANT : ${cat} (${sub}).
-${impactInstruction}
-
-RÈGLE D'OR : Garde rigoureusement le MÊME TIMBRE, la MÊME HAUTEUR DE VOIX et le MÊME GRAIN tout au long de la lecture. Interdiction de varier la personnalité vocale d'un segment à l'autre. Tu es UNE SEULE ET MÊME PERSONNE.
-
-NATUREL AVANT TOUT : évite toute cadence de synthèse vocale plate et régulière. Varie légèrement le débit d'une phrase à l'autre, laisse de micro-respirations entre les groupes de sens, accentue naturellement les mots porteurs de sens plutôt que de tout lire au même volume. C'est une vraie personne qui parle, pas une machine qui énonce.
-
-Script à interpréter :
-${scriptText}`;
-
-  const body = {
-    contents: [{ role: 'user', parts: [{ text: fullPrompt }] }],
-    generationConfig: {
-      responseModalities: ["AUDIO"],
-      speechConfig: {
-        voiceConfig: {
-          prebuiltVoiceConfig: { voiceName: footprint.voiceName || 'Zephyr' }
-        }
+// Retire l'en-tête WAV si présent pour obtenir du PCM brut 24 kHz
+function toPcm(bytes) {
+  if (bytes.length > 44 && String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]) === 'RIFF') {
+    for (let i = 12; i < Math.min(bytes.length - 8, 4096); i++) {
+      if (bytes[i] === 0x64 && bytes[i + 1] === 0x61 && bytes[i + 2] === 0x74 && bytes[i + 3] === 0x61) {
+        return bytes.subarray(i + 8);
       }
     }
-  };
+    return bytes.subarray(44);
+  }
+  return bytes;
+}
 
-  const data = await vertexCall('gemini-3.1-flash-tts-preview', body, apiKey);
-  const base64Audio = data.candidates?.[0]?.content?.parts?.find(p => p.inlineData)?.inlineData?.data;
-  if (!base64Audio) throw new Error("Le moteur n'a pas renvoyé d'audio.");
-  return base64Audio;
+function findAudioData(node) {
+  if (!node || typeof node !== 'object') return null;
+  if (typeof node.data === 'string' && node.data.length > 100 &&
+      (node.type === 'audio' || /^audio/.test(node.mime_type || node.mimeType || ''))) return node.data;
+  if (node.inlineData?.data) return node.inlineData.data;
+  for (const k of Object.keys(node)) {
+    const found = findAudioData(node[k]);
+    if (found) return found;
+  }
+  return null;
+}
+
+function concatPcm(chunks) {
+  const total = chunks.reduce((n, c) => n + c.length, 0);
+  const out = new Uint8Array(total);
+  let off = 0;
+  for (const c of chunks) { out.set(c, off); off += c.length; }
+  return out;
+}
+
+async function ttsCall(contentItems, voice, apiKey) {
+  const data = await geminiFetch('interactions', {
+    model: TTS_MODEL,
+    input: [{ type: 'user_input', content: contentItems }],
+    response_format: { type: 'audio' },
+    generation_config: { speech_config: [{ voice }] }
+  }, apiKey);
+  const b64 = findAudioData(data);
+  if (!b64) throw new Error("Le moteur n'a pas renvoyé d'audio.");
+  return toPcm(decode(b64));
+}
+
+// Renvoie du PCM 24 kHz (Uint8Array). Une consigne de jeu différente par phrase, même voix.
+async function synthesizeSpeech(plan, voice, customEmotion, impactTarget, apiKey) {
+  const cat = customEmotion?.category || 'neutre';
+  const sub = customEmotion?.sub || EMOTION_MAP[cat].sub[0];
+  const segments = typeof plan === 'string' ? [{ text: plan, vocal_action: 'none' }] : plan;
+
+  const items = segments.map(s => {
+    const act = VOCAL_ACTIONS[s.vocal_action || 'none'];
+    const text = `${act && act.tag ? act.tag + ' ' : ''}${s.text}`.trim();
+    const style = buildStyle(s, cat, sub, impactTarget);
+    const item = { type: 'text', text };
+    if (style) item.annotations = [{ type: 'speech_metadata', style }];
+    return item;
+  });
+
+  try {
+    return await ttsCall(items, voice, apiKey);
+  } catch (e) {
+    // Si Google refuse plusieurs consignes dans une seule demande, on génère phrase par phrase puis on assemble
+    if (items.length > 1 && e.status === 400) {
+      const chunks = [];
+      for (const it of items) chunks.push(await ttsCall([it], voice, apiKey));
+      return concatPcm(chunks);
+    }
+    throw e;
+  }
 }
 
 /* =========================================================
@@ -386,13 +553,28 @@ ${scriptText}`;
 function ModeExtractor({ onFingerprintCreated, apiKey }) {
   const [isRecording, setIsRecording] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isDesigning, setIsDesigning] = useState(false);
   const [error, setError] = useState(null);
   const [tempAnalysis, setTempAnalysis] = useState(null);
   const [originalAudio, setOriginalAudio] = useState(null);
-  const [customName, setCustomName] = useState('Voix Studio');
+  const [customName, setCustomName] = useState('Ma voix');
+  const [description, setDescription] = useState('');
+  const [designed, setDesigned] = useState(null);
 
   const mediaRecorderRef = useRef(null);
   const chunksRef = useRef([]);
+  const previewRef = useRef(null);
+
+  const analyzeBlob = async (blob, mime) => {
+    const base64 = await blobToBase64(blob);
+    setOriginalAudio({ base64, mime });
+    const pitchInfo = await measurePitch(blob);
+    const analysis = await analyzeVoice(base64, mime, pitchInfo, apiKey);
+    analysis.pitchInfo = pitchInfo;
+    setTempAnalysis(analysis);
+    setDescription(analysis.voiceDesignPrompt || '');
+    setDesigned(null);
+  };
 
   const startRecording = async () => {
     setError(null);
@@ -405,15 +587,12 @@ function ModeExtractor({ onFingerprintCreated, apiKey }) {
       chunksRef.current = [];
       recorder.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
       recorder.onstop = async () => {
+        setIsRecording(false);
         const blob = new Blob(chunksRef.current, { type: mimeType });
         stream.getTracks().forEach(t => t.stop());
         setIsAnalyzing(true);
-        try {
-          const base64 = await blobToBase64(blob);
-          setOriginalAudio({ base64, mime: mimeType });
-          const analysis = await analyzeVoice(base64, mimeType, apiKey);
-          setTempAnalysis(analysis);
-        } catch (err) { setError(err.message); }
+        try { await analyzeBlob(blob, mimeType); }
+        catch (err) { setError(err.message); }
         finally { setIsAnalyzing(false); }
       };
       recorder.start();
@@ -429,22 +608,41 @@ function ModeExtractor({ onFingerprintCreated, apiKey }) {
     try {
       let workingBlob = file;
       let workingMime = file.type;
-      // Compression automatique : au-delà de 3 Mo ou pour toute vidéo, on extrait
-      // les 45 premières secondes en piste audio compressée. Le coût Gemini dépend
-      // de la durée, pas du poids du fichier — aucun surcoût, juste plus fiable.
+      // Au-delà de 3 Mo ou pour une vidéo : on garde les 45 premières secondes en audio compressé.
       if (file.size > 3 * 1024 * 1024 || file.type.startsWith('video')) {
         const compressed = await extractCompressedSample(file, 45);
         workingBlob = compressed;
         workingMime = compressed.type;
       }
-      const base64 = await blobToBase64(workingBlob);
-      setOriginalAudio({ base64, mime: workingMime });
-      const res = await analyzeVoice(base64, workingMime, apiKey);
-      setTempAnalysis(res);
+      await analyzeBlob(workingBlob, workingMime);
     } catch (err) {
       console.error(err);
-      setError(err.message || "Erreur lors de l'analyse du média. Assurez-vous qu'il contient une voix claire.");
+      setError(err.message || "Erreur lors de l'analyse du média. Assure-toi qu'il contient une voix claire.");
     } finally { setIsAnalyzing(false); e.target.value = ''; }
+  };
+
+  const createVoice = async () => {
+    if (!description.trim()) return;
+    setIsDesigning(true);
+    setError(null);
+    try {
+      const v = await designVoice({ name: customName, gender: tempAnalysis.gender, description: description.trim() }, apiKey);
+      setDesigned(v);
+      if (v.sampleBase64) {
+        if (!previewRef.current) previewRef.current = new Audio();
+        previewRef.current.src = `data:${v.sampleMime};base64,${v.sampleBase64}`;
+        previewRef.current.play().catch(() => {});
+      }
+    } catch (err) {
+      setError(`Création de la voix impossible : ${err.message}. Tu peux quand même enregistrer la signature avec la voix prédéfinie la plus proche (${tempAnalysis.voiceName}).`);
+    } finally { setIsDesigning(false); }
+  };
+
+  const playDesignedSample = () => {
+    if (!designed?.sampleBase64) return;
+    if (!previewRef.current) previewRef.current = new Audio();
+    previewRef.current.src = `data:${designed.sampleMime};base64,${designed.sampleBase64}`;
+    previewRef.current.play().catch(() => {});
   };
 
   const saveSignature = () => {
@@ -455,13 +653,17 @@ function ModeExtractor({ onFingerprintCreated, apiKey }) {
         name: customName || 'Signature',
         timestamp: Date.now(),
         ...tempAnalysis,
+        voiceDesignPrompt: description.trim(),
+        designedVoiceId: designed?.id || null,
+        designedSampleBase64: designed?.sampleBase64 || null,
         inflexion: EMOTION_MAP[tempAnalysis.emotion || 'neutre'].sub[0],
         analysisSummary: tempAnalysis.summary,
         originalAudioBase64: originalAudio.base64,
         mimeType: originalAudio.mime
       });
       setTempAnalysis(null);
-    } catch (e) { setError("Stockage plein. Veuillez supprimer d'anciennes signatures."); }
+      setDesigned(null);
+    } catch (e) { setError("Stockage plein. Supprime d'anciennes signatures."); }
   };
 
   return (
@@ -474,12 +676,13 @@ function ModeExtractor({ onFingerprintCreated, apiKey }) {
 
       {!tempAnalysis ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className={`p-10 rounded-[3rem] glass flex flex-col items-center justify-center border-2 transition-all duration-500 ${isRecording ? 'border-blue-500 shadow-[0_0_40px_rgba(59,130,246,0.2)]' : 'border-white/5 hover:border-white/10'}`}>
-            <div className={`w-20 h-20 rounded-full flex items-center justify-center mb-6 transition-all ${isRecording ? 'bg-red-600 animate-pulse' : 'bg-blue-600/10 text-blue-400'}`}>
+          <div className={`p-10 rounded-[3rem] glass flex flex-col items-center justify-center border-2 transition-all duration-500 ${isRecording ? 'border-pink-500 shadow-[0_0_40px_rgba(236,72,153,0.2)]' : 'border-white/5 hover:border-white/10'}`}>
+            <div className={`w-20 h-20 rounded-full flex items-center justify-center mb-6 transition-all ${isRecording ? 'bg-red-600 animate-pulse' : 'bg-pink-600/10 text-pink-400'}`}>
               <i className={`fas ${isRecording ? 'fa-stop' : 'fa-microphone'} text-2xl`}></i>
             </div>
-            <h3 className="text-white font-black uppercase text-[10px] tracking-widest mb-6 italic">Capture Micro</h3>
-            <button onClick={isRecording ? () => mediaRecorderRef.current?.stop() : startRecording} className={`w-full max-w-[200px] py-4 rounded-2xl font-black uppercase text-[10px] tracking-widest transition-all ${isRecording ? 'bg-white text-black' : 'bg-blue-600 text-white shadow-lg shadow-blue-600/20'}`}>
+            <h3 className="text-white font-black uppercase text-[10px] tracking-widest mb-2 italic">Capture Micro</h3>
+            <p className="text-[9px] text-gray-500 mb-6 text-center max-w-[220px]">Parle 20 à 30 secondes, naturellement, dans un endroit calme. Raconte ta journée par exemple.</p>
+            <button onClick={isRecording ? () => mediaRecorderRef.current?.stop() : startRecording} className={`w-full max-w-[200px] py-4 rounded-2xl font-black uppercase text-[10px] tracking-widest transition-all ${isRecording ? 'bg-white text-black' : 'bg-pink-600 text-white shadow-lg shadow-pink-600/20'}`}>
               {isRecording ? 'ARRÊTER' : 'DÉMARRER'}
             </button>
           </div>
@@ -497,40 +700,61 @@ function ModeExtractor({ onFingerprintCreated, apiKey }) {
           </div>
         </div>
       ) : (
-        <div className="glass p-10 rounded-[4rem] border-blue-500/30">
-          <div className="flex flex-col md:flex-row gap-12">
-            <div className="flex-1 space-y-8">
-              <div>
-                <label className="text-[10px] font-black text-blue-400 uppercase tracking-widest block mb-4 italic">Nommer cette signature</label>
-                <input type="text" value={customName} onChange={(e) => setCustomName(e.target.value)} className="bg-white/5 border border-white/10 rounded-2xl px-6 py-4 w-full text-white font-bold outline-none focus:border-blue-500 text-lg transition-all" />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="p-6 bg-white/[0.02] rounded-3xl border border-white/5">
-                  <div className="text-[9px] text-gray-500 uppercase font-black mb-2">Identité</div>
-                  <div className="text-md font-black text-white uppercase italic">{tempAnalysis.gender} • {tempAnalysis.maturity}</div>
-                </div>
-                <div className="p-6 bg-white/[0.02] rounded-3xl border border-white/5">
-                  <div className="text-[9px] text-gray-500 uppercase font-black mb-2">Tessiture</div>
-                  <div className="text-md font-black text-white uppercase italic">{tempAnalysis.pitch}</div>
-                </div>
-              </div>
+        <div className="glass p-8 md:p-10 rounded-[3rem] border-pink-500/30 space-y-8">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="p-6 bg-white/[0.02] rounded-3xl border border-white/5">
+              <div className="text-[9px] text-gray-500 uppercase font-black mb-2">Identité</div>
+              <div className="text-md font-black text-white uppercase italic">{tempAnalysis.gender} • {tempAnalysis.maturity}</div>
             </div>
-            <div className="md:w-1/3 flex flex-col justify-end">
-              <button onClick={saveSignature} className="w-full py-8 bg-blue-600 text-white rounded-[2rem] font-black uppercase text-xs tracking-widest shadow-2xl shadow-blue-600/40 hover:scale-[1.02] active:scale-95 transition-all">
-                SÉCURISER L'ADN
-              </button>
+            <div className="p-6 bg-white/[0.02] rounded-3xl border border-white/5">
+              <div className="text-[9px] text-gray-500 uppercase font-black mb-2">Hauteur (ta note)</div>
+              <div className="text-md font-black text-white uppercase italic">
+                {tempAnalysis.pitchInfo ? `${tempAnalysis.pitchInfo.hz} Hz • ${tempAnalysis.pitchInfo.note}` : tempAnalysis.pitch}
+              </div>
+              {tempAnalysis.pitchInfo && <div className="text-[9px] text-gray-500 mt-1">Plage : {tempAnalysis.pitchInfo.lowHz}–{tempAnalysis.pitchInfo.highHz} Hz ({tempAnalysis.pitch})</div>}
+            </div>
+            <div className="p-6 bg-white/[0.02] rounded-3xl border border-white/5">
+              <div className="text-[9px] text-gray-500 uppercase font-black mb-2">Texture</div>
+              <div className="text-md font-black text-white uppercase italic">{tempAnalysis.texture || '—'}</div>
+              <div className="text-[9px] text-gray-500 mt-1 line-clamp-2">{tempAnalysis.textureDetail}</div>
             </div>
           </div>
+
+          <div>
+            <label className="text-[10px] font-black text-pink-400 uppercase tracking-widest block mb-3 italic">Nommer cette voix</label>
+            <input type="text" value={customName} onChange={(e) => setCustomName(e.target.value)} className="bg-white/5 border border-white/10 rounded-2xl px-6 py-4 w-full text-white font-bold outline-none focus:border-pink-500 text-lg transition-all" />
+          </div>
+
+          <div>
+            <label className="text-[10px] font-black text-pink-400 uppercase tracking-widest block mb-2 italic">Portrait de ta voix (modifiable)</label>
+            <p className="text-[10px] text-gray-500 mb-3">C'est cette description qui sert à fabriquer ta voix. Elle est en anglais car le moteur la comprend mieux. Tu peux la retoucher (ex : « a bit huskier », « deeper », « slower »), puis recréer la voix.</p>
+            <textarea value={description} onChange={(e) => setDescription(e.target.value)} className="w-full h-28 bg-white/5 border border-white/10 rounded-2xl p-4 text-sm text-gray-200 outline-none focus:border-pink-500 resize-none" />
+          </div>
+
+          <div className="flex flex-col md:flex-row gap-4">
+            <button onClick={createVoice} disabled={isDesigning || !description.trim()} className="flex-1 py-5 bg-white/5 text-white rounded-[2rem] font-black uppercase text-[10px] tracking-widest border border-pink-500/40 hover:bg-pink-600/20 transition-all flex items-center justify-center gap-3">
+              {isDesigning ? <><i className="fas fa-circle-notch fa-spin"></i> Création de ta voix...</> : <><i className="fas fa-magic"></i> {designed ? 'Recréer la voix' : 'Créer ma voix sur mesure'}</>}
+            </button>
+            {designed?.sampleBase64 && (
+              <button onClick={playDesignedSample} className="py-5 px-8 bg-white/5 text-white rounded-[2rem] font-black uppercase text-[10px] tracking-widest border border-white/10 hover:bg-white/10 flex items-center justify-center gap-3">
+                <i className="fas fa-play"></i> Réécouter
+              </button>
+            )}
+            <button onClick={saveSignature} className="flex-1 py-5 bg-pink-600 text-white rounded-[2rem] font-black uppercase text-xs tracking-widest shadow-2xl shadow-pink-600/40 hover:scale-[1.02] active:scale-95 transition-all">
+              {designed ? 'Garder cette voix' : `Enregistrer (voix proche : ${tempAnalysis.voiceName})`}
+            </button>
+          </div>
+          {designed && <p className="text-[10px] text-green-400 text-center font-bold uppercase tracking-widest"><i className="fas fa-check mr-2"></i>Voix sur mesure créée. Écoute l'extrait, retouche le portrait si besoin, puis garde-la.</p>}
         </div>
       )}
 
       {isAnalyzing && (
         <div className="fixed inset-0 z-[100] glass flex flex-col items-center justify-center backdrop-blur-2xl">
           <div className="relative">
-            <div className="w-24 h-24 border-4 border-blue-500/10 border-t-blue-500 rounded-full animate-spin"></div>
-            <div className="absolute inset-0 flex items-center justify-center"><i className="fas fa-dna text-blue-500 animate-pulse text-xl"></i></div>
+            <div className="w-24 h-24 border-4 border-pink-500/10 border-t-pink-500 rounded-full animate-spin"></div>
+            <div className="absolute inset-0 flex items-center justify-center"><i className="fas fa-dna text-pink-500 animate-pulse text-xl"></i></div>
           </div>
-          <p className="mt-8 text-blue-400 font-black uppercase tracking-widest text-[11px] animate-pulse">Extraction de l'empreinte en cours...</p>
+          <p className="mt-8 text-pink-400 font-black uppercase tracking-widest text-[11px] animate-pulse">Extraction de l'empreinte en cours...</p>
           <p className="mt-2 text-gray-600 font-bold uppercase text-[9px]">Analyse du flux audio-visuel</p>
         </div>
       )}
@@ -541,7 +765,9 @@ function ModeExtractor({ onFingerprintCreated, apiKey }) {
 /* =========================================================
    COMPOSANT: ModeSynthesizer
    ========================================================= */
-function ModeSynthesizer({ footprints, selectedId, onSelectId, persistedText, onTextChange, persistedPlan, onPlanChange, persistedCategory, onCategoryChange, persistedSub, onSubChange, persistedImpact, onImpactChange, apiKey }) {
+function ModeSynthesizer({ footprints, selectedId, onSelectId, persistedText, onTextChange, persistedPlan, onPlanChange, persistedCategory, onCategoryChange, persistedSub, onSubChange, persistedImpact, onImpactChange, onUpdateFootprint, apiKey }) {
+  const [voiceChoice, setVoiceChoice] = useState('designed');
+  const [isDesigning, setIsDesigning] = useState(false);
   const [isPlanning, setIsPlanning] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -555,6 +781,28 @@ function ModeSynthesizer({ footprints, selectedId, onSelectId, persistedText, on
 
   const selectedFootprint = footprints.find(f => f.id === selectedId);
 
+  // Voix réellement utilisée : ta voix sur mesure, ou l'une des 30 voix prédéfinies
+  const activeVoice = (() => {
+    if (!selectedFootprint) return 'Zephyr';
+    if (voiceChoice === 'designed') return selectedFootprint.designedVoiceId || selectedFootprint.voiceName || 'Zephyr';
+    return voiceChoice;
+  })();
+
+  const designForFootprint = async () => {
+    if (!selectedFootprint) return;
+    const fp = selectedFootprint;
+    const description = fp.voiceDesignPrompt ||
+      `A ${fp.maturity || 'adult'} French ${fp.gender === 'masculin' ? 'man' : 'woman'} with a ${fp.pitch === 'grave' ? 'low' : fp.pitch === 'aiguë' ? 'high' : 'medium'}-pitched voice. Texture: ${fp.textureDetail || fp.texture || 'natural'}. Native French accent.`;
+    setIsDesigning(true);
+    setError(null);
+    try {
+      const v = await designVoice({ name: fp.name, gender: fp.gender, description }, apiKey);
+      await onUpdateFootprint({ ...fp, voiceDesignPrompt: description, designedVoiceId: v.id, designedSampleBase64: v.sampleBase64 });
+      setVoiceChoice('designed');
+    } catch (err) { setError(`Création de la voix impossible : ${err.message}`); }
+    finally { setIsDesigning(false); }
+  };
+
   useEffect(() => {
     if (selectedFootprint && !persistedCategory) {
       onCategoryChange(selectedFootprint.emotion);
@@ -567,21 +815,28 @@ function ModeSynthesizer({ footprints, selectedId, onSelectId, persistedText, on
     try {
       setIsPlanning(true);
       setError(null);
-      const result = await planSpeech(persistedText, persistedImpact, apiKey);
+      const result = await planSpeech(persistedText, persistedImpact, persistedCategory, apiKey);
       if (result && result.speech_plan && result.speech_plan.length > 0) {
         onPlanChange(result.speech_plan);
         if (result.emotional_impact_target) onImpactChange(result.emotional_impact_target);
       } else { throw new Error("Planification vide."); }
     } catch (err) {
       setError(`Analyse du flow indisponible: ${err.message || 'Erreur directe'}`);
-      onPlanChange([{ text: persistedText, vocal_action: 'none' }]);
+      onPlanChange([{ text: persistedText, vocal_action: 'none', nuance: '' }]);
     } finally { setIsPlanning(false); }
   };
 
   const handleUpdateSegment = (index, action) => {
     if (!persistedPlan) return;
     const newPlan = [...persistedPlan];
-    newPlan[index].vocal_action = action;
+    newPlan[index] = { ...newPlan[index], vocal_action: action };
+    onPlanChange(newPlan);
+  };
+
+  const handleUpdateNuance = (index, nuance) => {
+    if (!persistedPlan) return;
+    const newPlan = [...persistedPlan];
+    newPlan[index] = { ...newPlan[index], nuance };
     onPlanChange(newPlan);
   };
 
@@ -591,8 +846,7 @@ function ModeSynthesizer({ footprints, selectedId, onSelectId, persistedText, on
     try {
       setLoadingSegmentIdx(idx);
       setError(null);
-      const base64 = await synthesizeSpeech([segment], selectedFootprint, { category: persistedCategory, sub: persistedSub }, persistedImpact, apiKey);
-      const bytes = decode(base64);
+      const bytes = await synthesizeSpeech([segment], activeVoice, { category: persistedCategory, sub: persistedSub }, persistedImpact, apiKey);
       const wavBlob = createWavBlob(bytes, 24000);
       const url = URL.createObjectURL(wavBlob);
       if (!segmentAudioRef.current) segmentAudioRef.current = new Audio();
@@ -608,8 +862,7 @@ function ModeSynthesizer({ footprints, selectedId, onSelectId, persistedText, on
     try {
       setLoadingSegmentIdx(idx);
       setError(null);
-      const base64 = await synthesizeSpeech([segment], selectedFootprint, { category: persistedCategory, sub: persistedSub }, persistedImpact, apiKey);
-      const bytes = decode(base64);
+      const bytes = await synthesizeSpeech([segment], activeVoice, { category: persistedCategory, sub: persistedSub }, persistedImpact, apiKey);
       const wavBlob = createWavBlob(bytes, 24000);
       const url = URL.createObjectURL(wavBlob);
       const a = document.createElement('a');
@@ -628,8 +881,7 @@ function ModeSynthesizer({ footprints, selectedId, onSelectId, persistedText, on
       setIsGenerating(true);
       setError(null);
       setIsPlaying(false);
-      const base64 = await synthesizeSpeech(planToUse, selectedFootprint, { category: persistedCategory, sub: persistedSub }, persistedImpact, apiKey);
-      const bytes = decode(base64);
+      const bytes = await synthesizeSpeech(planToUse, activeVoice, { category: persistedCategory, sub: persistedSub }, persistedImpact, apiKey);
       const wavBlob = createWavBlob(bytes, 24000);
       const url = URL.createObjectURL(wavBlob);
       setDownloadUrl(url);
@@ -670,19 +922,34 @@ function ModeSynthesizer({ footprints, selectedId, onSelectId, persistedText, on
             <label className="block text-[10px] font-black text-gray-500 uppercase tracking-widest">SIGNATURES</label>
             <div className="flex flex-col gap-2 max-h-[200px] overflow-y-auto pr-2 custom-scrollbar">
               {footprints.map(fp => (
-                <button key={fp.id} onClick={() => onSelectId(fp.id)} className={`p-4 rounded-2xl text-left border transition-all ${selectedId === fp.id ? 'bg-blue-600/10 border-blue-500/50 text-blue-100' : 'bg-white/5 border-white/5 text-gray-400'}`}>
+                <button key={fp.id} onClick={() => onSelectId(fp.id)} className={`p-4 rounded-2xl text-left border transition-all ${selectedId === fp.id ? 'bg-pink-600/10 border-pink-500/50 text-pink-100' : 'bg-white/5 border-white/5 text-gray-400'}`}>
                   <div className="font-black text-sm truncate italic uppercase">{fp.name}</div>
                 </button>
               ))}
             </div>
           </div>
 
+          <div className="space-y-3">
+            <label className="block text-[10px] font-black text-pink-400 uppercase tracking-widest">VOIX UTILISÉE</label>
+            <select value={voiceChoice} onChange={(e) => setVoiceChoice(e.target.value)} className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-3 text-[11px] font-bold text-white outline-none cursor-pointer">
+              <option value="designed" className="bg-[#0a0a0c]">
+                {selectedFootprint?.designedVoiceId ? `★ Ma voix sur mesure (${selectedFootprint?.name})` : `Voix la plus proche (${selectedFootprint?.voiceName || 'Zephyr'})`}
+              </option>
+              {Object.entries(PREBUILT_VOICES).map(([name, desc]) => <option key={name} value={name} className="bg-[#0a0a0c]">{name} • {desc}</option>)}
+            </select>
+            {selectedFootprint && !selectedFootprint.designedVoiceId && (
+              <button onClick={designForFootprint} disabled={isDesigning} className="w-full py-3 rounded-xl text-[9px] font-black uppercase tracking-widest border border-pink-500/40 text-pink-300 hover:bg-pink-600/20 transition-all">
+                {isDesigning ? <><i className="fas fa-circle-notch fa-spin mr-2"></i>Création...</> : <><i className="fas fa-magic mr-2"></i>Créer la voix sur mesure</>}
+              </button>
+            )}
+          </div>
+
           <div className="space-y-4">
-            <label className="block text-[10px] font-black text-blue-400 uppercase tracking-widest">IMPACT CIBLE (STRATÉGIQUE)</label>
+            <label className="block text-[10px] font-black text-pink-400 uppercase tracking-widest">IMPACT CIBLE (STRATÉGIQUE)</label>
             <div className="grid grid-cols-2 gap-2">
               {Object.entries(IMPACT_MAP).map(([key, info]) => (
                 <button key={key} onClick={() => onImpactChange(key)} title={info.description}
-                  className={`flex flex-col items-center justify-center p-3 rounded-xl transition-all border ${persistedImpact === key ? 'bg-blue-600 border-blue-500 text-white' : 'bg-white/5 border-white/5 text-gray-500 hover:border-white/20'}`}>
+                  className={`flex flex-col items-center justify-center p-3 rounded-xl transition-all border ${persistedImpact === key ? 'bg-pink-600 border-pink-500 text-white' : 'bg-white/5 border-white/5 text-gray-500 hover:border-white/20'}`}>
                   <i className={`fas ${info.icon} mb-1 text-xs`}></i>
                   <span className="text-[8px] font-black uppercase tracking-tighter text-center leading-none">{info.label}</span>
                 </button>
@@ -700,6 +967,16 @@ function ModeSynthesizer({ footprints, selectedId, onSelectId, persistedText, on
                 </button>
               ))}
             </div>
+            {persistedCategory && EMOTION_MAP[persistedCategory] && (
+              <div className="flex flex-wrap gap-2">
+                {EMOTION_MAP[persistedCategory].sub.map(sub => (
+                  <button key={sub} onClick={() => onSubChange(sub)}
+                    className={`px-3 py-1.5 rounded-full text-[8px] font-black uppercase tracking-widest border transition-all ${persistedSub === sub ? 'bg-pink-600 border-pink-500 text-white' : 'bg-white/5 border-white/5 text-gray-500'}`}>
+                    {sub}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {history.length > 0 && (
@@ -710,7 +987,7 @@ function ModeSynthesizer({ footprints, selectedId, onSelectId, persistedText, on
                   <div key={item.id} className="flex items-center justify-between p-3 bg-white/5 rounded-xl border border-white/5 group">
                     <div className="text-[9px] font-bold text-gray-500 truncate italic w-1/2">{item.text}</div>
                     <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                      <button onClick={() => { if (audioRef.current) { audioRef.current.src = item.url; audioRef.current.play(); } }} className="w-6 h-6 flex items-center justify-center text-blue-400 hover:text-white"><i className="fas fa-play text-[8px]"></i></button>
+                      <button onClick={() => { if (audioRef.current) { audioRef.current.src = item.url; audioRef.current.play(); } }} className="w-6 h-6 flex items-center justify-center text-pink-400 hover:text-white"><i className="fas fa-play text-[8px]"></i></button>
                       <a href={item.url} download={`PRISE_${selectedFootprint?.name}.wav`} className="w-6 h-6 flex items-center justify-center text-gray-500 hover:text-white"><i className="fas fa-download text-[8px]"></i></a>
                     </div>
                   </div>
@@ -724,10 +1001,10 @@ function ModeSynthesizer({ footprints, selectedId, onSelectId, persistedText, on
           <div className="space-y-4">
             <label className="block text-[10px] font-black text-gray-500 uppercase tracking-widest">SCRIPT</label>
             <div className="glass rounded-[2rem] p-6 border border-white/10 relative">
-              <textarea value={persistedText} onChange={(e) => { onTextChange(e.target.value); if (persistedPlan) onPlanChange(null); }} placeholder="Saisissez le script..." className="w-full h-32 bg-transparent border-none focus:ring-0 text-xl resize-none placeholder:text-gray-800 font-medium italic" />
+              <textarea value={persistedText} onChange={(e) => { onTextChange(e.target.value); if (persistedPlan) onPlanChange(null); }} placeholder="Écris ton script... Astuce : tu peux glisser des sons directement dans le texte, ex. <sigh>, <laugh>, <breath>, <short pause>, <long pause>" className="w-full h-32 bg-transparent border-none focus:ring-0 text-xl resize-none placeholder:text-gray-800 font-medium italic" />
               <div className="flex justify-end mt-4">
                 <button onClick={handlePlanSpeech} disabled={isPlanning || !persistedText.trim()} className="px-6 py-3 bg-white/5 text-white rounded-xl text-[10px] font-black uppercase border border-white/10 hover:bg-white/10 transition-all flex items-center gap-2">
-                  {isPlanning ? <i className="fas fa-spinner fa-spin text-blue-500"></i> : <i className="fas fa-magic text-blue-400"></i>} ANALYSER LE FLOW (INTENTION IA)
+                  {isPlanning ? <i className="fas fa-spinner fa-spin text-pink-500"></i> : <i className="fas fa-magic text-pink-400"></i>} DIRIGER CHAQUE PHRASE (IA)
                 </button>
               </div>
             </div>
@@ -735,14 +1012,14 @@ function ModeSynthesizer({ footprints, selectedId, onSelectId, persistedText, on
 
           {persistedPlan && (
             <div className="space-y-4">
-              <label className="block text-[10px] font-black text-blue-400 uppercase tracking-widest">DIRECTION D'ACTEUR PAR SEGMENT</label>
+              <label className="block text-[10px] font-black text-pink-400 uppercase tracking-widest">DIRECTION D'ACTEUR PAR SEGMENT</label>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {persistedPlan.map((segment, idx) => (
-                  <div key={idx} className="bg-white/5 border border-white/10 p-5 rounded-[2rem] flex flex-col gap-4 hover:border-blue-500/20 transition-all">
+                  <div key={idx} className="bg-white/5 border border-white/10 p-5 rounded-[2rem] flex flex-col gap-4 hover:border-pink-500/20 transition-all">
                     <div className="flex items-start justify-between">
                       <p className="text-sm text-gray-300 font-medium italic pr-4 leading-relaxed">"{segment.text}"</p>
                       <div className="flex gap-2">
-                        <button onClick={() => previewSegment(idx)} disabled={loadingSegmentIdx === idx} className={`w-8 h-8 rounded-full flex items-center justify-center transition-all ${loadingSegmentIdx === idx ? 'bg-blue-600' : 'bg-white/5 text-gray-500 hover:text-white'}`}>
+                        <button onClick={() => previewSegment(idx)} disabled={loadingSegmentIdx === idx} className={`w-8 h-8 rounded-full flex items-center justify-center transition-all ${loadingSegmentIdx === idx ? 'bg-pink-600' : 'bg-white/5 text-gray-500 hover:text-white'}`}>
                           {loadingSegmentIdx === idx ? <i className="fas fa-circle-notch fa-spin"></i> : <i className="fas fa-play text-[10px]"></i>}
                         </button>
                         <button onClick={() => downloadSegment(idx)} disabled={loadingSegmentIdx === idx} className="w-8 h-8 rounded-full bg-white/5 text-gray-500 hover:text-white flex items-center justify-center">
@@ -751,11 +1028,15 @@ function ModeSynthesizer({ footprints, selectedId, onSelectId, persistedText, on
                       </div>
                     </div>
                     <div className="flex items-center gap-3 border-t border-white/5 pt-4">
-                      <i className={`fas ${VOCAL_ACTIONS[segment.vocal_action || 'none'].icon} text-[10px] text-blue-500`}></i>
+                      <i className={`fas ${VOCAL_ACTIONS[segment.vocal_action || 'none'].icon} text-[10px] text-pink-500`}></i>
                       <select value={segment.vocal_action || 'none'} onChange={(e) => handleUpdateSegment(idx, e.target.value)} className="bg-transparent text-[10px] font-black uppercase text-gray-400 outline-none cursor-pointer hover:text-white">
                         {Object.entries(VOCAL_ACTIONS).map(([key, val]) => <option key={key} value={key} className="bg-[#0a0a0c]">{val.label}</option>)}
                       </select>
-                      {segment.speech_tempo && <span className="text-[8px] bg-blue-600/20 text-blue-400 px-2 py-1 rounded-full uppercase font-black">{segment.speech_tempo}</span>}
+                      {segment.speech_tempo && <span className="text-[8px] bg-pink-600/20 text-pink-400 px-2 py-1 rounded-full uppercase font-black">{segment.speech_tempo}</span>}
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <i className="fas fa-theater-masks text-[10px] text-pink-500"></i>
+                      <input value={segment.nuance || ''} onChange={(e) => handleUpdateNuance(idx, e.target.value)} placeholder="Émotion de cette phrase (ex : quietly hurt, almost a whisper)" className="flex-1 bg-white/5 border border-white/5 rounded-lg px-3 py-2 text-[10px] text-gray-300 outline-none focus:border-pink-500" />
                     </div>
                   </div>
                 ))}
@@ -764,22 +1045,22 @@ function ModeSynthesizer({ footprints, selectedId, onSelectId, persistedText, on
           )}
 
           <div className="flex justify-center pt-8">
-            <button onClick={handleSynthesize} disabled={isGenerating || !persistedText.trim()} className="bg-blue-600 hover:bg-blue-500 text-white font-black uppercase tracking-widest px-16 py-6 rounded-3xl flex items-center gap-4 transition-all shadow-2xl shadow-blue-600/40 group">
+            <button onClick={handleSynthesize} disabled={isGenerating || !persistedText.trim()} className="bg-pink-600 hover:bg-pink-500 text-white font-black uppercase tracking-widest px-16 py-6 rounded-3xl flex items-center gap-4 transition-all shadow-2xl shadow-pink-600/40 group">
               {isGenerating ? <><i className="fas fa-dna fa-spin"></i> CALCUL DE L'HUMANITÉ...</> : <><i className="fas fa-microphone-alt group-hover:animate-bounce"></i> GÉNÉRER LA PRISE COMPLÈTE</>}
             </button>
           </div>
 
           {downloadUrl && !isGenerating && (
-            <div className={`p-8 rounded-[3rem] border transition-all ${isPlaying ? 'bg-blue-600/10 border-blue-500/40' : 'bg-white/[0.02] border-white/10'}`}>
+            <div className={`p-8 rounded-[3rem] border transition-all ${isPlaying ? 'bg-pink-600/10 border-pink-500/40' : 'bg-white/[0.02] border-white/10'}`}>
               <div className="flex flex-col md:flex-row items-center gap-8">
-                <button onClick={togglePlayback} className={`w-20 h-20 rounded-full flex items-center justify-center text-2xl transition-all ${isPlaying ? 'bg-white text-blue-600 shadow-xl' : 'bg-blue-600 text-white'}`}>
+                <button onClick={togglePlayback} className={`w-20 h-20 rounded-full flex items-center justify-center text-2xl transition-all ${isPlaying ? 'bg-white text-pink-600 shadow-xl' : 'bg-pink-600 text-white'}`}>
                   <i className={`fas ${isPlaying ? 'fa-pause' : 'fa-play ml-1'}`}></i>
                 </button>
                 <div className="flex-1">
-                  <div className="text-[10px] font-black text-blue-400 uppercase tracking-widest mb-1 italic">AUDIO HD PRÊT</div>
+                  <div className="text-[10px] font-black text-pink-400 uppercase tracking-widest mb-1 italic">AUDIO HD PRÊT</div>
                   <div className="text-xs font-black text-white uppercase">{selectedFootprint?.name} • Impact: {persistedImpact}</div>
                 </div>
-                <a href={downloadUrl} download={`FINAL_${selectedFootprint?.name}.wav`} className="p-5 bg-blue-600 text-white rounded-3xl flex items-center gap-3 hover:scale-105 transition-all shadow-lg shadow-blue-600/20">
+                <a href={downloadUrl} download={`FINAL_${selectedFootprint?.name}.wav`} className="p-5 bg-pink-600 text-white rounded-3xl flex items-center gap-3 hover:scale-105 transition-all shadow-lg shadow-pink-600/20">
                   <i className="fas fa-download text-xl"></i>
                   <span className="text-[10px] font-black uppercase tracking-widest">TÉLÉCHARGER</span>
                 </a>
@@ -793,10 +1074,78 @@ function ModeSynthesizer({ footprints, selectedId, onSelectId, persistedText, on
 }
 
 /* =========================================================
+   ILLUSTRATION D'ACCUEIL : profil qui parle, notes et ondes qui sortent de la bouche
+   ========================================================= */
+function LipsIllustration({ className }) {
+  const notes = [
+    { ch: '♪', x: 330, y: 215, size: 40, delay: '0s' },
+    { ch: '♫', x: 345, y: 235, size: 46, delay: '0.9s' },
+    { ch: '♬', x: 335, y: 225, size: 38, delay: '1.8s' },
+    { ch: '♩', x: 350, y: 220, size: 34, delay: '2.7s' },
+    { ch: '♪', x: 340, y: 240, size: 30, delay: '3.6s' }
+  ];
+  return (
+    <svg viewBox="0 0 600 380" className={className} role="img" aria-label="Une personne de profil qui parle, des notes et des ondes sortent de sa bouche">
+      <defs>
+        <linearGradient id="slFace" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.14" />
+          <stop offset="100%" stopColor="#ffffff" stopOpacity="0.02" />
+        </linearGradient>
+        <linearGradient id="slLips" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#f472b6" />
+          <stop offset="100%" stopColor="#be185d" />
+        </linearGradient>
+        <linearGradient id="slNote" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#f9a8d4" />
+          <stop offset="100%" stopColor="#e879f9" />
+        </linearGradient>
+        <filter id="slGlow" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="6" result="b" />
+          <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+        </filter>
+      </defs>
+
+      {/* Profil (tourné vers la droite) */}
+      <path d="M170,30 C235,22 282,62 286,120 C288,140 292,150 306,170 C312,179 311,186 302,189 L292,192
+               C291,197 293,201 290,204 C284,206 282,209 284,213
+               L276,222 L276,238
+               C283,244 284,250 279,256 C276,268 272,280 258,288 C246,295 232,296 224,300
+               L222,380 L110,380 C116,340 118,312 104,288 C78,250 70,210 74,160 C80,80 116,36 170,30 Z"
+            fill="url(#slFace)" stroke="rgba(255,255,255,0.35)" strokeWidth="2" strokeLinejoin="round" />
+      {/* Oeil et sourcil */}
+      <path d="M246,112 C254,108 262,108 268,112" stroke="rgba(255,255,255,0.55)" strokeWidth="3" fill="none" strokeLinecap="round" />
+      <path d="M244,96 C254,88 266,88 274,94" stroke="rgba(255,255,255,0.3)" strokeWidth="3" fill="none" strokeLinecap="round" />
+      {/* Cheveux */}
+      <path d="M170,30 C120,32 80,70 74,140 C70,190 84,232 100,262 C92,210 98,150 132,104 C160,70 210,58 250,66 C232,42 204,30 170,30 Z"
+            fill="rgba(236,72,153,0.18)" />
+
+      {/* Bouche ouverte */}
+      <g filter="url(#slGlow)">
+        <path d="M284,212 C292,206 302,207 306,213 C300,214 292,216 284,218 Z" fill="url(#slLips)" />
+        <ellipse cx="292" cy="229" rx="12" ry="10" fill="#1a0610" />
+        <path d="M282,238 C292,244 302,243 306,238 C302,250 290,254 280,248 Z" fill="url(#slLips)" />
+      </g>
+
+      {/* Ondes vocales */}
+      {[0, 1, 2, 3].map(i => (
+        <path key={i} className="sl-wave" style={{ animationDelay: `${i * 0.45}s` }}
+              d={`M${322 + i * 26},${200 - i * 18} Q${340 + i * 32},${229} ${322 + i * 26},${258 + i * 18}`}
+              stroke="#ec4899" strokeWidth={4 - i * 0.6} fill="none" strokeLinecap="round" />
+      ))}
+
+      {/* Notes qui s'envolent */}
+      {notes.map((n, i) => (
+        <text key={i} x={n.x} y={n.y} fontSize={n.size} fill="url(#slNote)" className="sl-note" style={{ animationDelay: n.delay }}>{n.ch}</text>
+      ))}
+    </svg>
+  );
+}
+
+/* =========================================================
    APP RACINE
    ========================================================= */
 function App() {
-  const [apiKey, setApiKey] = useState(localStorage.getItem('studiolips_vertex_key') || '');
+  const [apiKey, setApiKey] = useState(localStorage.getItem('studiolips_gemini_key') || '');
   const [keyInput, setKeyInput] = useState('');
   const [view, setView] = useState(apiKey ? 'landing' : 'setup');
   const [activeMode, setActiveMode] = useState('extract');
@@ -825,11 +1174,13 @@ function App() {
   }, []);
 
   const saveApiKey = () => {
-    if (!keyInput.trim().startsWith('AQ')) {
-      alert("Ta clé Vertex Express Mode doit commencer par 'AQ'.");
+    const k = keyInput.trim();
+    if (!k) return;
+    if (k.startsWith('AQ')) {
+      alert("Ça ressemble à ton ancienne clé Vertex. Pour cette version, il faut une clé Google AI Studio (elle commence en général par « AIza »).");
       return;
     }
-    localStorage.setItem('studiolips_vertex_key', keyInput.trim());
+    localStorage.setItem('studiolips_gemini_key', k);
     setApiKey(keyInput.trim());
     setView('landing');
   };
@@ -847,6 +1198,11 @@ function App() {
       console.error(e);
       alert("Erreur de stockage inattendue. Réessaie, et si ça persiste, réinitialise.");
     }
+  };
+
+  const handleUpdateFootprint = async (fp) => {
+    await idbPut(fp);
+    setFootprints(prev => prev.map(f => f.id === fp.id ? fp : f));
   };
 
   const clearAll = async () => {
@@ -888,17 +1244,21 @@ function App() {
   if (view === 'setup') {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center p-6 text-center bg-[#0a0a0c] relative overflow-hidden">
-        <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-blue-600/10 rounded-full blur-[120px]"></div>
-        <div className="max-w-md z-10">
-          <div className="w-16 h-16 bg-gradient-to-br from-blue-600 to-indigo-700 rounded-2xl flex items-center justify-center shadow-2xl shadow-blue-900/40 mx-auto mb-8">
-            <i className="fas fa-wave-square text-white text-xl"></i>
-          </div>
+        <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-pink-600/10 rounded-full blur-[120px]"></div>
+        <div className="max-w-lg z-10">
+          <LipsIllustration className="w-64 mx-auto mb-4" />
           <h1 className="text-5xl md:text-6xl font-black tracking-tighter mb-3 bg-gradient-to-b from-white to-gray-500 bg-clip-text text-transparent uppercase italic">STUDIO LIPS</h1>
-          <p className="text-lg md:text-xl text-white font-black uppercase tracking-widest mb-10">CRÉE TA SIGNATURE VOCALE</p>
-          <input type="password" value={keyInput} onChange={(e) => setKeyInput(e.target.value)} placeholder="AQ..." className="bg-white/5 border border-white/10 rounded-2xl px-6 py-4 w-full text-white font-bold outline-none focus:border-blue-500 text-center mb-6" />
-          <button onClick={saveApiKey} className="w-full py-4 bg-blue-600 text-white rounded-2xl font-black uppercase text-xs tracking-widest shadow-xl shadow-blue-600/30">
+          <p className="text-sm text-gray-400 font-bold uppercase tracking-widest mb-8">Connecte ta clé gratuite Google pour commencer</p>
+          <ol className="text-left text-sm text-gray-300 space-y-3 mb-8 glass rounded-3xl p-6">
+            <li><span className="text-pink-400 font-black mr-2">1.</span>Ouvre <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" className="text-pink-400 underline">aistudio.google.com/apikey</a> et connecte-toi avec ton compte Google.</li>
+            <li><span className="text-pink-400 font-black mr-2">2.</span>Clique sur <b>« Create API key »</b> (ou « Créer une clé API »). C'est gratuit, sans carte bancaire.</li>
+            <li><span className="text-pink-400 font-black mr-2">3.</span>Copie la clé (elle commence par <b>AIza</b>) et colle-la ci-dessous.</li>
+          </ol>
+          <input type="password" value={keyInput} onChange={(e) => setKeyInput(e.target.value)} placeholder="AIza..." className="bg-white/5 border border-white/10 rounded-2xl px-6 py-4 w-full text-white font-bold outline-none focus:border-pink-500 text-center mb-6" />
+          <button onClick={saveApiKey} className="w-full py-4 bg-pink-600 text-white rounded-2xl font-black uppercase text-xs tracking-widest shadow-xl shadow-pink-600/30">
             VALIDER
           </button>
+          <p className="text-[10px] text-gray-600 mt-4">La clé reste uniquement dans ce navigateur.</p>
         </div>
       </div>
     );
@@ -907,19 +1267,18 @@ function App() {
   if (view === 'landing') {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center p-6 text-center bg-[#0a0a0c] relative overflow-hidden">
-        <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-blue-600/10 rounded-full blur-[120px]"></div>
-        <div className="absolute bottom-[-10%] right-[-10%] w-[30%] h-[30%] bg-indigo-600/5 rounded-full blur-[100px]"></div>
+        <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-pink-600/10 rounded-full blur-[120px]"></div>
+        <div className="absolute bottom-[-10%] right-[-10%] w-[30%] h-[30%] bg-fuchsia-600/10 rounded-full blur-[100px]"></div>
         <div className="max-w-4xl z-10">
-          <div className="w-20 h-20 bg-gradient-to-br from-blue-600 to-indigo-700 rounded-2xl flex items-center justify-center shadow-2xl shadow-blue-900/40 mx-auto mb-10">
-            <i className="fas fa-wave-square text-white text-3xl"></i>
-          </div>
-          <h1 className="text-6xl md:text-8xl font-black tracking-tighter mb-6 bg-gradient-to-b from-white to-gray-500 bg-clip-text text-transparent uppercase italic">STUDIO LIPS</h1>
-          <p className="text-2xl md:text-3xl text-white font-black uppercase tracking-widest mb-14">CRÉE TA SIGNATURE VOCALE</p>
-          <button onClick={() => setView('app')} className="group relative px-14 py-6 font-bold text-white bg-blue-600 rounded-full shadow-2xl shadow-blue-600/40 hover:scale-105 active:scale-95 transition-all uppercase tracking-widest text-sm overflow-hidden">
+          <LipsIllustration className="w-full max-w-xl mx-auto mb-6" />
+          <h1 className="text-6xl md:text-8xl font-black tracking-tighter mb-4 bg-gradient-to-b from-white to-gray-500 bg-clip-text text-transparent uppercase italic">STUDIO LIPS</h1>
+          <p className="text-xl md:text-2xl text-white font-black uppercase tracking-widest mb-3">Ta voix. Toutes ses émotions.</p>
+          <p className="text-sm text-gray-500 font-bold mb-12">Enregistre-toi, l'IA crée une voix inspirée de la tienne et la fait jouer comme une actrice.</p>
+          <button onClick={() => setView('app')} className="group relative px-14 py-6 font-bold text-white bg-pink-600 rounded-full shadow-2xl shadow-pink-600/40 hover:scale-105 active:scale-95 transition-all uppercase tracking-widest text-sm overflow-hidden">
             <span className="relative z-10">COMMENCER L'EXPÉRIENCE</span>
           </button>
           <button onClick={() => setView('setup')} className="block mx-auto mt-6 text-[10px] text-gray-600 hover:text-gray-400 uppercase font-bold tracking-widest">
-            Changer de clé Vertex
+            Changer de clé
           </button>
         </div>
       </div>
@@ -930,12 +1289,12 @@ function App() {
     <div className="min-h-screen flex flex-col bg-[#0a0a0c]">
       <header className="border-b border-white/5 py-4 px-6 md:px-12 flex items-center justify-between sticky top-0 glass z-50">
         <div className="flex items-center gap-3 cursor-pointer" onClick={() => setView('landing')}>
-          <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center"><i className="fas fa-wave-square text-white text-xs"></i></div>
-          <h1 className="text-lg font-bold tracking-tight">STUDIO <span className="text-blue-500 italic">LIPS</span></h1>
+          <div className="w-8 h-8 bg-pink-600 rounded-lg flex items-center justify-center"><i className="fas fa-wave-square text-white text-xs"></i></div>
+          <h1 className="text-lg font-bold tracking-tight">STUDIO <span className="text-pink-500 italic">LIPS</span></h1>
         </div>
         <nav className="flex items-center gap-1 bg-white/5 p-1 rounded-full border border-white/5">
-          <button onClick={() => setActiveMode('extract')} className={`px-5 py-2 rounded-full text-[10px] font-black uppercase tracking-widest transition-all ${activeMode === 'extract' ? 'bg-blue-600 text-white' : 'text-gray-500'}`}>1. Capture</button>
-          <button onClick={() => setActiveMode('synthesize')} className={`px-5 py-2 rounded-full text-[10px] font-black uppercase tracking-widest transition-all ${activeMode === 'synthesize' ? 'bg-blue-600 text-white' : 'text-gray-500'}`}>2. Synthèse</button>
+          <button onClick={() => setActiveMode('extract')} className={`px-5 py-2 rounded-full text-[10px] font-black uppercase tracking-widest transition-all ${activeMode === 'extract' ? 'bg-pink-600 text-white' : 'text-gray-500'}`}>1. Capture</button>
+          <button onClick={() => setActiveMode('synthesize')} className={`px-5 py-2 rounded-full text-[10px] font-black uppercase tracking-widest transition-all ${activeMode === 'synthesize' ? 'bg-pink-600 text-white' : 'text-gray-500'}`}>2. Synthèse</button>
         </nav>
         <button onClick={clearAll} className="text-[10px] font-black text-gray-600 hover:text-red-500 transition-colors uppercase tracking-widest">Réinitialiser</button>
       </header>
@@ -958,6 +1317,7 @@ function App() {
             onSubChange={setSynthSub}
             persistedImpact={synthImpact}
             onImpactChange={setSynthImpact}
+            onUpdateFootprint={handleUpdateFootprint}
             apiKey={apiKey}
           />
         )}
@@ -967,10 +1327,10 @@ function App() {
             <h3 className="text-[10px] font-black text-gray-600 uppercase tracking-widest mb-8">BIBLIOTHÈQUE ({footprints.length}/3)</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {footprints.map(fp => (
-                <div key={fp.id} onClick={() => { setSelectedFootprintId(fp.id); setActiveMode('synthesize'); }} className={`glass p-5 rounded-3xl border transition-all cursor-pointer relative group ${selectedFootprintId === fp.id ? 'border-blue-500 bg-blue-500/5' : 'border-white/5 hover:border-blue-500/20'}`}>
+                <div key={fp.id} onClick={() => { setSelectedFootprintId(fp.id); setActiveMode('synthesize'); }} className={`glass p-5 rounded-3xl border transition-all cursor-pointer relative group ${selectedFootprintId === fp.id ? 'border-pink-500 bg-pink-500/5' : 'border-white/5 hover:border-pink-500/20'}`}>
                   <div className="flex justify-between items-start mb-4">
                     <div className="flex gap-2">
-                      <button onClick={(e) => playOriginalSample(fp, e)} className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all ${playingOriginalId === fp.id ? 'bg-blue-600 text-white' : 'bg-blue-600/10 text-blue-400 hover:bg-blue-600/20'}`} title="Écouter l'échantillon">
+                      <button onClick={(e) => playOriginalSample(fp, e)} className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all ${playingOriginalId === fp.id ? 'bg-pink-600 text-white' : 'bg-pink-600/10 text-pink-400 hover:bg-pink-600/20'}`} title="Écouter l'échantillon">
                         <i className={`fas ${playingOriginalId === fp.id ? 'fa-stop' : 'fa-play ml-0.5'} text-[10px]`}></i>
                       </button>
                       <a href={`data:${fp.mimeType};base64,${fp.originalAudioBase64}`} download={`ADN_${fp.name}.wav`} onClick={(e) => e.stopPropagation()} className="w-9 h-9 rounded-xl bg-white/5 text-gray-400 flex items-center justify-center hover:bg-white/10 hover:text-white transition-all" title="Télécharger l'ADN">
