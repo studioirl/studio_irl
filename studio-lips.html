@@ -2,12 +2,12 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
 <title>Studio Lips 2.0 - S.IRL</title>
 <meta name="theme-color" content="#0a0a0c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Studio Lips">
 <link rel="manifest" href="studio-lips.webmanifest">
 <link rel="icon" type="image/png" href="studio-lips-icon-192.png">
@@ -18,6 +18,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
 <style>
+  html,body{ overflow-x:hidden; max-width:100%; }
+  input,textarea,select{ font-size:16px !important; }
   body{ background-color:#0a0a0c; color:#f0f0f0; font-family:'Inter',system-ui,-apple-system,sans-serif; }
   .glass{ background:rgba(255,255,255,0.03); backdrop-filter:blur(12px); border:1px solid rgba(255,255,255,0.08); }
   .custom-scrollbar::-webkit-scrollbar{ width:4px; }
@@ -312,12 +314,34 @@ const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 const TTS_MODEL = 'gemini-3.8-flash-tts';
 const TEXT_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest'];
 
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const BUSY_CODES = [500, 502, 503, 504];
+
+// Réessaie automatiquement quand Google est surchargé (503), avec une attente de plus en plus longue
 async function geminiFetch(path, body, apiKey) {
-  const res = await fetch(`${GEMINI_BASE}/${path}`, {
+  const waits = [2000, 5000, 10000];
+  for (let attempt = 0; ; attempt++) {
+    try { return await geminiFetchOnce(path, body, apiKey); }
+    catch (e) {
+      if (!BUSY_CODES.includes(e.status) || attempt >= waits.length) throw e;
+      await sleep(waits[attempt]);
+    }
+  }
+}
+
+async function geminiFetchOnce(path, body, apiKey) {
+  let res;
+  try {
+    res = await fetch(`${GEMINI_BASE}/${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
     body: JSON.stringify(body)
-  });
+    });
+  } catch (netErr) {
+    const err = new Error("Pas de connexion internet (ou connexion coupée). Vérifie ton réseau et réessaie.");
+    err.status = 0;
+    throw err;
+  }
   if (!res.ok) {
     const errText = await res.text();
     let msg = errText.slice(0, 300);
@@ -333,6 +357,7 @@ function friendlyError(status, msg) {
   if (status === 429) return "Quota gratuit du jour atteint (ou trop de demandes d'un coup). Réessaie dans quelques minutes ou demain.";
   if (status === 400 && /API key/i.test(msg)) return "Clé invalide. Vérifie la clé collée au démarrage.";
   if (status === 403) return "Accès refusé par Google : " + msg;
+  if (BUSY_CODES.includes(status)) return "Les serveurs de Google sont saturés en ce moment (ça ne vient pas de ton appli ni de ta clé). L'appli a déjà réessayé plusieurs fois. Patiente une ou deux minutes puis relance.";
   return `Erreur Google (${status}) : ${msg}`;
 }
 
@@ -341,7 +366,7 @@ async function textCall(body, apiKey) {
   let lastErr;
   for (const model of TEXT_MODELS) {
     try { return await geminiFetch(`models/${model}:generateContent`, body, apiKey); }
-    catch (e) { lastErr = e; if (e.status !== 404 && e.status !== 400) throw e; }
+    catch (e) { lastErr = e; if (![400, 404, ...BUSY_CODES].includes(e.status)) throw e; }
   }
   throw lastErr;
 }
@@ -515,9 +540,19 @@ function concatPcm(chunks) {
   return out;
 }
 
+const TTS_FALLBACK_MODEL = 'gemini-3.8-flash-lite-tts';
 async function ttsCall(contentItems, voice, apiKey) {
+  try { return await ttsCallModel(TTS_MODEL, contentItems, voice, apiKey); }
+  catch (e) {
+    if (!BUSY_CODES.includes(e.status)) throw e;
+    try { return await ttsCallModel(TTS_FALLBACK_MODEL, contentItems, voice, apiKey); }
+    catch (e2) { throw e; }
+  }
+}
+
+async function ttsCallModel(model, contentItems, voice, apiKey) {
   const data = await geminiFetch('interactions', {
-    model: TTS_MODEL,
+    model,
     input: [{ type: 'user_input', content: contentItems }],
     response_format: { type: 'audio' },
     generation_config: { speech_config: [{ voice }] }
@@ -677,7 +712,7 @@ function ModeExtractor({ onFingerprintCreated, apiKey }) {
   return (
     <div className="flex flex-col gap-6 w-full">
       {error && (
-        <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-2xl text-red-400 text-xs text-center font-bold uppercase tracking-widest">
+        <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-2xl text-red-400 text-sm text-center font-bold break-words">
           <i className="fas fa-exclamation-triangle mr-2"></i>{error}
         </div>
       )}
@@ -919,7 +954,7 @@ function ModeSynthesizer({ footprints, selectedId, onSelectId, persistedText, on
   return (
     <div className="flex flex-col gap-8">
       {error && (
-        <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-2xl text-red-400 text-[10px] text-center font-black uppercase tracking-widest">
+        <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-2xl text-red-400 text-sm text-center font-bold break-words">
           <i className="fas fa-exclamation-circle mr-2"></i>{error}
         </div>
       )}
@@ -1338,16 +1373,16 @@ function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#0a0a0c]">
-      <header className="border-b border-white/5 py-3 px-3 sm:px-6 md:px-12 flex gap-2 items-center justify-between sticky top-0 glass z-50">
+      <header className="border-b border-white/5 py-3 px-3 sm:px-6 md:px-12 flex gap-2 items-center justify-between sticky top-0 glass z-50" style={{ paddingTop: "calc(0.75rem + env(safe-area-inset-top))" }}>
         <div className="flex items-center gap-3 cursor-pointer" onClick={() => setView('landing')}>
           <div className="w-8 h-8 bg-pink-600 rounded-lg flex items-center justify-center"><i className="fas fa-wave-square text-white text-xs"></i></div>
           <h1 className="text-lg font-bold tracking-tight hidden sm:block">STUDIO <span className="text-pink-500 italic">LIPS 2.0</span></h1>
         </div>
-        <nav className="flex items-center gap-1 bg-white/5 p-1 rounded-full border border-white/5">
+        <nav className="flex items-center gap-1 bg-white/5 p-1 rounded-full border border-white/5 min-w-0">
           <button onClick={() => setActiveMode('extract')} className={`px-3 sm:px-5 py-2 rounded-full text-[10px] font-black uppercase tracking-wider sm:tracking-widest whitespace-nowrap transition-all ${activeMode === 'extract' ? 'bg-pink-600 text-white' : 'text-gray-500'}`}>1. Capture</button>
           <button onClick={() => setActiveMode('synthesize')} className={`px-3 sm:px-5 py-2 rounded-full text-[10px] font-black uppercase tracking-wider sm:tracking-widest whitespace-nowrap transition-all ${activeMode === 'synthesize' ? 'bg-pink-600 text-white' : 'text-gray-500'}`}>2. Synthèse</button>
         </nav>
-        <button onClick={clearAll} className="text-[10px] font-black text-gray-600 hover:text-red-500 transition-colors uppercase tracking-widest">Réinitialiser</button>
+        <button onClick={clearAll} title="Réinitialiser" className="shrink-0 text-[10px] font-black text-gray-600 hover:text-red-500 transition-colors uppercase tracking-widest"><i className="fas fa-trash-alt sm:hidden text-sm"></i><span className="hidden sm:inline">Réinitialiser</span></button>
       </header>
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12" style={{ paddingBottom: "calc(3rem + env(safe-area-inset-bottom))" }}>
