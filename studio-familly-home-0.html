@@ -3615,5 +3615,48 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 })();
 document.addEventListener('DOMContentLoaded',sfhKwPaint);setTimeout(sfhKwPaint,300);
 </script>
+<script>
+/* ===== DICTÉE VOCALE (micro) — champs où l'on écrit les scènes ===== */
+(function(){
+'use strict';
+var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+var SEL=['#freeText','#sfhLayout','#pn-placement','#pn-scenario','input[oninput*="dishStep"]'];
+var active=null;
+function note(el,msg){var n=el.__micNote;if(!n)return;n.textContent=msg||'';}
+function setBtn(el,on){var b=el.__micBtn;if(!b)return;b.textContent=on?'⏹ Arrêter la dictée':'🎤 Dicter';b.style.background=on?'rgba(239,68,68,0.25)':'transparent';b.style.borderColor=on?'#ef4444':'rgba(255,255,255,0.25)';}
+function stop(el){if(!el||!el.__rec)return;el.__want=false;try{el.__rec.stop();}catch(e){}setBtn(el,false);if(active===el)active=null;note(el,'');}
+function push(el,base,txt){var sep=base&&!/\s$/.test(base)&&txt?' ':'';el.value=base+sep+txt;el.dispatchEvent(new Event('input',{bubbles:true}));}
+function start(el){
+  if(!SR){note(el,'Dictée indisponible sur ce navigateur : utilise le micro 🎤 du clavier de ton téléphone.');return;}
+  if(active&&active!==el)stop(active);
+  var rec=new SR();rec.lang='fr-FR';rec.continuous=true;rec.interimResults=true;
+  var base=el.value,fin='';
+  el.__rec=rec;el.__want=true;active=el;setBtn(el,true);note(el,'🎙️ Je t\'écoute… parle, le texte s\'écrit tout seul.');
+  rec.onresult=function(e){var interim='';for(var i=e.resultIndex;i<e.results.length;i++){var t=e.results[i][0].transcript;if(e.results[i].isFinal)fin+=(fin&&!/\s$/.test(fin)?' ':'')+t.trim();else interim+=t;}
+    push(el,base,(fin+(interim?(fin?' ':'')+interim:'')).trim());};
+  rec.onerror=function(e){if(e.error==='not-allowed'||e.error==='service-not-allowed'){el.__want=false;setBtn(el,false);note(el,'Micro refusé : autorise le micro pour ce site dans les réglages du navigateur.');}
+    else if(e.error==='no-speech'){/* silence : on laisse repartir */}else if(e.error!=='aborted'){note(el,'Dictée interrompue ('+e.error+').');}};
+  rec.onend=function(){if(el.__want){base=el.value;fin='';try{rec.start();}catch(x){el.__want=false;setBtn(el,false);}}else{setBtn(el,false);}};
+  try{rec.start();}catch(x){setBtn(el,false);note(el,'Impossible de démarrer le micro.');}
+}
+function attach(){
+  SEL.forEach(function(q){document.querySelectorAll(q).forEach(function(el){
+    if(el.__micBtn)return;
+    var wrap=document.createElement('div');wrap.style.cssText='display:flex;align-items:center;gap:10px;margin:4px 0 10px;flex-wrap:wrap';
+    var b=document.createElement('button');b.type='button';b.textContent='🎤 Dicter';
+    b.style.cssText='padding:8px 14px;border-radius:100px;border:1px solid rgba(255,255,255,0.25);background:transparent;color:inherit;font-size:12px;font-weight:700;cursor:pointer';
+    var n=document.createElement('span');n.style.cssText='font-size:10px;opacity:.75;line-height:1.4;flex:1;min-width:140px';
+    wrap.appendChild(b);wrap.appendChild(n);
+    el.parentNode.insertBefore(wrap,el.nextSibling);
+    el.__micBtn=b;el.__micNote=n;
+    b.addEventListener('click',function(){if(el.__want)stop(el);else start(el);});
+  });});
+}
+var t=null;function later(){clearTimeout(t);t=setTimeout(attach,250);}
+new MutationObserver(later).observe(document.documentElement,{childList:true,subtree:true});
+document.addEventListener('DOMContentLoaded',attach);setTimeout(attach,400);
+window.sfhMic={attach:attach};
+})();
+</script>
 </body>
 </html>
