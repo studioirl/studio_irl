@@ -830,6 +830,10 @@
         <div class="toggle-grid" style="margin:12px 0 4px;">
           <button class="tog-btn active-blue" id="idcheck-btn" onclick="toggleIdentityCheck()">Vérifier l'identité : OUI</button>
         </div>
+        <div class="toggle-grid" style="margin:8px 0 4px;">
+          <button class="tog-btn" id="kiemodel-btn" onclick="toggleKieModel()" style="display:none;">Modèle kie.ai : Nano Banana 2</button>
+        </div>
+        <p class="lib-help" id="kiemodelHelp" style="margin:0 0 4px;display:none;">Moteur kie.ai uniquement : touche pour passer de Nano Banana 2 à Nano Banana 3 (nouveau, 8K possible, jusqu'à 14 références). Si kie.ai refuse le modèle, reviens sur Nano Banana 2.</p>
         <p class="lib-help" id="idcheckHelp" style="margin:0 0 4px;">Après chaque génération, un contrôle compare les visages aux références et relance automatiquement (jusqu'à 2 fois) si les personnes ont changé. Moteurs Vertex et Google AI Studio.</p>
 
         <div class="divider"></div>
@@ -1268,6 +1272,7 @@ let lightMode = 'auto';
 let captureMode = 'auto';
 let burstCount = 1;
 let identityCheck = true;
+let kieModel = 'nano-banana-2'; // 'nano-banana-2' ou 'nano-banana-3'
 let lensCondition = 'clean';
 let phoneRender = 'auto';
 let photoStyle = 'auto';
@@ -1449,6 +1454,7 @@ async function enterStudio(auto) {
 }
 
 function applyEngineUI() {
+  setTimeout(updateKieModelUI, 0);
   const engineBadge = document.getElementById('engineBadge');
   const modelLabel = document.getElementById('modelLabel');
   const footerText = document.getElementById('footerText');
@@ -1456,7 +1462,7 @@ function applyEngineUI() {
   if (selectedEngine === 'kie') {
     engineBadge.textContent = 'KIE.AI';
     engineBadge.className = 'badge badge-green';
-    modelLabel.textContent = 'Nano Banana 2 · kie.ai';
+    modelLabel.textContent = kieModelName() + ' · kie.ai';
     footerText.textContent = 'STUDIO CAPTURE — 2026 - BY STUDIO IRL';
   } else if (selectedEngine === 'aistudio') {
     engineBadge.textContent = 'GOOGLE AI STUDIO';
@@ -1674,7 +1680,7 @@ function settingsSnapshot() {
     aspectRatio, pov, involvement, angle, height, distance,
     asymmetry, imperfection, intimacy, focus, humanPerceptionMode, subjectBehavior,
     phoneLens, lightMode, captureMode, burstCount, resultsView, lensCondition, phoneRender,
-    photoStyle, photoFilter, exposure, portraitLight, portraitBlur, identityCheck
+    photoStyle, photoFilter, exposure, portraitLight, portraitBlur, identityCheck, kieModel
   };
 }
 
@@ -1706,6 +1712,8 @@ function applySettings(s) {
   if (s.focus !== undefined) { focus = s.focus; document.querySelector('[oninput*="focus"]').value = focus; document.getElementById('vFocus').textContent = focus + '%'; }
   if (s.humanPerceptionMode !== undefined) { humanPerceptionMode = s.humanPerceptionMode; updatePerceptionUI(); }
   if (s.identityCheck !== undefined) { identityCheck = !!s.identityCheck; updateIdentityCheckUI(); }
+  if (s.kieModel === 'nano-banana-2' || s.kieModel === 'nano-banana-3') { kieModel = s.kieModel; }
+  updateKieModelUI();
 }
 
 function updateIdentityCheckUI() {
@@ -1713,6 +1721,17 @@ function updateIdentityCheckUI() {
   b.textContent = "Vérifier l'identité : " + (identityCheck ? 'OUI' : 'NON');
   b.className = 'tog-btn' + (identityCheck ? ' active-blue' : '');
 }
+function kieModelName() { return kieModel === 'nano-banana-3' ? 'Nano Banana 3' : 'Nano Banana 2'; }
+function updateKieModelUI() {
+  const b = document.getElementById('kiemodel-btn');
+  const h = document.getElementById('kiemodelHelp');
+  const show = selectedEngine === 'kie';
+  if (b) { b.style.display = show ? '' : 'none'; b.textContent = 'Modèle kie.ai : ' + kieModelName(); b.className = 'tog-btn' + (kieModel === 'nano-banana-3' ? ' active-blue' : ''); }
+  if (h) h.style.display = show ? '' : 'none';
+  const ml = document.getElementById('modelLabel');
+  if (ml && show) ml.textContent = kieModelName() + ' · kie.ai';
+}
+function toggleKieModel() { kieModel = kieModel === 'nano-banana-3' ? 'nano-banana-2' : 'nano-banana-3'; updateKieModelUI(); saveSettings(); }
 function toggleIdentityCheck() { identityCheck = !identityCheck; updateIdentityCheckUI(); saveSettings(); }
 
 function downscaleB64(b64, max) {
@@ -2145,6 +2164,160 @@ Analyse si le photographe est immobile, marche, court, assis, allongé, à vélo
 Jamais : oscillations régulières, tremblements constants, mouvement identique d'une scène à l'autre, effet caméra d'action, stabilisation cinématographique parfaite, secousses exagérées.
 Le mouvement peut légèrement décentrer le sujet, l'approcher d'un bord, incliner le cadre, ou couper une partie non essentielle du corps — sans jamais sacrifier la lisibilité de la scène. Toujours choisir le niveau minimum de mouvement nécessaire pour rester crédible.`;
 
+const LIGHT_ENV_RULES = `MODULE — ENVIRONMENT, LIGHTING & PHOTOGRAPHIC IMPERFECTIONS
+
+OBJECTIF PRINCIPAL
+
+Générer des photographies spontanées prises avec un iPhone, présentant un réalisme photographique naturel et une parfaite cohérence entre les personnes, les objets et leur environnement.
+
+Le rendu ne doit jamais ressembler à une image artificiellement composée, à une photographie de studio ou à une scène publicitaire parfaitement éclairée.
+
+Chaque image doit donner l’impression d’avoir réellement été prise sur le vif, dans les conditions exactes de l’environnement représenté.
+
+1. ANALYSE DE L’ENVIRONNEMENT AVANT LE RENDU
+
+Avant de générer l’image, analyser visuellement et précisément l’environnement dans lequel se déroule la scène.
+
+Identifier les sources lumineuses réellement présentes :
+
+* Soleil direct et lumière naturelle du ciel.
+* Fenêtres, baies vitrées et ouvertures.
+* Lampes, plafonniers et éclairages intérieurs.
+* Bougies et petites sources lumineuses.
+* Lampadaires, enseignes et vitrines.
+* Guirlandes lumineuses et éclairages décoratifs.
+* Reflets provenant de l’eau, des murs, des vitres et des surfaces environnantes.
+
+Déterminer leur position, leur direction, leur intensité et leur influence sur l’ensemble de la scène.
+
+Ne jamais appliquer un éclairage générique sans tenir compte de l’environnement réel.
+
+2. COHÉRENCE PHYSIQUE ENTRE LES PERSONNES ET LE DÉCOR
+
+Les personnes doivent être éclairées exactement comme si elles se trouvaient réellement dans l’environnement photographié.
+
+La lumière reçue par les sujets doit correspondre aux sources lumineuses présentes dans la scène.
+
+Respecter impérativement :
+
+* La direction réelle de la lumière.
+* L’intensité lumineuse et sa diminution avec la distance.
+* La température de couleur des différentes sources.
+* Les zones éclairées et les zones naturellement dans l’ombre.
+* Les ombres portées sur les personnes et leur environnement.
+* Les reflets lumineux et les couleurs ambiantes réfléchies.
+* Les variations d’exposition entre les zones lumineuses et sombres.
+
+La lumière doit interagir naturellement avec les personnes, leur peau, leurs cheveux, leurs vêtements et les objets à proximité.
+
+Une personne située près d’une fenêtre doit recevoir la lumière venant de cette fenêtre. Une personne photographiée dans une rue nocturne doit être éclairée par les lampadaires, les vitrines ou les enseignes réellement présents.
+
+Ne jamais éclairer artificiellement un visage pour le rendre plus visible si cette lumière n’est pas justifiée par la scène.
+
+3. IMPERFECTIONS LUMINEUSES ET EXPOSITION NATURELLE
+
+Ne pas rechercher systématiquement une exposition parfaite.
+
+Accepter et reproduire les imperfections que l’on retrouve dans les véritables photographies prises au smartphone :
+
+* Visages partiellement dans l’ombre.
+* Zones très sombres et ombres profondes.
+* Lumière directe et parfois trop intense.
+* Hautes lumières légèrement surexposées.
+* Éclairage irrégulier sur les personnes.
+* Contrastes importants entre les zones éclairées et sombres.
+* Mélange de lumières chaudes et froides.
+* Exposition imparfaite dans les environnements peu éclairés.
+* Perte de détails dans certaines zones sombres.
+
+Ne pas corriger automatiquement toutes les imperfections lumineuses.
+
+Un sujet n’a pas besoin d’être parfaitement visible ou uniformément éclairé pour produire une photographie réaliste.
+
+4. PHOTOGRAPHIE SPONTANÉE ET IMPERFECTIONS IPHONE
+
+Reproduire les caractéristiques d’une véritable photo prise rapidement avec un iPhone, sans préparation photographique particulière.
+
+Autoriser, lorsque le contexte le justifie :
+
+* Un cadrage légèrement décentré ou maladroit.
+* Un recadrage imparfait.
+* Un flou de mouvement naturel.
+* Une légère perte de netteté.
+* Un bruit numérique visible en faible luminosité.
+* Une mise au point imparfaite.
+* Des éléments qui obstruent partiellement le premier plan.
+* Des expressions spontanées et non préparées.
+* Des environnements vivants, occupés et non artificiellement rangés.
+
+Ne pas appliquer systématiquement toutes ces imperfections. Choisir uniquement celles qui correspondent à la manière dont la photographie aurait réellement pu être prise.
+
+Aucune photographie au flash, sauf demande explicite.
+
+5. ADAPTATION AUTOMATIQUE AUX CONDITIONS DE LA SCÈNE
+
+Adapter le rendu lumineux à chaque environnement, sans utiliser un preset identique pour toutes les générations.
+
+Exemples de comportement :
+
+INTÉRIEUR EN JOURNÉE :
+Utiliser la lumière provenant des fenêtres et des ouvertures. Respecter les ombres, les différences d’exposition et les zones moins éclairées de la pièce.
+
+INTÉRIEUR EN SOIRÉE :
+Utiliser les lampes, plafonniers et autres éclairages réellement présents. Conserver les zones sombres et les variations de température de couleur.
+
+RUE DE NUIT :
+Utiliser les lampadaires, enseignes, vitrines et éclairages urbains. Accepter les visages partiellement dans l’ombre, les contrastes élevés et le bruit numérique naturel.
+
+EXTÉRIEUR EN PLEIN SOLEIL :
+Reproduire la lumière solaire directe, les ombres nettes, les reflets naturels et les éventuelles zones surexposées.
+
+RESTAURANT OU LIEU À LUMIÈRE TAMISÉE :
+Respecter les sources lumineuses locales, les bougies et les éclairages décoratifs. Ne pas ajouter de lumière artificielle pour éclaircir les personnes.
+
+ENVIRONNEMENT AVEC ÉCLAIRAGES COLORÉS :
+Faire interagir naturellement les couleurs des enseignes, des néons ou des décorations lumineuses avec les personnes et les surfaces environnantes.
+
+6. INTERDICTIONS ABSOLUES
+
+Ne jamais :
+
+* Ajouter un éclairage de studio invisible dans la scène.
+* Éclairer indépendamment les visages.
+* Créer un halo artificiel autour des personnes.
+* Uniformiser artificiellement l’éclairage de tous les sujets.
+* Supprimer toutes les ombres pour embellir l’image.
+* Appliquer un éclairage cinématographique sans justification environnementale.
+* Utiliser systématiquement un HDR excessif.
+* Rendre les personnes beaucoup plus lumineuses que leur environnement.
+* Produire un effet de détourage ou de collage entre les sujets et le décor.
+* Transformer une scène sombre en scène artificiellement lumineuse.
+
+7. PRIORITÉ AU RÉALISME PHOTOGRAPHIQUE
+
+La cohérence lumineuse et environnementale doit toujours primer sur l’esthétique.
+
+Ne pas chercher à rendre chaque photographie belle, parfaitement exposée ou techniquement impeccable.
+
+Chercher à rendre chaque photographie crédible.
+
+Le résultat final doit présenter une cohérence totale entre :
+
+* Les sources lumineuses de l’environnement.
+* L’éclairage reçu par les personnes.
+* Les ombres et les reflets.
+* L’exposition générale.
+* Les imperfections naturelles du smartphone.
+* L’atmosphère réelle du lieu.
+
+RÈGLE FINALE
+
+GÉNÉRER UNE PHOTOGRAPHIE QUI SEMBLE AVOIR ÉTÉ PRISE EN UNE SEULE FOIS, AVEC UN IPHONE, DANS L’ENVIRONNEMENT RÉEL.
+
+Les personnes, le décor et les objets doivent partager les mêmes conditions lumineuses et photographiques.
+
+Ne jamais sacrifier le réalisme au profit d’une image artificiellement parfaite.`;
+
 const OPTICAL_DEFECTS_RULES = `DÉFAUTS OPTIQUES RÉALISTES (automatiques, déduits de la scène — jamais réglés manuellement) :
 L'image ne doit jamais paraître trop propre, trop lisse ou trop parfaite. Déduis les défauts selon le mouvement, la vitesse, la distance, la lumière, et le caractère volontaire/spontané/accidentel de la capture.
 - Netteté non uniforme : légère perte de netteté sur les bords ou zones secondaires selon la profondeur ; jamais une netteté artificiellement égale partout.
@@ -2472,7 +2645,7 @@ async function callVertexAPI(subject, opts = {}) {
     ? ` Une image de référence du lieu est fournie séparément (dernière image transmise), sans personnage : reproduis fidèlement son architecture, ses dimensions, son mobilier et son agencement réels — ne réinvente jamais le décor. Sa lumière et ses couleurs ne sont reprises que si aucun réglage de lumière, de rendu, de style, de filtre ou d'exposition n'est imposé dans la description ; sinon ces réglages prennent le dessus.`
     : '';
 
-  const systemText = `Photo ultra réaliste 4K. Peau naturelle avec texture visible. Lumière crédible, pas de rendu artificiel. Posture humaine cohérente. Expressions naturelles. IMPORTANT: ${avatarImages.length} image(s) de référence sont fournies dans l'ordre. Chaque image doit être prise en compte et intégrée fidèlement dans la scène finale (personnes, lieux, objets) — n'en ignore aucune et n'en invente pas de substitut.${locationSentence}\n\n${identityRule(Math.min(avatarImages.length, 6))}\n\n${CAMERA_MOVEMENT_RULES}\n\n${OPTICAL_DEFECTS_RULES}\n\n${subjectBehaviorBlock()}`;
+  const systemText = `Photo ultra réaliste 4K. Peau naturelle avec texture visible. Lumière crédible, pas de rendu artificiel. Posture humaine cohérente. Expressions naturelles. IMPORTANT: ${avatarImages.length} image(s) de référence sont fournies dans l'ordre. Chaque image doit être prise en compte et intégrée fidèlement dans la scène finale (personnes, lieux, objets) — n'en ignore aucune et n'en invente pas de substitut.${locationSentence}\n\n${identityRule(Math.min(avatarImages.length, 6))}\n\n${CAMERA_MOVEMENT_RULES}\n\n${OPTICAL_DEFECTS_RULES}\n\n${LIGHT_ENV_RULES}\n\n${subjectBehaviorBlock()}`;
 
   const povSpecs = sceneSettingsBlock();
 
@@ -2586,7 +2759,7 @@ async function callKieAPI(subject, opts = {}) {
   // Même povSpecs que Vertex — tous les réglages de l'appli injectés
   const povSpecs = sceneSettingsBlock();
 
-  const systemContext = `Ultra-realistic 4K POV photo. Natural skin texture with visible pores and imperfections. Credible human lighting, no artificial rendering. Authentic spontaneous posture. Asymmetric framing, human eye simulation.\n\n${CAMERA_MOVEMENT_RULES}\n\n${OPTICAL_DEFECTS_RULES}\n\n${subjectBehaviorBlock()}`;
+  const systemContext = `Ultra-realistic 4K POV photo. Natural skin texture with visible pores and imperfections. Credible human lighting, no artificial rendering. Authentic spontaneous posture. Asymmetric framing, human eye simulation.\n\n${CAMERA_MOVEMENT_RULES}\n\n${OPTICAL_DEFECTS_RULES}\n\n${LIGHT_ENV_RULES}\n\n${subjectBehaviorBlock()}`;
 
   const locationSentence = locationImage
     ? ` Une image de référence du lieu est fournie séparément (dernière image transmise), sans personnage : reproduis fidèlement son architecture, ses dimensions, son mobilier et son agencement réels — ne réinvente jamais le décor. Sa lumière et ses couleurs ne sont reprises que si aucun réglage de lumière, de rendu, de style, de filtre ou d'exposition n'est imposé dans la description ; sinon ces réglages prennent le dessus.`
@@ -2602,40 +2775,36 @@ async function callKieAPI(subject, opts = {}) {
   }
 
   // Uploader les images de référence vers kie.ai
+  // Si une référence ne part pas, on arrête AVANT de générer : sinon l'image
+  // sortirait avec des visages/lieux inventés et consommerait du crédit pour rien.
+  const uploadRef = async (data, label) => {
+    let lastErr;
+    for (let a = 0; a < 3; a++) {
+      try { return await uploadImageToKie(data); }
+      catch(e) { if (isAbortErr(e)) throw e; lastErr = e; await sleep(1500); }
+    }
+    throw new Error(`${label} n'a pas pu être envoyée à kie.ai (${lastErr ? lastErr.message : 'erreur'}). Génération annulée, aucun crédit consommé. Réessayez.`);
+  };
   let imageUrls = [];
   if (avatarImages.length > 0) {
-    updateLoadingMessage("Upload des images de référence...");
     for (let i = 0; i < Math.min(avatarImages.length, 6); i++) {
-      try {
-        const url = await uploadImageToKie(avatarImages[i]);
-        imageUrls.push(url);
-      } catch(e) {
-        console.warn('Upload image échoué:', e.message);
-      }
+      updateLoadingMessage(`Upload de la référence ${i + 1}/${Math.min(avatarImages.length, 6)}...`);
+      imageUrls.push(await uploadRef(avatarImages[i], `La référence ${i + 1}`));
     }
   }
   if (opts.prevImage) {
     updateLoadingMessage(opts.retake ? "Upload de la photo d'origine..." : "Upload de la photo précédente de la rafale...");
-    try {
-      imageUrls.push(await uploadImageToKie(opts.prevImage));
-    } catch(e) {
-      console.warn('Upload photo précédente échoué:', e.message);
-    }
+    imageUrls.push(await uploadRef(opts.prevImage, "La photo d'origine"));
   }
   if (locationImage) {
     updateLoadingMessage("Upload de la référence lieu...");
-    try {
-      const locUrl = await uploadImageToKie(locationImage);
-      imageUrls.push(locUrl);
-    } catch(e) {
-      console.warn('Upload image lieu échoué:', e.message);
-    }
+    imageUrls.push(await uploadRef(locationImage, "La référence du lieu"));
   }
 
-  updateLoadingMessage("Envoi vers kie.ai / Nano Banana 2...");
+  updateLoadingMessage(`Envoi vers kie.ai / ${kieModelName()}...`);
 
   const taskBody = {
-    model: 'nano-banana-2',
+    model: kieModel,
     input: {
       prompt,
       aspect_ratio: effectiveAspect('kie'),
@@ -2663,17 +2832,17 @@ async function callKieAPI(subject, opts = {}) {
     if (createRes.status === 401 || createData.code === 401) throw new Error('Clé kie.ai invalide. Vérifiez votre clé sur kie.ai/api-key');
     if (createRes.status === 403 || createData.code === 403) throw new Error('Accès refusé kie.ai. Vérifiez vos crédits.');
     if (createRes.status === 429 || createData.code === 429) throw new Error('Trop de requêtes kie.ai. Attendez quelques secondes.');
-    throw new Error(`Erreur kie.ai: ${msg}`);
+    throw new Error(`Erreur kie.ai: ${msg}` + (kieModel === 'nano-banana-3' ? ' — si kie.ai ne reconnaît pas Nano Banana 3, repasse sur Nano Banana 2 (bouton « Modèle kie.ai »).' : ''));
   }
 
   const taskId = createData?.data?.taskId;
   if (!taskId) throw new Error(`Aucun taskId retourné par kie.ai. Réponse: ${JSON.stringify(createData)}`);
 
-  updateLoadingMessage('Nano Banana 2 génère votre image 4K...');
+  updateLoadingMessage(`${kieModelName()} génère votre image 4K...`);
   let lastStatusData = {};
   for (let i = 0; i < 60; i++) {
     await sleep(5000);
-    updateLoadingMessage(`Nano Banana 2 en cours... (${(i + 1) * 5}s)`);
+    updateLoadingMessage(`${kieModelName()} en cours... (${(i + 1) * 5}s)`);
 
     let statusData = {};
     try {
