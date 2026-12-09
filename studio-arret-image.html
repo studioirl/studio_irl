@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Arrêt sur Image">
+<meta name="theme-color" content="#111214">
+<title>Studio Arrêt sur Image</title>
+<style>
+  :root{
+    --bg:#111214; --panel:#1a1b1f; --panel2:#222329; --line:#2e3038;
+    --txt:#f2f2f4; --muted:#9a9ca6; --accent:#f5f5f7; --ok:#7bd88f; --warn:#f3c969; --err:#ff7a7a;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+  body{padding:env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 24px)}
+  .wrap{max-width:980px;margin:0 auto;padding:20px 16px}
+  header{text-align:center;padding:18px 0 22px}
+  header .tag{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+  header h1{font-size:28px;font-weight:700;letter-spacing:-.02em;margin-top:6px}
+  header p{color:var(--muted);font-size:14px;margin-top:8px;line-height:1.5}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:16px}
+  .step{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+  .drop{border:1.5px dashed #444652;border-radius:14px;padding:30px 16px;text-align:center;cursor:pointer;transition:.2s}
+  .drop:hover,.drop.over{border-color:var(--accent);background:var(--panel2)}
+  .drop b{display:block;font-size:16px;margin-bottom:6px}
+  .drop span{color:var(--muted);font-size:13px}
+  input[type=file]{display:none}
+  video{width:100%;max-height:60vh;border-radius:12px;background:#000;display:block}
+  .vidinfo{color:var(--muted);font-size:12px;margin-top:8px;text-align:center}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .btn{appearance:none;border:none;border-radius:12px;padding:13px 16px;font-size:15px;font-weight:600;cursor:pointer;background:var(--accent);color:#111;flex:1;min-width:140px;transition:.15s}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.ghost{background:var(--panel2);color:var(--txt);border:1px solid var(--line)}
+  .btn.small{padding:9px 12px;font-size:13px;min-width:0;flex:none}
+  .opts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:4px}
+  @media(max-width:560px){.opts{grid-template-columns:1fr}}
+  .opt label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+  .seg{display:flex;background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:3px}
+  .seg button{flex:1;background:none;border:none;color:var(--muted);padding:9px 6px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer}
+  .seg button.on{background:var(--accent);color:#111}
+  .hint{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.45}
+  .progress{margin-top:14px;display:none}
+  .bar{height:6px;background:var(--panel2);border-radius:6px;overflow:hidden}
+  .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+  .ptxt{font-size:13px;color:var(--muted);margin-top:8px;text-align:center}
+  .gridhead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  .gridhead h2{font-size:17px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+  .shot{background:var(--panel2);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+  .shot .thumb{position:relative;background:#000;cursor:zoom-in}
+  .shot img{width:100%;display:block;aspect-ratio:auto}
+  .badge{position:absolute;top:8px;left:8px;background:rgba(0,0,0,.7);color:#fff;font-size:11px;font-weight:700;padding:4px 7px;border-radius:7px;backdrop-filter:blur(4px)}
+  .badge.k4{left:auto;right:8px;background:var(--ok);color:#111}
+  .shot .meta{padding:8px 10px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between}
+  .shot .acts{display:flex;gap:6px;padding:0 8px 8px}
+  .shot .acts button{flex:1;white-space:nowrap;font-size:12px;padding:8px 4px;border-radius:9px;border:1px solid var(--line);background:var(--panel);color:var(--txt);font-weight:600;cursor:pointer}
+  .shot .acts button.del{flex:none;width:34px;color:var(--muted)}
+  .shot .acts button:disabled{opacity:.4}
+  .shot.busy .thumb::after{content:attr(data-p);position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);font-size:13px;font-weight:700}
+  .empty{color:var(--muted);font-size:14px;text-align:center;padding:20px}
+  .msg{font-size:13px;padding:10px 12px;border-radius:10px;margin-top:12px;display:none;line-height:1.45}
+  .msg.err{display:block;background:rgba(255,122,122,.12);color:var(--err)}
+  .msg.info{display:block;background:rgba(243,201,105,.1);color:var(--warn)}
+  .viewer{position:fixed;inset:0;background:rgba(0,0,0,.95);z-index:50;display:none;align-items:center;justify-content:center;padding:16px;flex-direction:column;gap:12px}
+  .viewer.on{display:flex}
+  .viewer img{max-width:100%;max-height:82vh;border-radius:8px}
+  .viewer .vinfo{color:var(--muted);font-size:12px}
+  footer{text-align:center;color:#5d5f69;font-size:11px;margin-top:20px;letter-spacing:.08em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="tag">Studio IRL</div>
+    <h1>Studio Arrêt sur Image</h1>
+    <p>Dépose ta vidéo, le studio repère chaque scène, garde l'image la plus nette<br>et la passe en 4K. 100 % gratuit, tout se fait sur ton appareil.</p>
+  </header>
+
+  <!-- 1. Vidéo -->
+  <div class="card">
+    <div class="step">1 · Ta vidéo</div>
+    <label class="drop" id="drop" for="file">
+      <b>Choisir une vidéo</b>
+      <span>MP4, MOV… depuis ta galerie ou ton ordinateur</span>
+    </label>
+    <input type="file" id="file" accept="video/*">
+    <div id="vidBox" style="display:none">
+      <video id="video" controls playsinline muted preload="auto"></video>
+      <div class="vidinfo" id="vidInfo"></div>
+      <div class="row">
+        <button class="btn ghost" id="btnManual">📸 Capturer ce moment</button>
+        <button class="btn ghost" id="btnChange">Changer de vidéo</button>
+      </div>
+    </div>
+    <div class="msg" id="vidMsg"></div>
+  </div>
+
+  <!-- 2. Réglages -->
+  <div class="card">
+    <div class="step">2 · Réglages</div>
+    <div class="opts">
+      <div class="opt">
+        <label>Détection des scènes</label>
+        <div class="seg" data-key="sens">
+          <button data-v="low">Large</button>
+          <button data-v="mid" class="on">Normale</button>
+          <button data-v="high">Fine</button>
+        </div>
+        <div class="hint">« Fine » repère aussi les petits changements de plan.</div>
+      </div>
+      <div class="opt">
+        <label>Images par scène</label>
+        <div class="seg" data-key="perScene">
+          <button data-v="1" class="on">1</button>
+          <button data-v="2">2</button>
+          <button data-v="3">3</button>
+        </div>
+        <div class="hint">Utile si ta vidéo est un seul long plan.</div>
+      </div>
+      <div class="opt">
+        <label>Passage en 4K</label>
+        <div class="seg" data-key="auto4k">
+          <button data-v="auto" class="on">Automatique</button>
+          <button data-v="manual">Image par image</button>
+        </div>
+        <div class="hint">Automatique : toutes les images passent en 4K après l'extraction.</div>
+      </div>
+      <div class="opt">
+        <label>Moteur 4K (gratuit)</label>
+        <div class="seg" data-key="engine">
+          <button data-v="medium" class="on">Qualité</button>
+          <button data-v="slim">Rapide</button>
+        </div>
+        <div class="hint">« Rapide » est conseillé sur un vieux téléphone.</div>
+      </div>
+    </div>
+    <div class="row">
+      <button class="btn" id="btnRun" disabled>Extraire les scènes</button>
+    </div>
+    <div class="progress" id="prog">
+      <div class="bar"><i id="barFill"></i></div>
+      <div class="ptxt" id="pTxt"></div>
+    </div>
+  </div>
+
+  <!-- 3. Résultats -->
+  <div class="card">
+    <div class="gridhead">
+      <h2 id="gridTitle">3 · Tes images</h2>
+      <div class="row" style="margin-top:0">
+        <button class="btn small ghost" id="btnAll4k" disabled>Tout passer en 4K</button>
+        <button class="btn small" id="btnSaveAll" disabled>Tout enregistrer</button>
+      </div>
+    </div>
+    <div class="grid" id="grid"></div>
+    <div class="empty" id="empty">Les images apparaîtront ici.</div>
+    <div class="msg" id="gridMsg"></div>
+  </div>
+
+  <footer>STUDIO IRL · ARRÊT SUR IMAGE</footer>
+</div>
+
+<div class="viewer" id="viewer">
+  <img id="viewerImg" alt="">
+  <div class="vinfo" id="viewerInfo"></div>
+  <div class="row" style="width:100%;max-width:420px">
+    <button class="btn ghost" id="viewerClose">Fermer</button>
+    <button class="btn" id="viewerSave">Enregistrer</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const TARGET = 3840;            // côté long en 4K
+  const MAX_SHOTS = 80;
+  const CDN = 'https://cdn.jsdelivr.net/npm/';
+  const LIBS = {
+    tf: CDN + '@tensorflow/tfjs@4.11.0/dist/tf.min.js',
+    def: CDN + '@upscalerjs/default-model@1.0.0/dist/umd/index.min.js',
+    up: CDN + 'upscaler@1.0.0/dist/browser/umd/upscaler.min.js',
+    model: (eng, s) => CDN + `@upscalerjs/esrgan-${eng}@1.0.0/dist/umd/models/esrgan-${eng}/src/x${s}/index.min.js`,
+    zip: CDN + 'jszip@3.10.1/dist/jszip.min.js'
+  };
+
+  const settings = { sens: 'mid', perScene: '1', auto4k: 'auto', engine: 'medium' };
+  const SENS = { low: 0.34, mid: 0.22, high: 0.13 };
+
+  const video = $('video');
+  let videoName = 'video';
+  let shots = [];       // {id,t,scene,blob,url,w,h,is4k,busy}
+  let idSeq = 0;
+  let running = false;
+
+  /* ---------- Réglages ---------- */
+  document.querySelectorAll('.seg').forEach(seg => {
+    seg.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      seg.querySelectorAll('button').forEach(x => x.classList.remove('on'));
+      b.classList.add('on');
+      settings[seg.dataset.key] = b.dataset.v;
+    });
+  });
+
+  /* ---------- Chargement vidéo ---------- */
+  const drop = $('drop');
+  ['dragover','dragenter'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) loadVideo(f); });
+  $('file').addEventListener('change', e => { const f = e.target.files[0]; if (f) loadVideo(f); e.target.value = ''; });
+  $('btnChange').addEventListener('click', () => $('file').click());
+
+  function msg(el, text, type) {
+    const m = $(el);
+    m.className = 'msg' + (text ? ' ' + (type || 'info') : '');
+    m.textContent = text || '';
+  }
+
+  function loadVideo(file) {
+    msg('vidMsg', '');
+    videoName = (file.name || 'video').replace(/\.[^.]+$/, '').replace(/[^\w\- ]+/g, '').trim() || 'video';
+    if (video.src) URL.revokeObjectURL(video.src);
+    video.src = URL.createObjectURL(file);
+    video.load();
+    $('drop').style.display = 'none';
+    $('vidBox').style.display = 'block';
+    $('btnRun').disabled = true;
+    $('vidInfo').textContent = 'Chargement…';
+  }
+
+  video.addEventListener('loadedmetadata', () => {
+    const w = video.videoWidth, h = video.videoHeight;
+    $('vidInfo').textContent = `${w} × ${h} · ${fmt(video.duration)}`;
+    $('btnRun').disabled = false;
+    const L = Math.max(w, h);
+    if (L >= TARGET) msg('vidMsg', 'Ta vidéo est déjà en 4K : les images seront extraites dans leur qualité d\'origine.', 'info');
+  });
+  video.addEventListener('error', () => {
+    $('vidInfo').textContent = '';
+    msg('vidMsg', 'Ce navigateur ne lit pas ce format de vidéo. Essaie avec Safari ou Chrome, ou exporte la vidéo en MP4 (H.264).', 'err');
+  });
+
+  function fmt(s) {
+    if (!isFinite(s)) return '0:00';
+    const m = Math.floor(s / 60), r = Math.floor(s % 60);
+    return `${m}:${String(r).padStart(2, '0')}`;
+  }
+
+  /* ---------- Outils vidéo ---------- */
+  const raf = () => new Promise(r => requestAnimationFrame(() => r()));
+  function seek(t) {
+    return new Promise(resolve => {
+      t = Math.max(0, Math.min(t, video.duration - 0.04));
+      let done = false;
+      const fin = () => { if (done) return; done = true; video.removeEventListener('seeked', fin); resolve(); };
+      video.addEventListener('seeked', fin);
+      setTimeout(fin, 3000);
+      if (Math.abs(video.currentTime - t) < 0.001) { video.currentTime = t + 0.001; } else { video.currentTime = t; }
+    });
+  }
+  async function seekAndSettle(t) { await seek(t); await raf(); }
+
+  async function unlockVideo() {
+    // iOS : un play/pause débloque le rendu des images
+    try { video.muted = true; await video.play(); video.pause(); } catch (e) {}
+  }
+
+  const sCan = document.createElement('canvas');
+  const sCtx = sCan.getContext('2d', { willReadFrequently: true });
+
+  function signature() {
+    const w = 64, h = Math.max(16, Math.round(64 * video.videoHeight / video.videoWidth));
+    sCan.width = w; sCan.height = h;
+    sCtx.drawImage(video, 0, 0, w, h);
+    const d = sCtx.getImageData(0, 0, w, h).data;
+    const gray = new Float32Array(w * h);
+    const hist = new Float32Array(48);
+    let sum = 0;
+    for (let i = 0, p = 0; i < d.length; i += 4, p++) {
+      const r = d[i], g = d[i + 1], b = d[i + 2];
+      const y = 0.299 * r + 0.587 * g + 0.114 * b;
+      gray[p] = y; sum += y;
+      hist[r >> 4]++; hist[16 + (g >> 4)]++; hist[32 + (b >> 4)]++;
+    }
+    const n = w * h;
+    for (let i = 0; i < 48; i++) hist[i] /= n;
+    return { gray, hist, mean: sum / n };
+  }
+  function diff(a, b) {
+    let px = 0;
+    for (let i = 0; i < a.gray.length; i++) px += Math.abs(a.gray[i] - b.gray[i]);
+    px = px / a.gray.length / 255;
+    let hd = 0;
+    for (let i = 0; i < 48; i++) hd += Math.abs(a.hist[i] - b.hist[i]);
+    hd = hd / 6; // 0..1
+    return 0.55 * px * 2.2 + 0.45 * hd;
+  }
+
+  const nCan = document.createElement('canvas');
+  const nCtx = nCan.getContext('2d', { willReadFrequently: true });
+  function sharpness() {
+    const w = 480, h = Math.max(64, Math.round(480 * video.videoHeight / video.videoWidth));
+    nCan.width = w; nCan.height = h;
+    nCtx.drawImage(video, 0, 0, w, h);
+    const d = nCtx.getImageData(0, 0, w, h).data;
+    const g = new Float32Array(w * h);
+    let mean = 0;
+    for (let i = 0, p = 0; i < d.length; i += 4, p++) { g[p] = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; mean += g[p]; }
+    mean /= w * h;
+    let s = 0, s2 = 0, n = 0;
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const i = y * w + x;
+        const l = 4 * g[i] - g[i - 1] - g[i + 1] - g[i - w] - g[i + w];
+        s += l; s2 += l * l; n++;
+      }
+    }
+    const v = s2 / n - (s / n) ** 2;
+    const pen = mean < 18 ? 0.2 : mean > 245 ? 0.3 : 1; // images noires/blanches (fondus)
+    return v * pen;
+  }
+
+  async function captureFull(t) {
+    await seekAndSettle(t);
+    const w = video.videoWidth, h = video.videoHeight;
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    c.getContext('2d').drawImage(video, 0, 0, w, h);
+    const blob = await toBlob(c);
+    return { blob, w, h };
+  }
+  function toBlob(c, q = 0.95) {
+    return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('blob')), 'image/jpeg', q));
+  }
+
+  /* ---------- Progression ---------- */
+  function prog(on, pct, text) {
+    $('prog').style.display = on ? 'block' : 'none';
+    if (pct != null) $('barFill').style.width = Math.round(pct * 100) + '%';
+    if (text != null) $('pTxt').textContent = text;
+  }
+
+  /* ---------- Extraction ---------- */
+  $('btnRun').addEventListener('click', run);
+
+  async function run() {
+    if (running || !video.duration) return;
+    running = true;
+    setBusyUI(true);
+    msg('gridMsg', '');
+    const wasPlaying = !video.paused; video.pause();
+    try {
+      await unlockVideo();
+      const dur = video.duration;
+      const step = Math.max(0.1, Math.min(0.5, dur / 700));
+      const thr = SENS[settings.sens];
+
+      // Passe 1 : détection des coupes
+      prog(true, 0, 'Analyse des scènes…');
+      const cuts = [0];
+      let prev = null, lastCut = 0;
+      for (let t = 0; t < dur; t += step) {
+        await seekAndSettle(t);
+        const sig = signature();
+        if (prev) {
+          const d = diff(prev, sig);
+          if (d > thr && t - lastCut >= 0.6) { cuts.push(t); lastCut = t; }
+        }
+        prev = sig;
+        prog(true, (t / dur) * 0.5, `Analyse des scènes… ${Math.round(t / dur * 100)} %`);
+      }
+      cuts.push(dur);
+
+      // Découpage en segments
+      const per = parseInt(settings.perScene, 10);
+      let segs = [];
+      for (let i = 0; i < cuts.length - 1; i++) {
+        const a = cuts[i], b = cuts[i + 1];
+        if (b - a < 0.25) continue;
+        const parts = Math.min(per, Math.max(1, Math.floor((b - a) / 0.8)));
+        for (let k = 0; k < parts; k++) {
+          segs.push({ scene: i + 1, a: a + (b - a) * k / parts, b: a + (b - a) * (k + 1) / parts });
+        }
+      }
+      if (segs.length > MAX_SHOTS) segs = segs.slice(0, MAX_SHOTS);
+
+      // Passe 2 : image la plus nette par segment
+      const newShots = [];
+      for (let i = 0; i < segs.length; i++) {
+        const { a, b, scene } = segs[i];
+        const len = b - a;
+        const s0 = a + len * 0.12, s1 = b - len * 0.12;
+        const n = Math.max(3, Math.min(10, Math.round(len / 0.2)));
+        let best = { t: (a + b) / 2, v: -1 };
+        for (let k = 0; k < n; k++) {
+          const t = s0 + (s1 - s0) * (n === 1 ? 0.5 : k / (n - 1));
+          await seekAndSettle(t);
+          const v = sharpness();
+          if (v > best.v) best = { t, v };
+        }
+        const cap = await captureFull(best.t);
+        const shot = addShot({ t: best.t, scene, ...cap });
+        newShots.push(shot);
+        prog(true, 0.5 + 0.5 * (i + 1) / segs.length, `Image la plus nette : ${i + 1} / ${segs.length}`);
+      }
+
+      prog(true, 1, `${newShots.length} image${newShots.length > 1 ? 's' : ''} extraite${newShots.length > 1 ? 's' : ''}.`);
+      if (settings.auto4k === 'auto') await upscaleMany(newShots);
+    } catch (e) {
+      console.error(e);
+      msg('gridMsg', 'Erreur pendant l\'extraction : ' + (e.message || e), 'err');
+    } finally {
+      running = false;
+      setBusyUI(false);
+      if (wasPlaying) video.play().catch(() => {});
+    }
+  }
+
+  /* ---------- Capture manuelle ---------- */
+  $('btnManual').addEventListener('click', async () => {
+    if (running || !video.duration) return;
+    running = true; setBusyUI(true);
+    const t0 = video.currentTime;
+    const wasPlaying = !video.paused; video.pause();
+    try {
+      // cherche l'image la plus nette autour du moment choisi (±0,25 s)
+      let best = { t: t0, v: -1 };
+      for (let k = -3; k <= 3; k++) {
+        const t = Math.max(0, Math.min(video.duration - 0.05, t0 + k * 0.08));
+        await seekAndSettle(t);
+        const v = sharpness();
+        if (v > best.v) best = { t, v };
+      }
+      const cap = await captureFull(best.t);
+      const shot = addShot({ t: best.t, scene: 'M', ...cap });
+      await seekAndSettle(t0);
+      if (settings.auto4k === 'auto') await upscaleMany([shot]);
+    } catch (e) {
+      msg('gridMsg', 'Capture impossible : ' + (e.message || e), 'err');
+    } finally {
+      running = false; setBusyUI(false);
+      if (wasPlaying) video.play().catch(() => {});
+    }
+  });
+
+  function setBusyUI(b) {
+    $('btnRun').disabled = b || !video.duration;
+    $('btnManual').disabled = b;
+    $('btnChange').disabled = b;
+    refreshHead();
+  }
+
+  /* ---------- Galerie ---------- */
+  function addShot({ t, scene, blob, w, h }) {
+    const s = { id: ++idSeq, t, scene, blob, w, h, url: URL.createObjectURL(blob), is4k: Math.max(w, h) >= TARGET, busy: false };
+    shots.push(s);
+    shots.sort((x, y) => x.t - y.t);
+    render();
+    return s;
+  }
+
+  function render() {
+    const grid = $('grid');
+    grid.innerHTML = '';
+    $('empty').style.display = shots.length ? 'none' : 'block';
+    shots.forEach((s, i) => {
+      const el = document.createElement('div');
+      el.className = 'shot' + (s.busy ? ' busy' : '');
+      el.id = 'shot' + s.id;
+      el.innerHTML = `
+        <div class="thumb" data-p="${s.busy ? (s.pct != null ? '4K… ' + s.pct + ' %' : '4K…') : ''}">
+          <img src="${s.url}" alt="" loading="lazy">
+          <span class="badge">${s.scene === 'M' ? 'Manuel' : 'Scène ' + s.scene}</span>
+          ${s.is4k ? '<span class="badge k4">4K</span>' : ''}
+        </div>
+        <div class="meta"><span>${fmt(s.t)}</span><span>${s.w}×${s.h}</span></div>
+        <div class="acts">
+          <button data-a="4k" ${s.is4k || s.busy ? 'disabled' : ''}>${s.is4k ? '✓ 4K' : '→ 4K'}</button>
+          <button data-a="save" ${s.busy ? 'disabled' : ''}>Enregistrer</button>
+          <button data-a="del" class="del" ${s.busy ? 'disabled' : ''}>✕</button>
+        </div>`;
+      el.querySelector('.thumb').addEventListener('click', () => openViewer(s));
+      el.querySelector('[data-a="4k"]').addEventListener('click', () => upscaleMany([s]));
+      el.querySelector('[data-a="save"]').addEventListener('click', () => saveOne(s));
+      el.querySelector('[data-a="del"]').addEventListener('click', () => {
+        URL.revokeObjectURL(s.url);
+        shots = shots.filter(x => x !== s);
+        render();
+      });
+      grid.appendChild(el);
+    });
+    refreshHead();
+  }
+
+  function updateShotEl(s) {
+    const el = $('shot' + s.id);
+    if (!el) return render();
+    el.classList.toggle('busy', s.busy);
+    el.querySelector('.thumb').dataset.p = s.busy ? (s.pct != null ? '4K… ' + s.pct + ' %' : '4K…') : '';
+  }
+
+  function refreshHead() {
+    const n = shots.length;
+    $('gridTitle').textContent = n ? `3 · Tes images (${n})` : '3 · Tes images';
+    $('btnSaveAll').disabled = !n || running;
+    $('btnAll4k').disabled = running || !shots.some(s => !s.is4k && !s.busy);
+  }
+
+  /* ---------- Viewer ---------- */
+  let viewing = null;
+  function openViewer(s) {
+    viewing = s;
+    $('viewerImg').src = s.url;
+    $('viewerInfo').textContent = `${s.scene === 'M' ? 'Capture manuelle' : 'Scène ' + s.scene} · ${fmt(s.t)} · ${s.w}×${s.h}${s.is4k ? ' · 4K' : ''}`;
+    $('viewer').classList.add('on');
+  }
+  $('viewerClose').addEventListener('click', () => $('viewer').classList.remove('on'));
+  $('viewer').addEventListener('click', e => { if (e.target.id === 'viewer') $('viewer').classList.remove('on'); });
+  $('viewerSave').addEventListener('click', () => viewing && saveOne(viewing));
+
+  /* ---------- Chargement des librairies ---------- */
+  const loaded = {};
+  function loadScript(src) {
+    if (loaded[src]) return loaded[src];
+    return loaded[src] = new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = src; s.async = true;
+      s.onload = res; s.onerror = () => { delete loaded[src]; rej(new Error('Chargement impossible (connexion internet ?)')); };
+      document.head.appendChild(s);
+    });
+  }
+
+  const upscalers = {};
+  async function getUpscaler(scale) {
+    const eng = settings.engine;
+    const key = eng + scale;
+    if (upscalers[key]) return upscalers[key];
+    await loadScript(LIBS.tf);
+    try { await tf.setBackend('webgl'); } catch (e) {}
+    await tf.ready();
+    await loadScript(LIBS.def);
+    await loadScript(LIBS.up);
+    await loadScript(LIBS.model(eng, scale));
+    const gName = (eng === 'medium' ? 'ESRGANMedium' : 'ESRGANSlim') + scale + 'x';
+    const model = window[gName];
+    if (!model) throw new Error('Modèle 4K introuvable');
+    const up = new Upscaler({ model });
+    await up.getModel();
+    upscalers[key] = up;
+    return up;
+  }
+
+  /* ---------- Passage en 4K ---------- */
+  $('btnAll4k').addEventListener('click', () => upscaleMany(shots.filter(s => !s.is4k && !s.busy)));
+
+  let upQueue = Promise.resolve();
+  function upscaleMany(list) {
+    list = list.filter(s => !s.is4k && !s.busy);
+    if (!list.length) return Promise.resolve();
+    list.forEach(s => { s.busy = true; s.pct = null; updateShotEl(s); });
+    refreshHead();
+    upQueue = upQueue.then(async () => {
+      for (let i = 0; i < list.length; i++) {
+        const s = list[i];
+        if (!shots.includes(s)) continue;
+        prog(true, i / list.length, `Passage en 4K : ${i + 1} / ${list.length}`);
+        try { await upscaleOne(s); }
+        catch (e) { console.error(e); msg('gridMsg', 'Passage en 4K impossible pour une image : ' + (e.message || e) + '. Agrandissement classique appliqué.', 'info'); try { await classicUpscale(s); } catch (_) {} }
+        s.busy = false; s.pct = null;
+        render();
+      }
+      prog(true, 1, 'Terminé. Tes images sont prêtes.');
+    });
+    return upQueue;
+  }
+
+  function loadImg(url) {
+    return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+  }
+
+  async function upscaleOne(s) {
+    const L = Math.max(s.w, s.h);
+    if (L >= TARGET) { s.is4k = true; return; }
+    const scale = Math.min(4, Math.max(2, Math.ceil(TARGET / L - 0.05)));
+    const up = await getUpscaler(scale);
+    const img = await loadImg(s.url);
+    const input = tf.browser.fromPixels(img);
+    let out;
+    try {
+      out = await up.upscale(input, {
+        patchSize: 64, padding: 6, output: 'tensor', awaitNextFrame: true,
+        progress: r => { s.pct = Math.round(r * 100); updateShotEl(s); }
+      });
+    } finally { input.dispose(); }
+    const big = document.createElement('canvas');
+    big.width = out.shape[1]; big.height = out.shape[0];
+    const clipped = tf.tidy(() => out.clipByValue(0, 255).round().toInt());
+    await tf.browser.toPixels(clipped, big);
+    clipped.dispose(); out.dispose();
+    await finalize(s, big);
+  }
+
+  async function finalize(s, srcCanvas) {
+    const r = TARGET / Math.max(srcCanvas.width, srcCanvas.height);
+    const w = Math.round(srcCanvas.width * r), h = Math.round(srcCanvas.height * r);
+    let c = srcCanvas;
+    if (w !== srcCanvas.width || h !== srcCanvas.height) {
+      c = document.createElement('canvas'); c.width = w; c.height = h;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(srcCanvas, 0, 0, w, h);
+    }
+    const blob = await toBlob(c, 0.95);
+    URL.revokeObjectURL(s.url);
+    s.blob = blob; s.url = URL.createObjectURL(blob);
+    s.w = c.width; s.h = c.height; s.is4k = true;
+  }
+
+  // Secours si l'IA ne peut pas tourner : agrandissement par paliers + netteté
+  async function classicUpscale(s) {
+    const img = await loadImg(s.url);
+    let c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+    c.getContext('2d').drawImage(img, 0, 0);
+    const r = TARGET / Math.max(c.width, c.height);
+    const W = Math.round(c.width * r), H = Math.round(c.height * r);
+    while (c.width * 1.5 < W) {
+      const n = document.createElement('canvas'); n.width = Math.round(c.width * 1.5); n.height = Math.round(c.height * 1.5);
+      const x = n.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, n.width, n.height); c = n;
+    }
+    const f = document.createElement('canvas'); f.width = W; f.height = H;
+    const fx = f.getContext('2d', { willReadFrequently: true }); fx.imageSmoothingQuality = 'high'; fx.drawImage(c, 0, 0, W, H);
+    const id = fx.getImageData(0, 0, W, H), d = id.data, o = new Uint8ClampedArray(d);
+    const a = 0.45, row = W * 4;
+    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+      const i = y * row + x * 4;
+      for (let k = 0; k < 3; k++) {
+        const v = d[i + k] * (1 + 4 * a) - a * (d[i + k - 4] + d[i + k + 4] + d[i + k - row] + d[i + k + row]);
+        o[i + k] = v;
+      }
+    }
+    fx.putImageData(new ImageData(o, W, H), 0, 0);
+    await finalize(s, f);
+  }
+
+  /* ---------- Enregistrement ---------- */
+  function fileName(s) {
+    const sc = s.scene === 'M' ? 'manuel' : 'scene' + String(s.scene).padStart(2, '0');
+    return `${videoName}_${sc}_${fmt(s.t).replace(':', 'm')}s${s.is4k ? '_4K' : ''}.jpg`;
+  }
+  function asFile(s) { return new File([s.blob], fileName(s), { type: 'image/jpeg' }); }
+
+  async function saveOne(s) {
+    const f = asFile(s);
+    if (navigator.canShare && navigator.canShare({ files: [f] }) && isMobile()) {
+      try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    }
+    download(s.blob, f.name);
+  }
+
+  $('btnSaveAll').addEventListener('click', async () => {
+    if (!shots.length) return;
+    const files = shots.map(asFile);
+    if (navigator.canShare && isMobile() && navigator.canShare({ files })) {
+      try { await navigator.share({ files }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    }
+    try {
+      prog(true, 0, 'Préparation du dossier…');
+      await loadScript(LIBS.zip);
+      const zip = new JSZip();
+      files.forEach(f => zip.file(f.name, f));
+      const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' }, m => prog(true, m.percent / 100));
+      download(blob, `${videoName}_images.zip`);
+      prog(true, 1, 'Dossier téléchargé.');
+    } catch (e) {
+      // dernier recours : une par une
+      for (const s of shots) { download(s.blob, fileName(s)); await new Promise(r => setTimeout(r, 400)); }
+    }
+  });
+
+  function isMobile() { return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+  function download(blob, name) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>
