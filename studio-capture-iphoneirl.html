@@ -2270,13 +2270,13 @@ const RELIGHT_IDENTITY_NOTE = `Cet éclairage ne change que la lumière et les o
 
 function burstNoteText(index, total, retake) {
   if (retake) {
-    return `AUTRE PRISE DE LA MÊME SCÈNE : l'image fournie juste après les références des personnes (s'il y en a) est une photo déjà prise de cette scène. Garde exactement le même lieu, les mêmes personnes, les mêmes vêtements, les mêmes objets et la même lumière. Seul le point de vue du photographe change : il s'est déplacé de quelques pas ou quelques secondes se sont écoulées, le cadrage est différent et les personnes ont légèrement bougé (geste, regard, position). Applique l'angle, la hauteur et la distance demandés ci-dessus pour ce nouveau point de vue. Ne reproduis ni le cadrage ni la pose de l'image fournie.`;
+    return `AUTRE PRISE DE LA MÊME SCÈNE : l'image fournie juste après les références des personnes (s'il y en a) est une photo déjà prise de cette scène. Garde exactement le même lieu, les mêmes vêtements, les mêmes objets et la même lumière. Les visages ne se prennent jamais sur cette photo : chaque personne garde le visage de SA référence PERSONNE k ; si un visage de cette photo diffère de sa référence, c'est la référence qui fait foi. Seul le point de vue du photographe change : il s'est déplacé de quelques pas ou quelques secondes se sont écoulées, le cadrage est différent et les personnes ont légèrement bougé (geste, regard, position). Applique l'angle, la hauteur et la distance demandés ci-dessus pour ce nouveau point de vue. Ne reproduis ni le cadrage ni la pose de l'image fournie.`;
   }
   if (!total || total <= 1) return '';
   if (index <= 1) {
     return `RAFALE — image 1/${total} : premier instant d'une rafale de ${total} photos prises à quelques secondes d'écart dans la même scène.`;
   }
-  return `RAFALE — image ${index}/${total} : même scène, même lieu, mêmes personnes et même lumière que l'image précédente de la rafale, fournie juste après les références des personnes. Quelques secondes se sont écoulées : l'action a avancé, les gestes, regards et positions ont légèrement changé, le photographe a un peu bougé et le cadrage est légèrement différent. Ne pas reproduire l'image précédente à l'identique.`;
+  return `RAFALE — image ${index}/${total} : même scène, même lieu, mêmes vêtements et même lumière que l'image précédente de la rafale, fournie juste après les références des personnes. Les visages ne se prennent jamais sur cette image précédente : chaque personne garde le visage de SA référence PERSONNE k ; si un visage de l'image précédente diffère de sa référence, c'est la référence qui fait foi. Quelques secondes se sont écoulées : l'action a avancé, les gestes, regards et positions ont légèrement changé, le photographe a un peu bougé et le cadrage est légèrement différent. Ne pas reproduire l'image précédente à l'identique.`;
 }
 
 // ─── Position du téléphone : Angle, Hauteur, Distance ─────────────────────────
@@ -2376,16 +2376,27 @@ async function callVertexAPI(subject, opts = {}) {
     ? ` Une image de référence du lieu est fournie séparément (dernière image transmise), sans personnage : reproduis fidèlement son architecture, ses dimensions, son mobilier et son agencement réels — ne réinvente jamais le décor. Sa lumière et ses couleurs ne sont reprises que si aucun réglage de lumière, de rendu, de style, de filtre ou d'exposition n'est imposé dans la description ; sinon ces réglages prennent le dessus.`
     : '';
 
-  const systemText = `Photo ultra réaliste 4K. Peau naturelle avec texture visible. Lumière crédible, pas de rendu artificiel. Posture humaine cohérente. Expressions naturelles. IMPORTANT: ${avatarImages.length} image(s) de référence sont fournies dans l'ordre. Chaque image doit être prise en compte et intégrée fidèlement dans la scène finale (personnes, lieux, objets) — n'en ignore aucune et n'en invente pas de substitut.${locationSentence}\n\n${identityRule(Math.min(avatarImages.length, 6))}\n\n${CAMERA_MOVEMENT_RULES}\n\n${OPTICAL_DEFECTS_RULES}\n\n${subjectBehaviorBlock()}`;
-
+  const nRefs = Math.min(avatarImages.length, 6);
   const povSpecs = sceneSettingsBlock();
-
   const burstNote = burstNoteText(opts.burstIndex, opts.burstTotal, opts.retake);
-  const promptText = `${opts.retake ? '' : placeLine()}${subject}\n${povSpecs}\nPhoto POV réaliste, rendu propre, détails humains crédibles, scène naturelle, qualité premium 4K.${burstNote ? '\n' + burstNote : ''}${avatarImages.length ? '\n' + identityReminder(Math.min(avatarImages.length, 6)) : ''}${selfieReminder() ? '\n' + selfieReminder() : ''}`;
+
+  // Un seul texte, placé après les images (comme Studio Libre) : l'identité des références vient en premier
+  const promptText = `${nRefs ? identityRule(nRefs) + '\n\n' : ''}Photo ultra réaliste 4K. Peau naturelle avec texture visible. Lumière crédible, pas de rendu artificiel. Posture humaine cohérente. Expressions naturelles.${nRefs ? ` ${nRefs} image(s) de référence de personne(s) sont fournies dans l'ordre : chacune est intégrée fidèlement dans la scène, aucune n'est ignorée ni remplacée par une personne inventée.` : ''}${locationSentence}
+
+DESCRIPTION DE LA SCÈNE :
+${opts.retake ? '' : placeLine()}${subject}
+
+${subjectBehaviorBlock()}
+${povSpecs}
+
+${CAMERA_MOVEMENT_RULES}
+
+${OPTICAL_DEFECTS_RULES}
+Photo POV réaliste, rendu propre, détails humains crédibles, scène naturelle, qualité premium 4K.${burstNote ? '\n' + burstNote : ''}${nRefs ? '\n' + identityReminder(nRefs) : ''}${selfieReminder() ? '\n' + selfieReminder() : ''}`;
 
   const parts = [];
   avatarImages.slice(0, 6).forEach((img, i) => {
-    parts.push({ text: `PERSONNE ${i + 1} (REF ${i + 1})${i === 0 && !locationImage ? ' — le décor visible sur cette photo est le lieu de la scène, sauf endroit nommé dans la description' : ''} :` });
+    parts.push({ text: `PERSONNE ${i + 1} (REF ${i + 1}) :` });
     parts.push({ inlineData: { data: img.split(',')[1], mimeType: 'image/jpeg' } });
   });
   if (opts.prevImage) {
@@ -2399,7 +2410,6 @@ async function callVertexAPI(subject, opts = {}) {
   parts.push({ text: promptText });
 
   const body = {
-    systemInstruction: { parts: [{ text: systemText }] },
     contents: [{ role: 'user', parts }],
     generationConfig: {
       responseModalities: ['IMAGE'],
@@ -2484,6 +2494,20 @@ async function uploadImageToKie(base64DataUri) {
   return data.data.downloadUrl;
 }
 
+// Upload d'une référence : 2 essais ; si l'image ne part pas, on arrête AVANT de lancer la génération (aucun crédit dépensé)
+async function uploadRefOrStop(dataUri, label) {
+  let lastErr;
+  for (let t = 0; t < 2; t++) {
+    try { return await uploadImageToKie(dataUri); }
+    catch (e) {
+      if (isAbortErr(e)) throw e;
+      lastErr = e;
+      if (t === 0) { updateLoadingMessage("Nouvel envoi de " + label + "..."); await sleep(2000); }
+    }
+  }
+  throw new Error("Impossible d'envoyer " + label + " à kie.ai — génération annulée, aucun crédit utilisé. Réessaie dans un instant. (" + (lastErr && lastErr.message ? lastErr.message : 'erreur inconnue') + ")");
+}
+
 // ─── Appel kie.ai — Nano Banana 2 ────────────────────────────────────────────
 async function callKieAPI(subject, opts = {}) {
 
@@ -2502,7 +2526,7 @@ async function callKieAPI(subject, opts = {}) {
   let prompt = `${systemContext}\n${subject}\n${povSpecs}\nPhoto POV réaliste, rendu propre, détails humains crédibles, scène naturelle, qualité premium 4K.${locationSentence}${burstSuffix}`;
 
   if (avatarImages.length > 0) {
-    prompt = `${systemContext}\nPreserve exact facial identity from reference image(s) — same face, same skin tone, same morphology.\n${identityRule(Math.min(avatarImages.length, 6))}\n${opts.retake ? '' : placeLine()}${subject}\n${povSpecs}\nSame face as reference. Authentic posture, no beauty filter, no AI smoothing. Photo POV réaliste, qualité premium 4K.${locationSentence}${burstSuffix}\n${identityReminder(Math.min(avatarImages.length, 6))}${selfieReminder() ? '\n' + selfieReminder() : ''}`;
+    prompt = `Preserve exact facial identity from reference image(s) — same face, same skin tone, same morphology.\n${identityRule(Math.min(avatarImages.length, 6))}\n\nDESCRIPTION DE LA SCÈNE :\n${opts.retake ? '' : placeLine()}${subject}\n\n${systemContext}\n${povSpecs}\nSame face as reference. Authentic posture, no beauty filter, no AI smoothing. Photo POV réaliste, qualité premium 4K.${locationSentence}${burstSuffix}\n${identityReminder(Math.min(avatarImages.length, 6))}${selfieReminder() ? '\n' + selfieReminder() : ''}`;
   }
 
   // Uploader les images de référence vers kie.ai
@@ -2510,30 +2534,16 @@ async function callKieAPI(subject, opts = {}) {
   if (avatarImages.length > 0) {
     updateLoadingMessage("Upload des images de référence...");
     for (let i = 0; i < Math.min(avatarImages.length, 6); i++) {
-      try {
-        const url = await uploadImageToKie(avatarImages[i]);
-        imageUrls.push(url);
-      } catch(e) {
-        console.warn('Upload image échoué:', e.message);
-      }
+      imageUrls.push(await uploadRefOrStop(avatarImages[i], `la référence PERSONNE ${i + 1}`));
     }
   }
   if (opts.prevImage) {
     updateLoadingMessage(opts.retake ? "Upload de la photo d'origine..." : "Upload de la photo précédente de la rafale...");
-    try {
-      imageUrls.push(await uploadImageToKie(opts.prevImage));
-    } catch(e) {
-      console.warn('Upload photo précédente échoué:', e.message);
-    }
+    imageUrls.push(await uploadRefOrStop(opts.prevImage, opts.retake ? "la photo d'origine" : 'la photo précédente de la rafale'));
   }
   if (locationImage) {
     updateLoadingMessage("Upload de la référence lieu...");
-    try {
-      const locUrl = await uploadImageToKie(locationImage);
-      imageUrls.push(locUrl);
-    } catch(e) {
-      console.warn('Upload image lieu échoué:', e.message);
-    }
+    imageUrls.push(await uploadRefOrStop(locationImage, 'la référence du lieu'));
   }
 
   updateLoadingMessage("Envoi vers kie.ai / Nano Banana 2...");
