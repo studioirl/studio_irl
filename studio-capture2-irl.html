@@ -2318,6 +2318,16 @@ Les personnes, le décor et les objets doivent partager les mêmes conditions lu
 
 Ne jamais sacrifier le réalisme au profit d’une image artificiellement parfaite.`;
 
+const LIGHT_ENV_RULES_SHORT = `ENVIRONNEMENT ET LUMIÈRE (version courte) : photo spontanée prise à l'iPhone, jamais un rendu de studio ou publicitaire. Identifie les sources de lumière réellement présentes (soleil, fenêtres, lampes, bougies, lampadaires, enseignes, reflets) et éclaire les personnes exactement comme elles le seraient dans ce lieu : direction, intensité, température de couleur, ombres portées, reflets. Jamais d'éclairage de studio invisible, de visages éclairés indépendamment, de lumière uniformisée, d'ombres supprimées, de halo artificiel, de HDR excessif, de personnes plus lumineuses que leur environnement, ni de scène sombre rendue artificiellement lumineuse. Accepte les imperfections réelles que le contexte justifie : visages partiellement dans l'ombre, zones très sombres, hautes lumières légèrement surexposées, contrastes forts, lumières chaudes et froides mélangées, légère perte de netteté, bruit en faible lumière, cadrage maladroit. Aucune photo au flash sauf demande explicite. Le réalisme prime sur l'esthétique : une photo crédible, prise en une seule fois, où personnes, décor et objets partagent les mêmes conditions lumineuses.`;
+// kie.ai refuse les textes de plus de 20 000 caractères
+const KIE_PROMPT_MAX = 19500;
+
+// Le module lumière ne part que si aucun réglage de lumière n'est choisi (lumière Auto, exposition à 0, éclairage portrait naturel)
+function lightEnvBlock() {
+  const noLight = lightMode === 'auto' && Math.abs(exposure / 10) < 0.2 && !(phoneRender === 'portrait' && portraitLight !== 'natural');
+  return noLight ? LIGHT_ENV_RULES : '';
+}
+
 const OPTICAL_DEFECTS_RULES = `DÉFAUTS OPTIQUES RÉALISTES (automatiques, déduits de la scène — jamais réglés manuellement) :
 L'image ne doit jamais paraître trop propre, trop lisse ou trop parfaite. Déduis les défauts selon le mouvement, la vitesse, la distance, la lumière, et le caractère volontaire/spontané/accidentel de la capture.
 - Netteté non uniforme : légère perte de netteté sur les bords ou zones secondaires selon la profondeur ; jamais une netteté artificiellement égale partout.
@@ -2645,7 +2655,7 @@ async function callVertexAPI(subject, opts = {}) {
     ? ` Une image de référence du lieu est fournie séparément (dernière image transmise), sans personnage : reproduis fidèlement son architecture, ses dimensions, son mobilier et son agencement réels — ne réinvente jamais le décor. Sa lumière et ses couleurs ne sont reprises que si aucun réglage de lumière, de rendu, de style, de filtre ou d'exposition n'est imposé dans la description ; sinon ces réglages prennent le dessus.`
     : '';
 
-  const systemText = `Photo ultra réaliste 4K. Peau naturelle avec texture visible. Lumière crédible, pas de rendu artificiel. Posture humaine cohérente. Expressions naturelles. IMPORTANT: ${avatarImages.length} image(s) de référence sont fournies dans l'ordre. Chaque image doit être prise en compte et intégrée fidèlement dans la scène finale (personnes, lieux, objets) — n'en ignore aucune et n'en invente pas de substitut.${locationSentence}\n\n${identityRule(Math.min(avatarImages.length, 6))}\n\n${CAMERA_MOVEMENT_RULES}\n\n${OPTICAL_DEFECTS_RULES}\n\n${LIGHT_ENV_RULES}\n\n${subjectBehaviorBlock()}`;
+  const systemText = `Photo ultra réaliste 4K. Peau naturelle avec texture visible. Lumière crédible, pas de rendu artificiel. Posture humaine cohérente. Expressions naturelles. IMPORTANT: ${avatarImages.length} image(s) de référence sont fournies dans l'ordre. Chaque image doit être prise en compte et intégrée fidèlement dans la scène finale (personnes, lieux, objets) — n'en ignore aucune et n'en invente pas de substitut.${locationSentence}\n\n${identityRule(Math.min(avatarImages.length, 6))}\n\n${CAMERA_MOVEMENT_RULES}\n\n${OPTICAL_DEFECTS_RULES}\n\n${lightEnvBlock() ? lightEnvBlock() + '\n\n' : ''}${subjectBehaviorBlock()}`;
 
   const povSpecs = sceneSettingsBlock();
 
@@ -2759,7 +2769,7 @@ async function callKieAPI(subject, opts = {}) {
   // Même povSpecs que Vertex — tous les réglages de l'appli injectés
   const povSpecs = sceneSettingsBlock();
 
-  const systemContext = `Ultra-realistic 4K POV photo. Natural skin texture with visible pores and imperfections. Credible human lighting, no artificial rendering. Authentic spontaneous posture. Asymmetric framing, human eye simulation.\n\n${CAMERA_MOVEMENT_RULES}\n\n${OPTICAL_DEFECTS_RULES}\n\n${LIGHT_ENV_RULES}\n\n${subjectBehaviorBlock()}`;
+  const systemContext = `Ultra-realistic 4K POV photo. Natural skin texture with visible pores and imperfections. Credible human lighting, no artificial rendering. Authentic spontaneous posture. Asymmetric framing, human eye simulation.\n\n${CAMERA_MOVEMENT_RULES}\n\n${OPTICAL_DEFECTS_RULES}\n\n${lightEnvBlock() ? lightEnvBlock() + '\n\n' : ''}${subjectBehaviorBlock()}`;
 
   const locationSentence = locationImage
     ? ` Une image de référence du lieu est fournie séparément (dernière image transmise), sans personnage : reproduis fidèlement son architecture, ses dimensions, son mobilier et son agencement réels — ne réinvente jamais le décor. Sa lumière et ses couleurs ne sont reprises que si aucun réglage de lumière, de rendu, de style, de filtre ou d'exposition n'est imposé dans la description ; sinon ces réglages prennent le dessus.`
@@ -2773,6 +2783,10 @@ async function callKieAPI(subject, opts = {}) {
   if (avatarImages.length > 0) {
     prompt = `${systemContext}\nPreserve exact facial identity from reference image(s) — same face, same skin tone, same morphology.\n${identityRule(Math.min(avatarImages.length, 6))}\n${identityLead()}${opts.retake ? '' : placeLine()}${subject}\n${povSpecs}\nSame face as reference. Authentic posture, no beauty filter, no AI smoothing. Photo POV réaliste, qualité premium 4K.${locationSentence}${burstSuffix}\n${identityReminder(Math.min(avatarImages.length, 6))}${selfieReminder() ? '\n' + selfieReminder() : ''}${lensConditionReminder() ? '\n' + lensConditionReminder() : ''}`;
   }
+
+  // kie.ai limite la longueur du texte : si on dépasse, la consigne lumière passe en version courte
+  if (prompt.length > KIE_PROMPT_MAX && lightEnvBlock()) prompt = prompt.replace(LIGHT_ENV_RULES, LIGHT_ENV_RULES_SHORT);
+  if (prompt.length > KIE_PROMPT_MAX) throw new Error(`Texte trop long pour kie.ai (${prompt.length} caractères, maximum 20 000). Raccourcis ta description de scène ou retire quelques réglages. Aucun crédit consommé.`);
 
   // Uploader les images de référence vers kie.ai
   // Si une référence ne part pas, on arrête AVANT de générer : sinon l'image
