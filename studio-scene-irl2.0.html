@@ -138,6 +138,20 @@ button, label { touch-action: manipulation; font-family: inherit; }
 .mode-btn.active .m-img img, .mode-card.selected .m-img img { filter: none; }
 .mode-btn.active .m-desc, .mode-card.selected .m-desc { color: var(--text2); }
 
+/* ---------- historique ---------- */
+.hist-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+@media (min-width: 700px) { .hist-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 16px; } }
+.hist-card { position: relative; background: var(--charbon); border: 1px solid var(--line); border-radius: 2px; transition: border-color .2s; }
+.hist-card:hover { border-color: var(--cuivre); }
+.hist-open { display: flex; flex-direction: column; width: 100%; text-align: left; background: none; border: none; color: var(--ivoire); cursor: pointer; padding: 0; }
+.hist-open img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; display: block; }
+.hist-meta { display: flex; flex-direction: column; gap: 3px; padding: 11px 12px 13px; }
+.hist-mode { font-family: var(--serif); font-size: 17px; line-height: 1.2; }
+.hist-date { font-family: var(--mono); font-size: 11px; color: var(--cuivre); letter-spacing: 0.04em; }
+.hist-count { font-size: 12.5px; color: var(--argent); }
+.hist-del { position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; background: rgba(23,22,21,0.85); border: 1px solid var(--line2); border-radius: 2px; color: var(--ivoire); font-size: 20px; line-height: 1; cursor: pointer; transition: border-color .2s; }
+.hist-del:hover { border-color: var(--cuivre); }
+
 /* ---------- continuité ---------- */
 .film { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px 10px; margin-bottom: 26px; }
 @media (min-width: 900px) { .film { grid-template-columns: repeat(6, 1fr); gap: 10px; } }
@@ -379,6 +393,11 @@ button, label { touch-action: manipulation; font-family: inherit; }
             </div>
           </div>
         </figure>
+      </section>
+
+      <section class="land-section" id="historySection" style="display:none;">
+        <div class="sec-head"><h3 class="sec-title">Tes dernières créations</h3><span class="sec-note">Les 10 dernières séquences restent sur cet appareil</span></div>
+        <div class="hist-grid" id="historyGrid"></div>
       </section>
 
       <section class="land-section">
@@ -696,20 +715,42 @@ async function vertexCall(model, contents, generationConfig) {
 var KIE_TEXT_ENDPOINTS = ['gemini-3-8-flash-openai', 'gemini-3-7-flash-openai', 'gemini-3-6-flash-openai', 'gemini-3.1-pro'];
 var kieTextIdx = 0;
 
+var kieUploadCache = {};
+
+// L image est envoyee a kie.ai sous forme de lien (plus fiable qu une image integree au message)
+async function kieImageUrl(mime, data) {
+  var key = data.length + ':' + data.slice(0, 80) + data.slice(-80);
+  if (kieUploadCache[key]) return kieUploadCache[key];
+  var url = await uploadImageToKie('data:' + mime + ';base64,' + data);
+  kieUploadCache[key] = url;
+  return url;
+}
+
 async function kieTextCall(parts) {
-  var lastErr;
-  for (var k = 0; k < KIE_TEXT_ENDPOINTS.length; k++) {
-    var idx = (kieTextIdx + k) % KIE_TEXT_ENDPOINTS.length;
-    try {
-      var out = await kieTextCallOne(KIE_TEXT_ENDPOINTS[idx], parts);
-      kieTextIdx = idx;
-      return out;
-    } catch(err) {
-      lastErr = err;
-      if (!err.kieChannel) throw err;
+  var prepared = [];
+  for (var i = 0; i < parts.length; i++) {
+    var p = parts[i];
+    if (p.inlineData) {
+      try { prepared.push({ imageUrl: await kieImageUrl(p.inlineData.mimeType, p.inlineData.data) }); continue; } catch(e) { console.warn(e); }
     }
+    prepared.push(p);
   }
-  throw lastErr;
+  var lastErr;
+  for (var round = 0; round < 2; round++) {
+    for (var k = 0; k < KIE_TEXT_ENDPOINTS.length; k++) {
+      var idx = (kieTextIdx + k) % KIE_TEXT_ENDPOINTS.length;
+      try {
+        var out = await kieTextCallOne(KIE_TEXT_ENDPOINTS[idx], prepared);
+        kieTextIdx = idx;
+        return out;
+      } catch(err) {
+        lastErr = err;
+        if (!err.kieChannel) throw err;
+      }
+    }
+    if (round === 0) await sleep(2500);
+  }
+  throw new Error('Les modeles texte de kie.ai ne repondent pas pour le moment (' + (lastErr && lastErr.message) + '). Reessaie dans quelques minutes ou utilise une cle Google AI Studio.');
 }
 
 async function kieTextCallOne(endpoint, parts) {
@@ -717,6 +758,7 @@ async function kieTextCallOne(endpoint, parts) {
   for (var i = 0; i < parts.length; i++) {
     var p = parts[i];
     if (p.text) content.push({ type: 'text', text: p.text });
+    if (p.imageUrl) content.push({ type: 'image_url', image_url: { url: p.imageUrl } });
     if (p.inlineData) content.push({ type: 'image_url', image_url: { url: 'data:' + p.inlineData.mimeType + ';base64,' + p.inlineData.data } });
   }
   var res = await fetch('https://api.kie.ai/' + endpoint + '/v1/chat/completions', {
@@ -748,7 +790,7 @@ async function kieTextCallOne(endpoint, parts) {
   if (!res.ok || (d.code && d.code !== 200 && !d.choices)) {
     chErr = new Error((d.error && d.error.message) || d.msg || ('HTTP ' + res.status));
     var cm = String(chErr.message || '').toLowerCase();
-    chErr.kieChannel = res.status === 503 || res.status === 422 || d.code === 503 || d.code === 422 || cm.indexOf('channel') >= 0 || cm.indexOf('unavailable') >= 0 || cm.indexOf('paused') >= 0;
+    chErr.kieChannel = res.status >= 500 || d.code >= 500 || res.status === 422 || d.code === 422 || /channel|unavailable|paused|internal|try again|overload|busy|timeout/.test(cm);
     throw chErr;
   }
   var text = d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content;
@@ -806,6 +848,10 @@ function resetToSplash() {
 }
 
 function resetToLanding() {
+  var pendingSave = null;
+  if (histTimer) { clearTimeout(histTimer); histTimer = null; pendingSave = saveHistory(); }
+  currentHistoryId = null;
+  if (pendingSave) pendingSave.then(renderHistory); else renderHistory();
   referenceImage = null; referenceImageFull = null; analysisData = null;
   generatedPrompts = []; generatingIds.clear();
   Object.values(generatedBlobUrls).forEach(function(u) { URL.revokeObjectURL(u); });
@@ -843,7 +889,7 @@ function handleImageUpload(e) {
     referenceMime = m ? m[1] : 'image/jpeg';
     referenceImage = result.split(',')[1];
     referenceImageFull = result;
-    analysisData = null; generatedPrompts = [];
+    analysisData = null; generatedPrompts = []; currentHistoryId = null;
     Object.values(generatedBlobUrls).forEach(function(u) { URL.revokeObjectURL(u); });
     generatedBlobUrls = {}; generatedBase64 = {}; generatingIds.clear();
     document.getElementById('refImg').src = base64ToBlobUrl(referenceImage, referenceMime);
@@ -936,6 +982,7 @@ function updateScene(id, text) {
   for (var i = 0; i < generatedPrompts.length; i++) {
     if (generatedPrompts[i].id === id) { generatedPrompts[i].scene = text; break; }
   }
+  touchHistory();
 }
 
 // Une image a la fois pour que chaque scene s'appuie sur la voisine deja generee (Memory : de la plus recente a la plus ancienne)
@@ -1157,6 +1204,7 @@ async function handleGenerateSequence() {
     if (!scenes.length) throw new Error('Aucune scene generee.');
     generatedPrompts = scenes.map(function(o, i) { return { id: String(Date.now()) + '-' + i, scene: o.scene, side: o.side }; });
     generatedMode = currentMode;
+    currentHistoryId = String(Date.now());
     document.getElementById('generatingState').style.display = 'none';
     document.getElementById('storyboardArea').style.display = 'block';
     document.getElementById('storyboardTitle').textContent = currentMode === 'memory' ? 'Timeline Invisible - Reconstruction Causale' : currentMode === 'around' ? 'Avant et Apres l Image Source' : 'Storyboard Temporel';
@@ -1211,7 +1259,192 @@ function renderStoryboard() {
   cards.splice(lastBefore + 1, 0, srcCard);
   grid.innerHTML = cards.join('');
   document.getElementById('exportBtn').style.display = Object.keys(generatedBlobUrls).length > 0 ? 'flex' : 'none';
+  touchHistory();
 }
+
+// ===== Historique : les 10 dernieres sequences, gardees sur cet appareil (IndexedDB) =====
+var HIST_MAX = 10;
+var histDB = null;
+var histTimer = null;
+var currentHistoryId = null;
+var histLight = {};
+var histThumb = {};
+var HIST_MODES = { auto: 'Flux naturel', manual: 'Direction', memory: 'Memory', around: 'Autour' };
+
+function histOpen() {
+  return new Promise(function(resolve, reject) {
+    if (histDB) { resolve(histDB); return; }
+    if (!window.indexedDB) { reject(new Error('IndexedDB indisponible')); return; }
+    var rq = indexedDB.open('studio_scene_hist', 1);
+    rq.onupgradeneeded = function() {
+      rq.result.createObjectStore('meta', { keyPath: 'id' });
+      rq.result.createObjectStore('data', { keyPath: 'id' });
+    };
+    rq.onsuccess = function() { histDB = rq.result; resolve(histDB); };
+    rq.onerror = function() { reject(rq.error); };
+  });
+}
+
+function histReq(store, mode, fn) {
+  return histOpen().then(function(db) {
+    return new Promise(function(resolve, reject) {
+      var tx = db.transaction(store, mode);
+      var result;
+      var rq = fn(tx);
+      if (rq) rq.onsuccess = function() { result = rq.result; };
+      tx.oncomplete = function() { resolve(result); };
+      tx.onerror = tx.onabort = function() { reject(tx.error); };
+    });
+  });
+}
+
+function histList() {
+  return histReq('meta', 'readonly', function(tx) { return tx.objectStore('meta').getAll(); }).then(function(all) {
+    return (all || []).sort(function(a, b) { return b.date - a.date; });
+  });
+}
+
+function histGet(id) {
+  return histReq('data', 'readonly', function(tx) { return tx.objectStore('data').get(id); });
+}
+
+function histPut(meta, data) {
+  return histOpen().then(function(db) {
+    return new Promise(function(resolve, reject) {
+      var tx = db.transaction(['meta', 'data'], 'readwrite');
+      tx.objectStore('meta').put(meta);
+      tx.objectStore('data').put(data);
+      var all = tx.objectStore('meta').getAll();
+      all.onsuccess = function() {
+        var list = (all.result || []).sort(function(a, b) { return b.date - a.date; });
+        list.slice(HIST_MAX).forEach(function(m) { tx.objectStore('meta').delete(m.id); tx.objectStore('data').delete(m.id); });
+      };
+      tx.oncomplete = function() { resolve(); };
+      tx.onerror = tx.onabort = function() { reject(tx.error); };
+    });
+  });
+}
+
+function histDelete(id) {
+  return histOpen().then(function(db) {
+    return new Promise(function(resolve, reject) {
+      var tx = db.transaction(['meta', 'data'], 'readwrite');
+      tx.objectStore('meta').delete(id);
+      tx.objectStore('data').delete(id);
+      tx.oncomplete = function() { resolve(); };
+      tx.onerror = tx.onabort = function() { reject(tx.error); };
+    });
+  });
+}
+
+// Reduit une image (JPEG) pour l historique : l original 4K reste dans les telechargements, pas ici
+function lightJpeg(b64, mime, maxSide, q) {
+  return new Promise(function(resolve) {
+    var img = new Image();
+    img.onload = function() {
+      var r = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+      var c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * r); c.height = Math.round(img.naturalHeight * r);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      resolve(c.toDataURL('image/jpeg', q).split(',')[1]);
+    };
+    img.onerror = function() { resolve(b64); };
+    img.src = 'data:' + mime + ';base64,' + b64;
+  });
+}
+
+function touchHistory() {
+  if (!currentHistoryId || !generatedPrompts.length || !referenceImage) return;
+  clearTimeout(histTimer);
+  histTimer = setTimeout(saveHistory, 800);
+}
+
+async function saveHistory() {
+  var hid = currentHistoryId;
+  if (!hid || !generatedPrompts.length || !referenceImage) return;
+  // Photo instantanee de l etat actuel (la suite est asynchrone)
+  var prompts = generatedPrompts.map(function(p) { return { id: p.id, scene: p.scene, side: p.side }; });
+  var b64s = {}; prompts.forEach(function(p) { if (generatedBase64[p.id]) b64s[p.id] = generatedBase64[p.id]; });
+  var ref = referenceImage, refMime = referenceMime, mode = generatedMode, gap = timeGap, cam = cameraMode, ar = aspectRatio, analysis = analysisData;
+  var place = (document.getElementById('placeInput').value || '').trim();
+  try {
+    if (!histThumb[hid]) histThumb[hid] = await lightJpeg(ref, refMime, 360, 0.75);
+    var imgs = {};
+    for (var i = 0; i < prompts.length; i++) {
+      var sid = prompts[i].id, g = b64s[sid];
+      if (!g) continue;
+      var key = sid + ':' + g.b64.length;
+      if (!histLight[key]) histLight[key] = await lightJpeg(g.b64, g.mime, 1600, 0.86);
+      imgs[sid] = { b64: histLight[key], mime: 'image/jpeg' };
+    }
+    var meta = { id: hid, date: Number(hid), mode: mode, count: prompts.length, place: place, thumb: histThumb[hid] };
+    var data = { id: hid, mode: mode, gap: gap, camera: cam, ar: ar, place: place, analysis: analysis,
+      refMime: 'image/jpeg', refB64: await lightJpeg(ref, refMime, 2048, 0.9), scenes: prompts, imgs: imgs };
+    await histPut(meta, data);
+  } catch(e) { console.warn('Historique non enregistre', e); }
+}
+
+function renderHistory() {
+  var sec = document.getElementById('historySection');
+  histList().then(function(list) {
+    if (!list.length) { sec.style.display = 'none'; return; }
+    sec.style.display = 'block';
+    document.getElementById('historyGrid').innerHTML = list.map(function(m) {
+      var d = new Date(m.date).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      return '<div class="hist-card"><button class="hist-open" type="button" onclick="openHistory(\'' + m.id + '\')">' +
+        '<img src="data:image/jpeg;base64,' + m.thumb + '" alt="Photo de départ">' +
+        '<span class="hist-meta"><span class="hist-mode">' + (HIST_MODES[m.mode] || m.mode) + '</span><span class="hist-date">' + d + '</span><span class="hist-count">' + m.count + ' scène' + (m.count > 1 ? 's' : '') + '</span></span></button>' +
+        '<button class="hist-del" type="button" aria-label="Supprimer cette création" onclick="deleteHistory(\'' + m.id + '\')">×</button></div>';
+    }).join('');
+  }).catch(function() { sec.style.display = 'none'; });
+}
+
+function deleteHistory(id) {
+  if (!window.confirm('Supprimer cette création de l\'historique ?')) return;
+  histDelete(id).then(renderHistory).catch(function(e) { showAlert('error', 'Suppression impossible : ' + e.message); });
+}
+
+async function openHistory(id) {
+  try {
+    var d = await histGet(id);
+    if (!d) { showAlert('error', 'Cette création est introuvable.'); renderHistory(); return; }
+    clearTimeout(histTimer);
+    currentHistoryId = null;
+    Object.values(generatedBlobUrls).forEach(function(u) { URL.revokeObjectURL(u); });
+    generatedBlobUrls = {}; generatedBase64 = {}; generatingIds.clear();
+    referenceMime = d.refMime; referenceImage = d.refB64; referenceImageFull = 'data:' + d.refMime + ';base64,' + d.refB64;
+    analysisData = d.analysis;
+    document.getElementById('refImg').src = base64ToBlobUrl(referenceImage, referenceMime);
+    document.getElementById('placeInput').value = d.place || '';
+    setGap(d.gap); setCamera(d.camera); setAR(d.ar);
+    generatedPrompts = [];
+    setMode(d.mode);
+    generatedMode = d.mode;
+    generatedPrompts = d.scenes.map(function(sc) { return { id: sc.id, scene: sc.scene, side: sc.side }; });
+    Object.keys(d.imgs || {}).forEach(function(sid) {
+      var im = d.imgs[sid];
+      generatedBase64[sid] = { b64: im.b64, mime: im.mime };
+      generatedBlobUrls[sid] = base64ToBlobUrl(im.b64, im.mime);
+    });
+    var objets = (analysisData.personnage.objets_tenus || []).map(function(o) { return o.objet; }).join(', ') || 'Aucun';
+    document.getElementById('analysisInfoText').innerHTML = '<strong>Lieu :</strong> ' + escapeHtml(analysisData.environnement.lieu) + '<br><strong>Objets :</strong> ' + escapeHtml(objets);
+    document.getElementById('landingView').style.display = 'none';
+    document.getElementById('studioView').style.display = 'block';
+    document.getElementById('analyzeSection').style.display = 'none';
+    document.getElementById('analysisResult').style.display = 'flex';
+    document.getElementById('noAnalysisRight').style.display = 'none';
+    document.getElementById('sequenceSection').style.display = 'block';
+    document.getElementById('generatingState').style.display = 'none';
+    document.getElementById('storyboardArea').style.display = 'block';
+    document.getElementById('storyboardTitle').textContent = d.mode === 'memory' ? 'Timeline Invisible - Reconstruction Causale' : d.mode === 'around' ? 'Avant et Apres l Image Source' : 'Storyboard Temporel';
+    currentHistoryId = id;
+    hideAlert();
+    renderStoryboard();
+    window.scrollTo(0, 0);
+  } catch(e) { showAlert('error', 'Ouverture impossible : ' + e.message); }
+}
+
+renderHistory();
 
 function openLightbox(src) {
   var lb = document.getElementById('lightbox');
