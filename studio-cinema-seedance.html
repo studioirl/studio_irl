@@ -553,7 +553,40 @@ body.on-intro #splash{display:none}
  .brand-name{font-size:24px}
  .rec-indicator{display:none}
 }
+
+/* ═ Aperçu de la scène préparée dans le moniteur ═ */
+.prev-ph{position:absolute;inset:0;justify-content:center;background-size:cover;background-position:center;z-index:0}
+.prev-ph.ready::before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(9,8,6,.55),rgba(9,8,6,.15) 40%,rgba(9,8,6,.75));z-index:0}
+.prev-ph>*{position:relative;z-index:1}
+.prev-ph .ph-specs{display:none;font:700 10px/1 'JetBrains Mono',monospace;letter-spacing:.16em;color:var(--w);background:rgba(9,8,6,.55);border:1px solid rgba(197,139,36,.4);padding:6px 9px;border-radius:3px;text-transform:uppercase}
+.prev-ph.ready .ph-specs{display:block}
+.prev-ph.ready p{color:var(--w);text-shadow:0 2px 12px rgba(0,0,0,.8)}
+@media(max-width:980px){
+ html{scroll-padding-bottom:120px}
+ .sd-main{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+ .sd-tabs{position:static;grid-template-columns:repeat(4,1fr);overflow:visible;margin:0;padding:0 0 12px;gap:6px;background:none}
+ .toast{bottom:calc(96px + env(safe-area-inset-bottom))}
+ .sd-tab{flex-direction:column;align-items:center;text-align:center;gap:7px;padding:10px 4px}
+ .sd-tab i{width:34px;height:34px}
+ .sd-tab span{font-size:15px;align-items:center}
+ .sd-tab b{margin-bottom:3px}
+ .sd-tab small{display:none}
+ .gen-area{grid-template-columns:minmax(0,118px) minmax(0,1fr);grid-template-rows:auto auto;align-items:stretch;gap:6px 8px;padding:8px 10px max(8px,env(safe-area-inset-bottom))}
+ .gen-area .cost-preview{grid-column:1;grid-row:1;padding:6px 8px;flex-direction:column;align-items:flex-start;gap:2px}
+ .gen-area .cont-btn{grid-column:1;grid-row:2;padding:6px;font-size:9.5px}
+ .gen-area .gen-btn{grid-column:2;grid-row:1/3;padding:10px;font-size:19px}
+ .cost-lbl{font-size:9px}
+ .cost-val{font-size:13px}
+ body:has(.sd-desk input:focus,.sd-desk textarea:focus,.sd-desk select:focus) .gen-area{transform:translateY(110%)}
+ .gen-area{transition:transform .25s}
+}
 @media(prefers-reduced-motion:reduce){.sdi-flare,.sd-panel.on{animation:none}}
+
+/* ═ Choix du moteur de génération (kie.ai / SeedanceAPI) ═ */
+.prov-tog{display:flex;border:1px solid var(--border2);border-radius:6px;overflow:hidden;margin-bottom:14px}
+.prov-btn{flex:1;padding:11px 8px;background:none;border:none;color:var(--text3);font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;letter-spacing:.06em;cursor:pointer;transition:all .2s}
+.prov-btn.on{background:linear-gradient(90deg,var(--o),var(--a));color:#120b03}
+body.prov-sapi .dur-cost{display:none}
 </style>
 </head>
 <body class="on-intro">
@@ -592,18 +625,19 @@ body.on-intro #splash{display:none}
     <div class="engine-info">
       <div class="engine-logo">🎬</div>
       <div class="engine-text">
-        <div class="engine-name">Seedance via kie.ai</div>
-        <div class="engine-desc">Clé kie.ai · Crédits pay-as-you-go · Même compte que vos images</div>
+        <div class="engine-name" id="engName">Seedance via kie.ai</div>
+        <div class="engine-desc" id="engDesc">Clé kie.ai · Crédits pay-as-you-go · Même compte que vos images</div>
       </div>
     </div>
-    <label class="api-label">Clé API kie.ai</label>
+    <div class="prov-tog"><button type="button" class="prov-btn on" data-p="kie">kie.ai</button><button type="button" class="prov-btn" data-p="sapi">SeedanceAPI</button></div>
+    <label class="api-label" id="apiLabel">Clé API kie.ai</label>
     <input type="password" id="apiKeyInput" class="api-input" placeholder="Votre clé kie.ai..." autocomplete="off">
     <button class="splash-btn" id="splashBtn">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m9 8 6 4-6 4V8z"/></svg>
       LANCER LE STUDIO
     </button>
     <p class="splash-err" id="splashErr"></p>
-    <a href="https://kie.ai/api-key" target="_blank" class="splash-link">↗ Obtenir une clé kie.ai</a>
+    <a href="https://kie.ai/api-key" target="_blank" class="splash-link" id="keyLink">↗ Obtenir une clé kie.ai</a>
     <a href="studio-cinema-2.0.html" class="splash-link">← Retour aux plateaux</a>
   </div>
 </div>
@@ -643,6 +677,7 @@ body.on-intro #splash{display:none}
           <div class="prev-ph" id="prevPH">
             <span class="clap">🎬</span>
             <p>Configurez votre scène<br>et générez.</p>
+            <span class="ph-specs" id="phSpecs"></span>
           </div>
           <video class="preview-vid" id="previewVid" controls autoplay loop playsinline style="display:none"></video>
           <div class="gen-ov" id="genOv" style="display:none">
@@ -965,7 +1000,8 @@ body.on-intro #splash{display:none}
 <div class="modal-back" id="apiModal">
   <div class="modal-box">
     <div class="modal-title">Changer la clé</div>
-    <div class="modal-sub">Clé kie.ai · Seedance</div>
+    <div class="modal-sub" id="modalSub">Clé kie.ai · Seedance</div>
+    <div class="prov-tog"><button type="button" class="prov-btn on" data-p="kie">kie.ai</button><button type="button" class="prov-btn" data-p="sapi">SeedanceAPI</button></div>
     <input type="password" id="modalKey" class="api-input" placeholder="Votre clé kie.ai..." style="margin-bottom:10px;">
     <button onclick="saveKey()" style="width:100%;padding:12px;background:linear-gradient(135deg,var(--gold),var(--amber));color:#080604;border:none;border-radius:7px;font-family:'Bebas Neue',sans-serif;font-size:16px;letter-spacing:0.08em;cursor:pointer;margin-bottom:7px;">ENREGISTRER</button>
     <button onclick="closeModal()" style="width:100%;padding:8px;background:none;border:none;color:var(--text3);font-size:12px;cursor:pointer;">Annuler</button>
@@ -1797,6 +1833,205 @@ function showToast(msg,type,duration){
     var d=document.querySelector('.sd-desk');if(d.getBoundingClientRect().top<0)window.scrollTo({top:window.scrollY+d.getBoundingClientRect().top-64,behavior:'smooth'});
   });
 })();
+</script>
+<script>
+/* Aperçu visuel dans le moniteur (affichage uniquement) */
+(function(){
+  var ph=document.getElementById('prevPH'),sp=document.getElementById('phSpecs'),p=ph.querySelector('p'),t=null;
+  function src(id){var z=document.getElementById(id);var im=z&&z.querySelector('img.av-img');return im?im.src:''}
+  function act(sel){var b=document.querySelector(sel);return b&&b.childNodes[0]?b.childNodes[0].textContent.trim():''}
+  function upd(){
+    var img=src('uploadStartFrame')||src('uploadSolo')||src('uploadA');
+    var fmt=act('.fmt-btn.active'),dur=act('.dur-btn.active'),res=act('.res-btn.active');
+    if(img){ph.classList.add('ready');ph.style.backgroundImage='url("'+img+'")';p.innerHTML='Scène prête<br>à tourner';}
+    else{ph.classList.remove('ready');ph.style.backgroundImage='';p.innerHTML='Configurez votre scène<br>et générez.';}
+    sp.textContent=[fmt,dur,res].filter(Boolean).join(' · ');
+  }
+  new MutationObserver(function(){clearTimeout(t);t=setTimeout(upd,120)}).observe(document.querySelector('.sd-main'),{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
+  upd();
+})();
+</script>
+<script>
+/* ══════════════════════════════════════════════
+   SEEDANCEAPI (seedanceapi.org) — 2e moteur de génération, via le relais Cloudflare
+   ══════════════════════════════════════════════ */
+var SAPI_RELAIS='https://studio-seedance-relais.lamarie69400.workers.dev';
+var PROVIDER='kie';
+try{if(localStorage.getItem('sc_seedance_provider')==='sapi')PROVIDER='sapi';}catch(e){}
+
+function provLabel(){return PROVIDER==='sapi'?'SeedanceAPI':'kie.ai';}
+function syncProv(){
+  var s=PROVIDER==='sapi';
+  document.body.classList.toggle('prov-sapi',s);
+  document.querySelectorAll('.prov-btn').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-p')===PROVIDER);});
+  var lbl=document.getElementById('apiLabel');if(lbl)lbl.textContent='Clé API '+provLabel();
+  var inp=document.getElementById('apiKeyInput');if(inp)inp.placeholder='Votre clé '+provLabel()+'...';
+  var mk=document.getElementById('modalKey');if(mk)mk.placeholder='Votre clé '+provLabel()+'...';
+  var en=document.getElementById('engName');if(en)en.textContent='Seedance via '+provLabel();
+  var ed=document.getElementById('engDesc');if(ed)ed.textContent=s?'Clé SeedanceAPI · Crédits de ton compte seedanceapi.org':'Clé kie.ai · Crédits pay-as-you-go · Même compte que vos images';
+  var lk=document.getElementById('keyLink');if(lk){lk.href=s?'https://seedanceapi.org/dashboard/api-keys':'https://kie.ai/api-key';lk.textContent='↗ Obtenir une clé '+provLabel();}
+  var ms=document.getElementById('modalSub');if(ms)ms.textContent='Clé '+provLabel()+' · Seedance';
+  var bd=document.getElementById('apiBadge');if(bd)bd.textContent=s?'SEEDANCEAPI':'KIE.AI';
+  var bv=document.getElementById('brandVer');if(bv)bv.textContent=bv.textContent.replace(/· (kie\.ai|SeedanceAPI)$/,'· '+provLabel());
+  updateCost();
+}
+function setProvider(p){
+  if(PROVIDER!==p){PROVIDER=p;API_KEY='';var mk=document.getElementById('modalKey');if(mk)mk.value='';}
+  try{localStorage.setItem('sc_seedance_provider',p);}catch(e){}
+  syncProv();
+}
+document.addEventListener('click',function(e){var b=e.target.closest('.prov-btn');if(b)setProvider(b.getAttribute('data-p'));});
+
+/* Coût estimé (crédits SeedanceAPI : 1 $ = 100 crédits) */
+function sapiCost(){
+  var s=selDur,vid=!!(motionVideos[1]||motionVideos[2]);
+  if(engine==='seedance25'){var r=(vid?{'480p':17,'720p':38}:{'480p':28,'720p':63})[selRes];return r?Math.ceil(r*s):null;}
+  if(engine==='mini'){if(selRes==='480p')return vid?9*s:Math.ceil(14.25*s);return vid?Math.ceil(18.75*s):Math.ceil(30.75*s);}
+  return {5:240,10:480,15:720}[s]||null;
+}
+var _updateCostKie=updateCost;
+updateCost=function(){
+  _updateCostKie();
+  if(PROVIDER==='sapi'){var c=sapiCost();document.getElementById('costVal').textContent=c==null?(engine==='seedance'?'Durée : 5, 10 ou 15 s':'Réglage non disponible'):'~'+c+' cr · $'+(c/100).toFixed(2);}
+};
+var _setEngineKie=setEngine;
+setEngine=function(e){_setEngineKie(e);syncProv();};
+
+/* Vérifie que les réglages sont acceptés par SeedanceAPI */
+function sapiCheck(){
+  var hasRefs=refImages.length>0||(mode==='duo'&&imgs.B),hasVoice=!!(voices.A||voices.B),hasVid=!!(motionVideos[1]||motionVideos[2]);
+  var cont=continuityMode&&curVideoUrl;
+  if(engine==='seedance'){
+    if([5,10,15].indexOf(selDur)<0)return 'Seedance 2.0 sur SeedanceAPI : durée de 5, 10 ou 15 s.';
+    if(AR==='1:1')return 'Seedance 2.0 sur SeedanceAPI : format 9:16 ou 16:9 (pas de carré).';
+    if(hasRefs||hasVoice||hasVid||beatAudio||cont)return 'Sur SeedanceAPI, Seedance 2.0 accepte seulement la photo et les images de début et de fin. Pour le duo, les références, les voix, les vidéos ou la continuité, choisis Seedance 2.0 Mini ou Seedance 2.5.';
+  }else if(engine==='mini'){
+    if(frames.start||frames.end)return 'Seedance 2.0 Mini sur SeedanceAPI n’accepte pas les images de début et de fin. Retire-les ou choisis Seedance 2.0 ou 2.5.';
+    if(1+(mode==='duo'&&imgs.B?1:0)+refImages.length>4)return 'Seedance 2.0 Mini sur SeedanceAPI : 4 photos maximum (avatar + références).';
+  }else{
+    if(selRes==='1080p')return 'Seedance 2.5 sur SeedanceAPI : 480p ou 720p (pas de 1080p).';
+    if(AR==='1:1')return 'Seedance 2.5 sur SeedanceAPI : format 9:16 ou 16:9 (pas de carré).';
+    if(frames.end&&!frames.start)return 'Sur SeedanceAPI, l’image de fin demande aussi une image de début.';
+    if(frames.start&&(hasRefs||hasVoice||hasVid||beatAudio||cont))return 'Sur SeedanceAPI, les images de début et de fin ne se combinent pas avec les références, les voix, les vidéos ou la continuité.';
+    if(1+(mode==='duo'&&imgs.B?1:0)+refImages.length>4)return 'Seedance 2.5 sur SeedanceAPI : 4 photos maximum (avatar + références).';
+    if((motionVideos[1]?1:0)+(motionVideos[2]?1:0)+(cont?1:0)>3)return 'Seedance 2.5 sur SeedanceAPI : 3 vidéos de référence maximum.';
+    if((voices.A?1:0)+(voices.B?1:0)+(beatAudio?1:0)>3)return 'Seedance 2.5 sur SeedanceAPI : 3 audios maximum.';
+  }
+  return null;
+}
+
+/* Mise en ligne d'un fichier via le relais */
+async function sapiUpload(dataUri){
+  var blob=await (await fetch(dataUri)).blob();
+  var r=await fetch(SAPI_RELAIS+'/upload',{method:'POST',headers:{'Authorization':'Bearer '+API_KEY,'Content-Type':blob.type||'application/octet-stream'},body:blob});
+  var j=await r.json().catch(function(){return {};});
+  if(!r.ok||!j.url)throw new Error('Envoi du fichier impossible (relais) : '+(j.error||r.status));
+  return j.url;
+}
+async function sapiUploadAll(list,label,from,to){
+  var out=[];for(var i=0;i<list.length;i++){setProg(from+Math.round((to-from)*i/list.length),label+' ('+(i+1)+'/'+list.length+')...');out.push(await sapiUpload(list[i]));}
+  return out;
+}
+
+async function generateVideoSapi(){
+  if(isGen)return;
+  if(!API_KEY){showApiModal();return;}
+  var mainImg=mode==='solo'?imgs.solo:imgs.A;
+  if(!mainImg){showToast('Chargez au moins une photo avatar','err');return;}
+  if(mode==='duo'&&!imgs.B){showToast('Mode Duo : chargez la photo Avatar B','err');return;}
+  var chk=sapiCheck();if(chk){showToast(chk,'err',7000);return;}
+
+  isGen=true;
+  document.getElementById('genBtn').disabled=true;
+  document.getElementById('genOv').style.display='flex';
+  document.getElementById('dlBtn').style.display='none';
+  document.getElementById('debugSec').style.display='none';
+  setProg(0,'Initialisation...');
+  try{
+    var v3=engine==='seedance25',prompt=buildPrompt(),limit=v3?5000:2000;
+    if(prompt.length>limit)throw new Error('Texte trop long pour SeedanceAPI ('+prompt.length+' / '+limit+' caractères). Raccourcis la direction de scène ou les répliques.');
+    var body={model:v3?'seedance-2.5':engine==='mini'?'seedance-2-mini':'seedance-2.0',prompt:prompt,duration:selDur,resolution:selRes,aspect_ratio:AR};
+    var cont=continuityMode&&curVideoUrl;
+    var photos=[mainImg];if(mode==='duo'&&imgs.B)photos.push(imgs.B);photos=photos.concat(refImages);
+    var vids=[motionVideos[1],motionVideos[2]].filter(Boolean).map(function(v){return v.dataUri;});
+    var auds=[voices.A,voices.B,beatAudio].filter(function(a){return a&&a.dataUri;}).map(function(a){return a.dataUri;});
+
+    if(engine==='seedance'){
+      var fr=[frames.start||mainImg];if(frames.end)fr.push(frames.end);
+      body.images=await sapiUploadAll(fr,'Envoi des images',5,28);
+    }else if(engine==='mini'){
+      body.images=await sapiUploadAll(photos,'Envoi des photos',5,18);
+      var vu=await sapiUploadAll(vids,'Envoi des vidéos',18,24);if(cont)vu.push(curVideoUrl);
+      if(vu.length)body.reference_video_urls=vu;
+      var au=await sapiUploadAll(auds,'Envoi des audios',24,28);if(au.length)body.reference_audio_urls=au;
+    }else{
+      if(frames.start){
+        setProg(8,'Envoi de l’image de début...');body.first_frame_url=await sapiUpload(frames.start);
+        if(frames.end){setProg(18,'Envoi de l’image de fin...');body.last_frame_url=await sapiUpload(frames.end);}
+        showToast('Avec une image de début, SeedanceAPI n’utilise pas la photo avatar','warn',4000);
+      }else{
+        body.image_urls=await sapiUploadAll(photos,'Envoi des photos',5,18);
+        var vu3=await sapiUploadAll(vids,'Envoi des vidéos',18,24);if(cont)vu3.push(curVideoUrl);
+        if(vu3.length)body.reference_video_urls=vu3;
+        var au3=await sapiUploadAll(auds,'Envoi des audios',24,28);if(au3.length)body.reference_audio_urls=au3;
+      }
+      body.generate_audio=generateAudio;
+    }
+
+    var ver=v3?'v3':'v2',label=engLabel()+' · SeedanceAPI';
+    setProg(30,'Création de la tâche '+label+'...');
+    var r=await fetch(SAPI_RELAIS+'/'+ver+'/generate',{method:'POST',headers:{'Authorization':'Bearer '+API_KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});
+    var j=await r.json().catch(function(){return {};});
+    if(r.status===401)throw new Error('Clé SeedanceAPI invalide — vérifie-la sur seedanceapi.org.');
+    if(r.status===402)throw new Error('Crédits SeedanceAPI insuffisants.');
+    var taskId=j.data&&j.data.task_id;
+    if(!r.ok||!taskId)throw new Error('SeedanceAPI : '+(j.message||j.msg||j.error||('Erreur '+r.status)));
+    lastTaskId=taskId;
+
+    setProg(35,label+' génère votre scène...');
+    var last={};
+    for(var i=0;i<120;i++){
+      await sleep(7000);
+      setProg(Math.min(92,35+(i/120)*57),'Génération en cours... ('+Math.round((i+1)*7/60)+'min '+((i+1)*7%60)+'s)');
+      var sj;
+      try{var sr=await fetch(SAPI_RELAIS+'/'+ver+'/status?task_id='+encodeURIComponent(taskId),{headers:{'Authorization':'Bearer '+API_KEY}});sj=await sr.json();}catch(e){last={fetchError:e.message};continue;}
+      last=sj;var d=sj&&sj.data||{},st=String(d.status||'').toUpperCase();
+      if(st==='FAILED')throw new Error(label+' échec: '+(d.error_message||'Erreur inconnue')+' (crédits remboursés)');
+      if(st==='SUCCESS'){
+        var videoUrl=Array.isArray(d.response)?d.response[0]:d.response;
+        if(!videoUrl)throw new Error('Succès mais pas de vidéo. Data: '+JSON.stringify(d).slice(0,300));
+        curVideoUrl=videoUrl;lastDur=selDur;
+        var vid=document.getElementById('previewVid');
+        vid.src=videoUrl;vid.style.display='';
+        document.getElementById('prevPH').style.display='none';
+        document.getElementById('dlBtn').style.display='';
+        vidHistory.unshift({id:Date.now(),url:videoUrl});
+        if(vidHistory.length>10)vidHistory.pop();
+        renderHistory();
+        setProg(100,'Scène terminée !');
+        showToast('Vidéo générée avec '+label+' !','ok',4500);
+        return;
+      }
+    }
+    throw new Error('Timeout (14min). Dernière réponse: '+JSON.stringify(last).slice(0,200));
+  }catch(err){
+    console.error('Studio Cinema SeedanceAPI error:',err);
+    var msg=err&&err.message?err.message:String(err);
+    if(/Failed to fetch|NetworkError|Load failed/i.test(msg))msg='Relais SeedanceAPI injoignable. Vérifie que le relais Cloudflare est bien déployé.';
+    showToast('Erreur: '+msg.slice(0,140),'err',10000);
+    setProg(0,'Erreur');
+    document.getElementById('debugBox').textContent=msg;
+    document.getElementById('debugSec').style.display='block';
+  }finally{
+    isGen=false;
+    document.getElementById('genBtn').disabled=false;
+    document.getElementById('genOv').style.display='none';
+  }
+}
+var _generateVideoKie=generateVideo;
+generateVideo=function(){return PROVIDER==='sapi'?generateVideoSapi():_generateVideoKie();};
+
+syncProv();
 </script>
 <script>
 if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){window.addEventListener('load',function(){navigator.serviceWorker.register('studio-cinema-seedance-sw.js',{scope:'./studio-cinema-seedance.html'}).catch(function(){})})}
