@@ -18,7 +18,7 @@
 </style>
 </head>
 <body>
-<h1>Test de la clé Picsart</h1>
+<h1>Test de la clé Picsart (via le relais)</h1>
 
 <label for="key">Clé API Picsart</label>
 <input id="key" type="password" placeholder="Colle ta clé ici">
@@ -36,7 +36,8 @@
 <div id="res">Le résultat s'affichera ici.</div>
 
 <script>
-const API = 'https://api.picsart.com/workflows/v1/models';
+const RELAIS = 'https://picsart-relais.lamarie69400.workers.dev';
+const API = RELAIS + '/workflows/v1/models';
 const res = document.getElementById('res');
 const key = () => document.getElementById('key').value.trim();
 const show = (html) => { res.innerHTML = html; };
@@ -59,7 +60,7 @@ document.getElementById('t1').onclick = async () => {
     if (r.status === 401 || r.status === 403) verdict += '\n⚠️ Mais la clé est refusée (code ' + r.status + '). Vérifie-la.';
     show(verdict + '\n\nRéponse de Picsart (code ' + r.status + ') :\n' + esc(r.txt.slice(0, 800)));
   } catch (e) {
-    show('<span class="ko">❌ Bloqué par le navigateur.</span>\nPicsart n\'accepte pas les appels directs depuis une page web. Il faudra passer par le relais Cloudflare.\n\nDétail : ' + esc(e.message));
+    show('<span class="ko">❌ Bloqué par le navigateur.</span>\nLe relais ne répond pas. Vérifie qu\'il est bien déployé et que la page est ouverte depuis studioirl.github.io.\n\nDétail : ' + esc(e.message));
   }
 };
 
@@ -89,7 +90,7 @@ document.getElementById('t2').onclick = async () => {
         show('Essai B : envoi de l\'image chez Picsart…');
         try {
           const fd = new FormData(); fd.append('image', file);
-          const u = await fetch('https://api.picsart.io/tools/1.0/upload', { method: 'POST', headers: { 'X-Picsart-API-Key': key() }, body: fd });
+          const u = await fetch(RELAIS + '/io/tools/1.0/upload', { method: 'POST', headers: { 'X-Picsart-API-Key': key() }, body: fd });
           const ut = await u.text(); let uj; try { uj = JSON.parse(ut); } catch { uj = null; }
           const link = uj && uj.data && uj.data.url;
           log += 'Envoi image Picsart → code ' + u.status + (link ? ' ✅' : ' ❌') + '\n' + (link ? '' : ut.slice(0, 400) + '\n') + '\n';
