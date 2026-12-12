@@ -1,7 +1,8 @@
 /*
- * Relais Studio IRL ↔ SeedanceAPI (Cloudflare Worker)
+ * Relais Studio IRL ↔ SeedanceAPI / Picsart (Cloudflare Worker)
  * - Met en ligne les photos / vidéos / voix envoyées par le studio (stockage R2, lien public)
  * - Transmet les demandes de génération et de suivi à seedanceapi.org (évite les blocages du navigateur)
+ * - Transmet les demandes /picsart/... à https://api.picsart.com/... (génération Seedance via Picsart)
  * La clé SeedanceAPI de l'élève passe dans l'en-tête Authorization ; le relais ne la garde jamais.
  * Liaison requise : un bucket R2 lié sous le nom FILES.
  */
@@ -55,7 +56,15 @@ export default {
         });
       }
 
-      // 3) Transmission vers SeedanceAPI : /v2/generate, /v2/status, /v3/generate, /v3/status
+      // 3) Transmission vers Picsart : /picsart/workflows/v1/models/submit, /picsart/workflows/v1/models/{id}/result
+      if (path.startsWith('/picsart/')) {
+        const init = { method: req.method, headers: { 'Authorization': req.headers.get('Authorization') || '' } };
+        if (req.method === 'POST') { init.headers['Content-Type'] = 'application/json'; init.body = await req.text(); }
+        const r = await fetch('https://api.picsart.com' + path.slice(8) + url.search, init);
+        return new Response(await r.text(), { status: r.status, headers: { ...CORS, 'Content-Type': 'application/json' } });
+      }
+
+      // 4) Transmission vers SeedanceAPI : /v2/generate, /v2/status, /v3/generate, /v3/status
       const m = path.match(/^\/(v2|v3)\/(generate|status)$/);
       if (m) {
         const init = { method: req.method, headers: { 'Authorization': req.headers.get('Authorization') || '', 'Content-Type': 'application/json' } };
