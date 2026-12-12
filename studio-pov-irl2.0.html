@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="apple-mobile-web-app-title" content="Studio POV">
+<meta name="apple-mobile-web-app-title" content="POV sans lieu">
 <link rel="apple-touch-icon" href="pov-apple-touch-icon.png">
 <link rel="icon" type="image/png" href="pov-icon-192.png">
 <script>
@@ -17,7 +17,7 @@
     var base=location.href.split('#')[0].split('?')[0];
     var dir=base.substring(0,base.lastIndexOf('/')+1);
     var scope=base.replace(/\.html?$/,'');
-    var m={name:'Studio POV by Studio IRL',short_name:'Studio POV',id:base,start_url:base,scope:scope,display:'standalone',orientation:'portrait',
+    var m={name:'Studio POV (sans lieu) by Studio IRL',short_name:'POV sans lieu',id:base,start_url:base,scope:scope,display:'standalone',orientation:'portrait',
       background_color:'#101B2A',theme_color:'#101B2A',lang:'fr',
       icons:[{src:dir+'pov-icon-192.png',sizes:'192x192',type:'image/png'},{src:dir+'pov-icon-512.png',sizes:'512x512',type:'image/png'},{src:dir+'pov-icon-maskable-512.png',sizes:'512x512',type:'image/png',purpose:'maskable'}]};
     var l=document.createElement('link');l.rel='manifest';
@@ -227,6 +227,12 @@
   .legal .copy{text-align:center;font-size:11px;color:var(--text-dim);letter-spacing:.3px;}
   .legal .legal-text{max-width:720px;margin:14px auto 0;text-align:left;font-size:10.5px;line-height:1.65;color:rgba(157,181,192,.62);}
   .legal .legal-text p{margin:0 0 9px;}
+  /* dictée vocale */
+  .vf textarea#directionInput{padding-bottom:62px;}
+  .mic-btn{position:absolute;right:12px;bottom:12px;width:42px;height:42px;border-radius:50%;border:1px solid var(--border-strong);background:rgba(85,198,216,.12);color:var(--accent);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;transition:.2s;z-index:2;}
+  .mic-btn:hover{background:rgba(85,198,216,.22);border-color:var(--accent);}
+  .mic-btn.listening{background:var(--danger);border-color:var(--danger);color:#fff;animation:micpulse 1.2s infinite;}
+  @keyframes micpulse{0%{box-shadow:0 0 0 0 rgba(226,61,61,.55);}100%{box-shadow:0 0 0 14px rgba(226,61,61,0);}}
   /* ---------- PAGE D'ACCUEIL ---------- */
   .landing-screen{
     --n:#101B2A;--p:#19364A;--d:#287C91;--c:#55C6D8;--i:#A3DCE8;--w:#F0F5F5;
@@ -417,8 +423,6 @@
       <div class="step keys-step">
         <h2 class="step-h keys-toggle" id="keysToggle"><span class="step-n">🔑</span>Clés API</h2>
         <div class="keys-box" id="keysBox">
-          <label class="field-label">Clé API Vertex AI (Express Mode)</label>
-          <input type="password" id="vertexKeyInput" class="key-input" placeholder="AQ...">
           <label class="field-label">Clé API Google AI Studio</label>
           <input type="password" id="googleKeyInput" class="key-input" placeholder="AIza...">
           <label class="field-label">Clé API kie.ai</label>
@@ -438,22 +442,19 @@
       </div>
 
       <div class="step">
-        <h2 class="step-h"><span class="step-n">02</span>Les personnes dans ma scène <span class="req">max 6</span></h2>
+        <h2 class="step-h"><span class="step-n">02</span>Les personnes dans ma scène <span class="req">max 3</span></h2>
         <div class="ref-grid" id="personGrid"></div>
         <div class="hint">Seules les personnes ajoutées ici apparaissent dans l'image. Le sujet-regard n'est jamais compté.</div>
       </div>
 
       <div class="step">
-        <h2 class="step-h"><span class="step-n">◎</span>Référence lieu <span class="req">optionnel</span></h2>
-        <div class="ref-grid ref-grid-single" id="locationGrid"></div>
-        <div class="hint">Une seule image, uniquement le décor : ses dimensions et sa lumière sont respectées.</div>
-      </div>
-
-      <div class="step">
-        <h2 class="step-h"><span class="step-n">04</span>Que veux-tu capturer ?</h2>
+        <h2 class="step-h"><span class="step-n">03</span>Que veux-tu capturer ?</h2>
         <div class="vf">
           <i></i><i></i><i></i><i></i>
           <textarea id="directionInput" placeholder="Décris le moment que ton alter ego est en train de vivre : où il se trouve, ce qu'il regarde, ce qu'il fait, qui est avec lui, l'ambiance…"></textarea>
+          <button type="button" class="mic-btn" id="micBtn" aria-label="Dicter la direction" title="Dicter à la voix">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+          </button>
         </div>
       </div>
 
@@ -461,13 +462,12 @@
       <div class="settings-panel" id="settingsPanel">
         <label class="field-label">Moteur de génération</label>
         <div class="engine-row">
-          <div class="engine-opt active" id="engineVertex" data-engine="vertex">VERTEX AI</div>
-          <div class="engine-opt" id="engineGoogle" data-engine="google">AI STUDIO</div>
+          <div class="engine-opt active" id="engineGoogle" data-engine="google">AI STUDIO</div>
           <div class="engine-opt" id="engineKie" data-engine="kie">KIE.AI</div>
         </div>
         <div class="fallback-row">
           <input type="checkbox" id="autoFallback" checked>
-          <span>Basculer automatiquement sur kie.ai si Vertex échoue (429 / quota)</span>
+          <span>Basculer automatiquement sur kie.ai si Google AI Studio échoue (429 / quota)</span>
         </div>
         <label class="field-label">Format de sortie</label>
         <div class="engine-row" style="margin-bottom:0;">
@@ -525,7 +525,7 @@
 (function(){
   var t=document.getElementById('keysToggle'),b=document.getElementById('keysBox');
   t.addEventListener('click',function(){t.classList.toggle('open');b.classList.toggle('open');});
-  var empty=true; try{ empty=!localStorage.getItem('sp_vertex_key') && !localStorage.getItem('sp_kie_key'); }catch(e){}
+  var empty=true; try{ empty=!localStorage.getItem('sp_google_key') && !localStorage.getItem('sp_kie_key'); }catch(e){}
   if(empty){ t.classList.add('open'); b.classList.add('open'); }
 })();
 </script>
@@ -541,8 +541,6 @@
 
 // ---------- CONFIG (les valeurs modifiables sont chargées depuis localStorage) ----------
 const CONFIG = {
-  VERTEX_ENDPOINT: "https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-3.1-flash-image:generateContent",
-  VERTEX_API_KEY: safeLocalGet('sp_vertex_key'),
   GOOGLE_ENDPOINT: "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image:generateContent",
   GOOGLE_API_KEY: safeLocalGet('sp_google_key'),
   KIE_UPLOAD_URL: "https://kieai.redpandaai.co/api/file-base64-upload",
@@ -571,26 +569,22 @@ const settingsPanel = document.getElementById('settingsPanel');
 settingsToggle.addEventListener('click', () => settingsPanel.classList.toggle('open'));
 
 // pré-remplir les champs avec ce qui est déjà enregistré
-document.getElementById('vertexKeyInput').value = CONFIG.VERTEX_API_KEY;
 document.getElementById('kieKeyInput').value = CONFIG.KIE_API_KEY;
 document.getElementById('googleKeyInput').value = CONFIG.GOOGLE_API_KEY;
-if (CONFIG.VERTEX_API_KEY || CONFIG.KIE_API_KEY) settingsPanel.classList.add('open');
+if (CONFIG.GOOGLE_API_KEY || CONFIG.KIE_API_KEY) settingsPanel.classList.add('open');
 
 document.getElementById('saveKeysBtn').addEventListener('click', () => {
-  const vertexKey = document.getElementById('vertexKeyInput').value.trim();
   const kieKey = document.getElementById('kieKeyInput').value.trim();
   const googleKey = document.getElementById('googleKeyInput').value.trim();
 
-  const vertexSaved = safeLocalSet('sp_vertex_key', vertexKey);
   const kieSaved = safeLocalSet('sp_kie_key', kieKey);
   const googleSaved = safeLocalSet('sp_google_key', googleKey);
 
-  CONFIG.VERTEX_API_KEY = vertexKey;
   CONFIG.KIE_API_KEY = kieKey;
   CONFIG.GOOGLE_API_KEY = googleKey;
 
   const status = document.getElementById('keysStatus');
-  if (vertexSaved && kieSaved && googleSaved) {
+  if (kieSaved && googleSaved) {
     status.textContent = '✔ Clés enregistrées dans ce navigateur.';
     status.classList.add('saved');
   } else {
@@ -603,13 +597,11 @@ document.getElementById('saveKeysBtn').addEventListener('click', () => {
 });
 
 document.getElementById('clearKeysBtn').addEventListener('click', () => {
-  safeLocalRemove('sp_vertex_key');
+  safeLocalRemove('sp_vertex_key'); // ancienne clé Vertex : nettoyage
   safeLocalRemove('sp_kie_key');
   safeLocalRemove('sp_google_key');
-  document.getElementById('vertexKeyInput').value = '';
   document.getElementById('kieKeyInput').value = '';
   document.getElementById('googleKeyInput').value = '';
-  CONFIG.VERTEX_API_KEY = '';
   CONFIG.KIE_API_KEY = '';
   CONFIG.GOOGLE_API_KEY = '';
   const status = document.getElementById('keysStatus');
@@ -655,14 +647,12 @@ setInterval(() => {
 }, 4200 + Math.random() * 3000);
 
 // ---------- ENGINE SELECT ----------
-let currentEngine = 'vertex';
-function engineLabel(e) { return e === 'vertex' ? 'Vertex AI' : e === 'google' ? 'Google AI Studio' : 'kie.ai'; }
-document.getElementById('engineVertex').addEventListener('click', () => setEngine('vertex'));
+let currentEngine = 'google';
+function engineLabel(e) { return e === 'google' ? 'Google AI Studio' : 'kie.ai'; }
 document.getElementById('engineGoogle').addEventListener('click', () => setEngine('google'));
 document.getElementById('engineKie').addEventListener('click', () => setEngine('kie'));
 function setEngine(eng) {
   currentEngine = eng;
-  document.getElementById('engineVertex').classList.toggle('active', eng === 'vertex');
   document.getElementById('engineGoogle').classList.toggle('active', eng === 'google');
   document.getElementById('engineKie').classList.toggle('active', eng === 'kie');
 }
@@ -709,10 +699,9 @@ function updateGenerateAvailability() {
   }
 }
 
-// ---------- RÉFÉRENCES IMAGES : PERSONNAGES (jusqu'à 6) + LIEU (1) ----------
-const MAX_PERSON_REFS = 6;
+// ---------- RÉFÉRENCES IMAGES : PERSONNAGES (jusqu'à 3) ----------
+const MAX_PERSON_REFS = 3;
 let personImages = [];   // tableau de dataURL, un par personnage
-let locationImage = null; // dataURL unique, décor seul
 
 function renderPersonGrid() {
   const grid = document.getElementById('personGrid');
@@ -742,32 +731,6 @@ function renderPersonGrid() {
   }
 }
 
-function renderLocationGrid() {
-  const grid = document.getElementById('locationGrid');
-  grid.innerHTML = '';
-  if (locationImage) {
-    const thumb = document.createElement('div');
-    thumb.className = 'ref-thumb';
-    thumb.innerHTML = `<img src="${locationImage}"><span class="ref-tag">LIEU</span><div class="ref-remove">✕</div>`;
-    thumb.querySelector('.ref-remove').addEventListener('click', () => {
-      locationImage = null;
-      renderLocationGrid();
-    });
-    grid.appendChild(thumb);
-  } else {
-    const add = document.createElement('label');
-    add.className = 'ref-add';
-    add.innerHTML = `<span>Ajouter le décor</span><input type="file" accept="image/*">`;
-    add.querySelector('input').addEventListener('change', (e) => {
-      if (e.target.files[0]) readFileAsDataURL(e.target.files[0]).then(dataUrl => {
-        locationImage = dataUrl;
-        renderLocationGrid();
-      });
-    });
-    grid.appendChild(add);
-  }
-}
-
 function readFileAsDataURL(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -779,7 +742,6 @@ function readFileAsDataURL(file) {
 
 renderSubjectGrid();
 renderPersonGrid();
-renderLocationGrid();
 
 // ---------- CONSTRUCTION DU PROMPT SYSTÈME (interne, jamais affiché) ----------
 // Les règles ne sont pas des options figées : elles s'appliquent en fond,
@@ -848,7 +810,6 @@ DIRECTION DE LA SCÈNE (donnée par l'utilisatrice, à interpréter fidèlement)
 
 La toute première image de référence transmise est le Sujet-Regard : c'est elle qui possède le POV et devient la caméra.
 ${personImages.length > 0 ? `${personImages.length} référence(s) secondaire(s) sont fournies après le Sujet-Regard — ce sont les SEULES personnes autorisées à apparaître visibles. Préserve fidèlement l'identité, la morphologie, le teint et la tenue vestimentaire de chacune, exactement comme sur sa photo.` : `Aucune référence secondaire fournie : zéro personne visible ne doit apparaître dans l'image, quelle que soit l'interaction décrite dans la direction.`}
-${locationImage ? `Une image de référence du lieu est fournie séparément (dernière image transmise), sans personnage : reproduis fidèlement son architecture, ses dimensions, son mobilier, sa lumière et son agencement réels — ne réinvente jamais le décor.` : ''}
 
 DERNIER CONTRÔLE AVANT GÉNÉRATION : le visage, la tête, la nuque, le dos ou un clone du Sujet-Regard sont-ils visibles, même partiellement ? Un fragment corporel apparaît-il sans que l'action ne le justifie, ou de façon flottante/incohérente ? Le nombre de personnes visibles dépasse-t-il le nombre de références secondaires ? Une couleur de peau ou une anatomie est-elle distordue ? Si l'une de ces réponses est oui : composition invalide, reconstruis-la avant de générer.
 
@@ -1002,12 +963,12 @@ async function purgeOldRenders() {
   }
 }
 
-// ---------- APPEL VERTEX AI (Express Mode, clé AQ..., appel direct) ----------
+// ---------- APPEL GOOGLE AI STUDIO (clé AIza..., appel direct) ----------
 async function callVertex(prompt, imagesBase64, provider) {
   const isG = provider === 'google';
-  const apiKey = isG ? CONFIG.GOOGLE_API_KEY : CONFIG.VERTEX_API_KEY;
-  const endpoint = isG ? CONFIG.GOOGLE_ENDPOINT : CONFIG.VERTEX_ENDPOINT;
-  if (!apiKey) throw new Error(isG ? "Clé Google AI Studio manquante — renseigne-la dans Clés API." : "Clé Vertex AI manquante — renseigne-la dans ⚙ Clés API & connexions.");
+  const apiKey = CONFIG.GOOGLE_API_KEY;
+  const endpoint = CONFIG.GOOGLE_ENDPOINT;
+  if (!apiKey) throw new Error("Clé Google AI Studio manquante — renseigne-la dans Clés API.");
 
   const parts = [];
   (imagesBase64 || []).forEach(img => {
@@ -1037,14 +998,14 @@ async function callVertex(prompt, imagesBase64, provider) {
 
   if (!res.ok) {
     const msg = data?.error?.message || `Erreur HTTP ${res.status}`;
-    if (res.status === 401) throw new Error("Clé Vertex invalide. Vérifie ta clé Express Mode (commence par AQ...).");
-    if (res.status === 403) throw new Error("Accès refusé — vérifie que ta clé Vertex AI Express Mode est active.");
+    if (res.status === 401) throw new Error("Clé Google AI Studio invalide. Vérifie ta clé (elle commence par AIza...).");
+    if (res.status === 403) throw new Error("Accès refusé — vérifie que ta clé Google AI Studio est active.");
     if (res.status === 429) { const err = new Error(`429 RESOURCE_EXHAUSTED: ${msg}`); err.code = 429; throw err; }
-    throw new Error(`Erreur Vertex ${res.status} : ${msg}`);
+    throw new Error(`Erreur Google AI Studio ${res.status} : ${msg}`);
   }
 
   const candidate = data?.candidates?.[0];
-  if (!candidate) throw new Error('Aucune réponse du modèle Vertex.');
+  if (!candidate) throw new Error('Aucune réponse du modèle Google AI Studio.');
   if (candidate.finishReason === 'SAFETY') throw new Error('Génération bloquée par les filtres de sécurité — reformule ta direction.');
 
   const respParts = candidate?.content?.parts || [];
@@ -1052,7 +1013,7 @@ async function callVertex(prompt, imagesBase64, provider) {
     if (p.inlineData?.data) return `data:image/png;base64,${p.inlineData.data}`;
     if (p.inline_data?.data) return `data:image/png;base64,${p.inline_data.data}`;
   }
-  throw new Error("Aucune image dans la réponse Vertex (le modèle a peut-être répondu par du texte).");
+  throw new Error("Aucune image dans la réponse Google AI Studio (le modèle a peut-être répondu par du texte).");
 }
 
 // ---------- APPEL KIE.AI (upload → createTask → polling, pattern éprouvé) ----------
@@ -1145,8 +1106,8 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 // lui-même plante ou si aucune clé Vertex n'est configurée, on ne bloque jamais
 // l'affichage du résultat — c'est un filet de sécurité, pas un verrou dur.
 async function checkPovPurity(imageDataUrl, hasSecondaryRefs, subjectRefImage) {
-  const pvKey = CONFIG.VERTEX_API_KEY || CONFIG.GOOGLE_API_KEY;
-  const pvEndpoint = CONFIG.VERTEX_API_KEY ? CONFIG.VERTEX_ENDPOINT : CONFIG.GOOGLE_ENDPOINT;
+  const pvKey = CONFIG.GOOGLE_API_KEY;
+  const pvEndpoint = CONFIG.GOOGLE_ENDPOINT;
   if (!pvKey) return { valid: true, skipped: true };
   const checklistPrompt = `Tu es un contrôleur qualité strict pour un outil de génération d'images POV (point de vue subjectif à la première personne).
 La PREMIÈRE image jointe est la photo de référence du "Sujet-Regard" : cette personne ne doit JAMAIS apparaître visible dans la scène générée (elle est la caméra, pas un personnage).
@@ -1214,18 +1175,18 @@ async function generate() {
   setStatus('⏳ Interprétation de la scène…');
 
   const prompt = buildSystemPrompt(direction);
-  const refImages = [...(subjectRegardImage ? [subjectRegardImage] : []), ...personImages, ...(locationImage ? [locationImage] : [])];
+  const refImages = [...(subjectRegardImage ? [subjectRegardImage] : []), ...personImages];
   let resultUrl = null;
   let usedEngine = currentEngine;
 
   try {
     setStatus(`⏳ Génération via ${engineLabel(currentEngine)}…`);
-    if (currentEngine === 'vertex' || currentEngine === 'google') {
+    if (currentEngine === 'google') {
       try {
         resultUrl = await callVertex(prompt, refImages, currentEngine);
       } catch (err) {
         if (err.code === 429 && document.getElementById('autoFallback').checked) {
-          setStatus('⚠ Vertex saturé (429) — bascule automatique sur kie.ai…');
+          setStatus('⚠ Google AI Studio saturé (429) — bascule automatique sur kie.ai…');
           usedEngine = 'kie';
           resultUrl = await callKie(prompt, refImages);
         } else {
@@ -1238,7 +1199,7 @@ async function generate() {
 
     if (!resultUrl) throw new Error('Aucune image retournée par le moteur.');
 
-    // POV Purity Check — uniquement possible via Vertex (analyse vision). Best-effort :
+    // POV Purity Check — uniquement possible via Google AI Studio (analyse vision). Best-effort :
     // si indisponible, on affiche directement le résultat sans bloquer.
     const MAX_PURITY_RETRIES = 2;
     let purityAttempts = 0;
@@ -1281,6 +1242,44 @@ document.getElementById('enterAppBtn').addEventListener('click', () => {
 
 document.getElementById('generateBtn').addEventListener('click', generate);
 document.getElementById('regenBtn').addEventListener('click', generate);
+
+// ---------- DICTÉE VOCALE (champ direction) ----------
+(function(){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const btn = document.getElementById('micBtn');
+  const ta = document.getElementById('directionInput');
+  if (!SR) { btn.style.display = 'none'; return; }
+  let rec = null, on = false, base = '';
+  function sepFor(t) { return t && !/\s$/.test(t) ? ' ' : ''; }
+  function stop() {
+    on = false; btn.classList.remove('listening');
+    try { rec && rec.stop(); } catch (e) {}
+  }
+  function start() {
+    rec = new SR();
+    rec.lang = 'fr-FR'; rec.continuous = true; rec.interimResults = true;
+    base = ta.value;
+    rec.onresult = (e) => {
+      let txt = '';
+      for (let i = 0; i < e.results.length; i++) txt += e.results[i][0].transcript;
+      ta.value = base + sepFor(base) + txt.trim();
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    rec.onerror = (e) => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+        stop(); setStatus("⚠ Micro refusé : autorise-le dans le navigateur, ou utilise le micro de ton clavier.");
+      }
+    };
+    rec.onend = () => {
+      if (!on) return;
+      base = ta.value;
+      try { rec.start(); } catch (e) { stop(); }
+    };
+    on = true; btn.classList.add('listening');
+    try { rec.start(); } catch (e) { stop(); }
+  }
+  btn.addEventListener('click', () => { on ? stop() : start(); });
+})();
 
 // ---------- OBJECTIF : état "en cours" + effet déclencheur ----------
 (function(){
