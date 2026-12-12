@@ -595,7 +595,7 @@ body.prov-picsart .dur-cost{display:none}
 <section id="sdIntro">
   <div class="sdi-amb" aria-hidden="true"></div>
   <div class="sdi-poster">
-    <video src="studio-cinema-seedance.mp4" poster="studio-cinema-seedance.jpg" muted loop playsinline webkit-playsinline autoplay preload="metadata" aria-hidden="true" onerror="this.style.display='none'"></video>
+    <video id="sdIntroVid" src="studio-cinema-seedance.mp4" poster="studio-cinema-seedance.jpg" muted loop playsinline webkit-playsinline autoplay preload="metadata" aria-hidden="true" onerror="this.style.display='none'"></video>
     <div class="perf l"></div><div class="perf r"></div>
   </div>
   <div class="sdi-flare" aria-hidden="true"></div>
@@ -1107,12 +1107,13 @@ function enterApp(){
   var err=document.getElementById('splashErr');
   if(!k){err.textContent='Veuillez entrer votre clé API kie.ai.';err.style.display='block';return;}
   API_KEY=k; err.style.display='none';
+  if(typeof scSaveKey==='function')scSaveKey(k);
   document.getElementById('splash').style.display='none';
   document.getElementById('app').classList.add('visible');
 }
 function showApiModal(){document.getElementById('modalKey').value=API_KEY;document.getElementById('apiModal').classList.add('open');}
 function closeModal(){document.getElementById('apiModal').classList.remove('open');}
-function saveKey(){var k=document.getElementById('modalKey').value.trim();if(!k)return;API_KEY=k;closeModal();showToast('Clé API mise à jour');}
+function saveKey(){var k=document.getElementById('modalKey').value.trim();if(!k)return;API_KEY=k;if(typeof scSaveKey==='function')scSaveKey(k);closeModal();showToast('Clé API mise à jour');}
 
 function renderDurBtns(){
   var list=engine==='seedance25'?DURS25.map(function(x){return {s:x,label:x+'s'};}):engine==='mini'?DURSMINI.map(function(x){return {s:x,label:x+'s'};}):DURATIONS;
@@ -1682,6 +1683,7 @@ async function generateVideo(){
     var taskId=createData.data&&createData.data.taskId;
     if(!taskId)throw new Error('Pas de taskId retourné par kie.ai.');
     lastTaskId=taskId;
+    if(typeof scSavePending==='function')scSavePending(taskId);
 
     // ── Polling résultat
     setProg(35,engLabel()+' génère votre scène...');
@@ -1712,8 +1714,9 @@ async function generateVideo(){
           document.getElementById('prevPH').style.display='none';
           document.getElementById('dlBtn').style.display='';
           vidHistory.unshift({id:Date.now(),url:videoUrl});
-          if(vidHistory.length>10)vidHistory.pop();
+          if(vidHistory.length>5)vidHistory.pop();
           renderHistory();
+          if(typeof scClearPending==='function')scClearPending();
           setProg(100,'Scène terminée !');
           showToast('Vidéo générée avec '+engLabel()+modeNote+' !','ok',4500);
           return;
@@ -1728,6 +1731,7 @@ async function generateVideo(){
   }catch(err){
     console.error('Studio Cinema V2 error:',err);
     var errMsg=err&&err.message?err.message:String(err);
+    if(/échec|pas de vid/i.test(errMsg)&&typeof scClearPending==='function')scClearPending();
     showToast('Erreur: '+errMsg.slice(0,120),'err',10000);
     setProg(0,'Erreur');
     document.getElementById('debugBox').textContent=errMsg;
@@ -1959,6 +1963,7 @@ async function generateVideoPicsart(){
     var taskId=(j.response&&j.response.id)||j.id||(j.data&&j.data.id);
     if(!r.ok||!taskId)throw new Error('Picsart : '+(j.message||j.detail||j.error||(j.response&&j.response.error)||('Erreur '+r.status)));
     lastTaskId=taskId;
+    if(typeof scSavePending==='function')scSavePending(taskId);
 
     setProg(35,label+' génère votre scène...');
     var last={};
@@ -1979,8 +1984,9 @@ async function generateVideoPicsart(){
         document.getElementById('prevPH').style.display='none';
         document.getElementById('dlBtn').style.display='';
         vidHistory.unshift({id:Date.now(),url:videoUrl});
-        if(vidHistory.length>10)vidHistory.pop();
+        if(vidHistory.length>5)vidHistory.pop();
         renderHistory();
+        if(typeof scClearPending==='function')scClearPending();
         setProg(100,'Scène terminée !');
         showToast('Vidéo générée avec '+label+' !','ok',4500);
         return;
@@ -1990,6 +1996,7 @@ async function generateVideoPicsart(){
   }catch(err){
     console.error('Studio Cinema Picsart error:',err);
     var msg=err&&err.message?err.message:String(err);
+    if(/échec|pas de vid/i.test(msg)&&typeof scClearPending==='function')scClearPending();
     if(/Failed to fetch|NetworkError|Load failed/i.test(msg))msg='Relais injoignable. Vérifie que le relais Cloudflare est bien déployé.';
     showToast('Erreur: '+msg.slice(0,140),'err',10000);
     setProg(0,'Erreur');
@@ -2004,6 +2011,86 @@ async function generateVideoPicsart(){
 var _generateVideoPrev=generateVideo;
 generateVideo=function(){return PROVIDER==='picsart'?generateVideoPicsart():_generateVideoPrev();};
 syncProv();
+</script>
+<script>
+/* ══════════════════════════════════════════════
+   MÉMOIRE : clés API, historique (5 dernières scènes), reprise d'une génération interrompue
+   ══════════════════════════════════════════════ */
+var SC_HIST_KEY='sc_seedance_history',SC_PEND_KEY='sc_seedance_pending',SC_HIST_MAX=5;
+function scGetKey(p){try{return localStorage.getItem('sc_seedance_key_'+(p||PROVIDER))||'';}catch(e){return '';}}
+function scSaveKey(k){try{if(k)localStorage.setItem('sc_seedance_key_'+PROVIDER,k);}catch(e){}}
+function scSavePending(taskId){try{localStorage.setItem(SC_PEND_KEY,JSON.stringify({prov:PROVIDER,taskId:taskId,label:engLabel(),dur:selDur,t:Date.now()}));}catch(e){}}
+function scClearPending(){try{localStorage.removeItem(SC_PEND_KEY);}catch(e){}}
+function scSaveHistory(){try{localStorage.setItem(SC_HIST_KEY,JSON.stringify(vidHistory.slice(0,SC_HIST_MAX)));}catch(e){}}
+
+/* Historique : limité à 5 et gardé en mémoire */
+var _renderHistoryOrig=renderHistory;
+renderHistory=function(){
+  if(vidHistory.length>SC_HIST_MAX)vidHistory.length=SC_HIST_MAX;
+  scSaveHistory();
+  _renderHistoryOrig();
+};
+try{var _h=JSON.parse(localStorage.getItem(SC_HIST_KEY)||'[]');if(Array.isArray(_h))vidHistory=_h.filter(function(v){return v&&v.url;}).slice(0,SC_HIST_MAX);}catch(e){}
+renderHistory();
+
+/* Clés : préremplies et retrouvées à chaque ouverture */
+function scFillKey(){
+  var k=scGetKey();
+  var inp=document.getElementById('apiKeyInput');if(inp)inp.value=k;
+  var mk=document.getElementById('modalKey');if(mk)mk.value=k;
+  if(k)API_KEY=k;
+}
+var _setProviderOrig=setProvider;
+setProvider=function(p){_setProviderOrig(p);scFillKey();};
+scFillKey();
+document.getElementById('sdEnter').addEventListener('click',function(){
+  if(scGetKey()){document.getElementById('apiKeyInput').value=scGetKey();enterApp();}
+});
+
+/* Affiche une vidéo récupérée */
+function scShowVideo(url){
+  curVideoUrl=url;
+  var vid=document.getElementById('previewVid');
+  vid.src=url;vid.style.display='';
+  document.getElementById('prevPH').style.display='none';
+  document.getElementById('dlBtn').style.display='';
+  if(!vidHistory.some(function(v){return v.url===url;}))vidHistory.unshift({id:Date.now(),url:url});
+  renderHistory();
+}
+
+/* Reprise d'une génération interrompue (page fermée, rechargée, téléphone en veille) */
+async function scResume(){
+  var p;try{p=JSON.parse(localStorage.getItem(SC_PEND_KEY)||'null');}catch(e){p=null;}
+  if(!p||!p.taskId)return;
+  if(Date.now()-p.t>24*3600*1000){scClearPending();return;}
+  var key=scGetKey(p.prov);if(!key)return;
+  showToast('Récupération de ta scène en cours ('+p.label+')...','warn',5000);
+  for(var i=0;i<130;i++){
+    try{
+      var url=null,failed=null;
+      if(p.prov==='picsart'){
+        var r=await fetch(SAPI_RELAIS+'/picsart/workflows/v1/models/'+encodeURIComponent(p.taskId)+'/result',{headers:{'Authorization':'Bearer '+key}});
+        var j=await r.json();var d=j&&j.response||j||{},st=String(d.status||'').toUpperCase();
+        if(st==='FAILED')failed=true;
+        if(st==='COMPLETED'){var res=d.result||{};url=res.url||(res.items&&res.items[0]&&res.items[0].url)||(res.results&&res.results[0]&&res.results[0].url);}
+      }else{
+        var r2=await fetch('https://api.kie.ai/api/v1/jobs/recordInfo?taskId='+encodeURIComponent(p.taskId),{headers:{'Authorization':'Bearer '+key}});
+        var j2=await r2.json();var dd=j2&&j2.data||{};
+        if(dd.state==='fail')failed=true;
+        if(dd.state==='success'){try{var rj=typeof dd.resultJson==='string'?JSON.parse(dd.resultJson):(dd.resultJson||{});url=(rj.resultUrls&&rj.resultUrls[0])||(rj.videos&&rj.videos[0]&&rj.videos[0].url)||rj.url||dd.videoUrl||dd.resultUrl||dd.video_url;}catch(_){}}
+      }
+      if(failed){scClearPending();showToast('La scène interrompue a échoué côté '+(p.prov==='picsart'?'Picsart':'kie.ai')+'.','err',6000);return;}
+      if(url){scClearPending();scShowVideo(url);showToast('Scène récupérée !','ok',4500);return;}
+    }catch(e){}
+    await sleep(7000);
+  }
+}
+setTimeout(scResume,800);
+</script>
+<script>
+(function(){var v=document.getElementById('sdIntroVid');if(!v)return;v.muted=true;
+function kick(){var p=v.play();if(p&&p.catch)p.catch(function(){})}
+kick();['touchstart','click'].forEach(function(t){document.addEventListener(t,kick,{passive:true,once:true})});})();
 </script>
 <script>
 if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){window.addEventListener('load',function(){navigator.serviceWorker.register('studio-cinema-seedance-sw.js',{scope:'./studio-cinema-seedance.html'}).catch(function(){})})}
