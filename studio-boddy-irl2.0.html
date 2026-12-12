@@ -846,6 +846,10 @@ button,.tog,.tr-chip,.thumb,label{touch-action:manipulation}
               <p class="vl off" id="vl-back">Dos</p>
             </div>
           </div>
+          <div id="popo-offer" class="hidden" style="margin-top:16px;padding:18px 20px;border:1px solid var(--terra);border-radius:18px;background:var(--blue-l);display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap">
+            <div style="flex:1;min-width:200px"><p style="font-weight:700;font-size:15px;margin:0 0 4px;color:var(--s800)">Ton corps est créé.</p><p style="font-size:13px;margin:0;color:var(--s500)">Passe à Studio Popotin pour créer l'arrondissement fessier à partir de tes images.</p></div>
+            <button class="sp-btn" style="width:auto;padding:12px 22px;margin:0" onclick="goPopotin()">Ouvrir Studio Popotin →</button>
+          </div>
         </div>
       </div>
     </main>
@@ -1378,6 +1382,7 @@ function showArea() {
 }
 function showPostGen() {
   ['btn-sync','btn-lock','btn-bl','btn-export','btn-refine'].forEach(id=>$(id).classList.remove('hidden'));
+  $('popo-offer').classList.remove('hidden');
 }
 
 function resetAll() {
@@ -1399,6 +1404,7 @@ function resetAll() {
   $('imgs-area').classList.add('hidden');
   $('empty-state').classList.remove('hidden');
   ['btn-sync','btn-lock','btn-bl','btn-export','btn-refine'].forEach(id=>$(id).classList.add('hidden'));
+  $('popo-offer').classList.add('hidden');
   $('btn-sync-inner').textContent='Synchroniser les vues (360°)';
   hideInfo();
   selectView('front');
@@ -1461,6 +1467,29 @@ function exportAll() {
   const items=Object.entries(store).filter(([k,v])=>v?.url).map(([k,v])=>[v.url,`studio-body-${k}.png`]);
   if (window.mobileShare && window.mobileShare(items)) return;
   Object.entries(store).forEach(([k,v],i)=>{ if(v?.url) setTimeout(()=>dlBlobUrl(v.url,`studio-body-${k}.png`),i*300); });
+}
+
+
+// ══════════════════════════════════════════════════════════════
+// PASSAGE À STUDIO POPOTIN (2e studio) — images + clé transmises, même origine
+// ══════════════════════════════════════════════════════════════
+async function goPopotin() {
+  try {
+    const out={};
+    for (const v of VIEWS) {
+      const u=storeGet(v); if(!u) continue;
+      const blob=await (await fetch(u)).blob();
+      out[v]=await new Promise((res,rej)=>{const r=new FileReader();r.onloadend=()=>res(r.result);r.onerror=rej;r.readAsDataURL(blob);});
+    }
+    await new Promise((res,rej)=>{
+      const rq=indexedDB.open('studio-popotin-db',1);
+      rq.onupgradeneeded=e=>{const d=e.target.result;if(!d.objectStoreNames.contains('blobs'))d.createObjectStore('blobs',{keyPath:'key'});};
+      rq.onerror=()=>rej(rq.error);
+      rq.onsuccess=e=>{const d=e.target.result;const tx=d.transaction('blobs','readwrite');tx.objectStore('blobs').put({key:'from_body',value:JSON.stringify(out)});tx.oncomplete=()=>{d.close();res();};tx.onerror=()=>rej(tx.error);};
+    });
+    sessionStorage.setItem('sb_handoff',JSON.stringify({key:API_KEY,engine:ENGINE}));
+  } catch(e) { console.warn('handoff:',e); }
+  location.href='studio-popotin-2.0.html';
 }
 
 // ══════════════════════════════════════════════════════════════

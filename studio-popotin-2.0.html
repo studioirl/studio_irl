@@ -40,11 +40,12 @@ body { min-height: 100vh; }
 .splash-badge svg { width: 12px; height: 12px; fill: var(--amber); }
 .api-section { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 440px; margin: 0 auto 32px; }
 .api-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3em; color: var(--text3); text-align: left; }
-.engine-selector { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+.engine-selector { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-bottom: 16px; }
 .engine-btn { padding: 16px 10px; border: 1px solid var(--border2); border-radius: 14px; background: rgba(255,255,255,0.03); cursor: pointer; font-family: 'Inter',sans-serif; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text3); transition: all 0.2s; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .engine-btn:hover { border-color: var(--border2); color: var(--text2); }
 .engine-btn small { font-size: 8px; opacity: 0.6; font-weight: 500; }
 .engine-btn.active-vertex { background: #111; border-color: rgba(245,158,11,0.5); color: var(--amber); }
+.engine-btn.active-aistudio { background: linear-gradient(135deg,rgba(245,158,11,0.2),rgba(217,119,6,0.15)); border-color: rgba(245,158,11,0.6); color: var(--amber); }
 .engine-btn.active-kie { background: linear-gradient(135deg,rgba(139,92,246,0.15),rgba(67,56,202,0.15)); border-color: rgba(139,92,246,0.5); color: #a78bfa; }
 .api-input { width: 100%; background: rgba(255,255,255,0.04); border: 1px solid var(--border2); border-radius: 16px; padding: 16px 20px; font-size: 13px; font-family: monospace; color: var(--text); outline: none; transition: all 0.2s; }
 .api-input::placeholder { color: var(--text4); }
@@ -335,17 +336,21 @@ img { max-width: 100%; }
   <div class="api-section">
     <p class="api-label">Choisis ton moteur</p>
     <div class="engine-selector">
-      <button class="engine-btn active-vertex" id="btn-vertex" onclick="selectEngine('vertex')">
-        🔷 Vertex AI
-        <small>Clé AQ...</small>
-      </button>
-      <button class="engine-btn" id="btn-kie" onclick="selectEngine('kie')">
+      <button class="engine-btn active-kie" id="btn-kie" onclick="selectEngine('kie')">
         🍌 kie.ai
         <small>Nano Banana Pro</small>
       </button>
+      <button class="engine-btn" id="btn-aistudio" onclick="selectEngine('aistudio')">
+        🔶 Google AI Studio
+        <small>Clé AIza...</small>
+      </button>
+      <button class="engine-btn" id="btn-vertex" onclick="selectEngine('vertex')">
+        🔷 Vertex AI
+        <small>Clé AQ...</small>
+      </button>
     </div>
-    <p class="api-label" id="keyLabel">Clé API Vertex AI Express Mode</p>
-    <input type="password" id="apiKeyInput" class="api-input" placeholder="AQ..." autocomplete="off">
+    <p class="api-label" id="keyLabel">Clé API kie.ai</p>
+    <input type="password" id="apiKeyInput" class="api-input" placeholder="Colle ta cle kie.ai ici..." autocomplete="off">
     <p id="splash-error"></p>
   </div>
 
@@ -366,7 +371,7 @@ img { max-width: 100%; }
     </div>
     <div class="header-badge">
       <svg viewBox="0 0 24 24"><path d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-      <span id="engineBadgeText">Vertex AI &bull; gemini-3.1-flash-image</span>
+      <span id="engineBadgeText">kie.ai &bull; Nano Banana Pro</span>
     </div>
   </div>
 
@@ -422,7 +427,7 @@ FRAMING: Full-body shots must show everything from head to feet. No cropping at 
 
 // ==================== STATE ====================
 let API_KEY = '';
-let selectedEngine = 'vertex';
+let selectedEngine = 'kie';
 let step = 'UPLOAD_AVATAR';
 let avatarImage = null;
 let referenceImage = null;
@@ -433,6 +438,7 @@ let preserveDimples = true;
 let volumeLevel = 0;
 let resultImage = null;
 let resultEngine = '';
+let bodyImgs = null; // images transmises par Studio Body
 
 // ==================== IndexedDB BLOB STORAGE ====================
 const DB_NAME = 'studio-popotin-db';
@@ -498,10 +504,10 @@ async function saveResultBlob(dataUrl) {
 function selectEngine(engine) {
   selectedEngine = engine;
   document.getElementById('btn-vertex').className = 'engine-btn' + (engine === 'vertex' ? ' active-vertex' : '');
+  document.getElementById('btn-aistudio').className = 'engine-btn' + (engine === 'aistudio' ? ' active-aistudio' : '');
   document.getElementById('btn-kie').className = 'engine-btn' + (engine === 'kie' ? ' active-kie' : '');
-  document.getElementById('keyLabel').textContent = engine === 'vertex'
-    ? 'Cle API Vertex AI Express Mode' : 'Cle API kie.ai';
-  document.getElementById('apiKeyInput').placeholder = engine === 'vertex' ? 'AQ...' : 'Colle ta cle kie.ai ici...';
+  document.getElementById('keyLabel').textContent = engine === 'vertex' ? 'Cle API Vertex AI Express Mode' : engine === 'aistudio' ? 'Cle API Google AI Studio' : 'Cle API kie.ai';
+  document.getElementById('apiKeyInput').placeholder = engine === 'vertex' ? 'AQ...' : engine === 'aistudio' ? 'AIza...' : 'Colle ta cle kie.ai ici...';
 }
 
 // ==================== SPLASH ====================
@@ -509,7 +515,7 @@ function enterApp() {
   var k = document.getElementById('apiKeyInput').value.trim();
   var err = document.getElementById('splash-error');
   if (!k) {
-    err.textContent = selectedEngine === 'vertex' ? 'Veuillez entrer votre cle API Vertex AI.' : 'Veuillez entrer votre cle API kie.ai.';
+    err.textContent = 'Veuillez entrer votre cle API.';
     err.style.display = 'block';
     return;
   }
@@ -520,10 +526,12 @@ function enterApp() {
   err.style.display = 'none';
   document.getElementById('splash').style.display = 'none';
   document.getElementById('app').classList.add('visible');
-  document.getElementById('engineBadgeText').textContent = selectedEngine === 'vertex'
-    ? 'Vertex AI \u2022 gemini-3.1-flash-image'
-    : 'kie.ai \u2022 Nano Banana Pro';
+  paintEngineBadge();
   render();
+}
+function engineName() { return selectedEngine === 'kie' ? 'kie.ai' : selectedEngine === 'aistudio' ? 'Google AI Studio' : 'Vertex AI'; }
+function paintEngineBadge() {
+  document.getElementById('engineBadgeText').textContent = selectedEngine === 'kie' ? 'kie.ai \u2022 Nano Banana Pro' : engineName() + ' \u2022 gemini-3.1-flash-image';
 }
 document.getElementById('apiKeyInput').addEventListener('keydown', function(e) { if (e.key === 'Enter') enterApp(); });
 
@@ -550,6 +558,19 @@ function render() {
   main.appendChild(wrap);
 }
 
+function renderBodyImgs() {
+  if (!bodyImgs) return '';
+  var L = { front: 'Face', profileLeft: 'Profil G', profileRight: 'Profil D', back: 'Dos' };
+  var items = Object.keys(L).filter(function(k) { return bodyImgs[k]; }).map(function(k) {
+    return '<button type="button" onclick="useBodyImg(\'' + k + '\')" style="background:none;border:1px solid var(--border2);border-radius:18px;padding:6px;cursor:pointer;color:var(--text2);font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:.15em;width:96px">' +
+      '<img src="' + bodyImgs[k] + '" alt="' + L[k] + '" style="width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px;display:block;margin-bottom:6px">' + L[k] + '</button>';
+  }).join('');
+  if (!items) return '';
+  return '<div style="width:100%"><p class="api-label" style="text-align:center;margin-bottom:12px">Images de Studio Body</p><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">' + items + '</div></div>';
+}
+function useBodyImg(k) {
+  compressImage(bodyImgs[k], 1024, 0.85).then(function(c) { avatarImage = c; goStep('ANGLE_SELECTION'); });
+}
 function renderUpload() {
   return '<div class="landing-card">' +
     '<div class="landing-visual">' +
@@ -560,6 +581,7 @@ function renderUpload() {
     '<div class="landing-action">' +
       '<h2 class="landing-h2">Creer le <span style="color:var(--amber);">popotin</span> de tes reves</h2>' +
       '<p class="landing-desc">Importez votre photo pour une metamorphose organique. Rendu ultra-realiste respectant votre identite.</p>' +
+      renderBodyImgs() +
       '<label class="upload-label">Lancer la creation <input type="file" accept="image/*" onchange="handleAvatarUpload(event)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></label>' +
       '<div class="avatars-row"><div class="avatar-stack">' +
         [5,6,7,8].map(function(i){ return '<div class="avatar-bubble"><img src="https://i.pravatar.cc/100?u=' + i + '" alt="user"></div>'; }).join('') +
@@ -652,7 +674,7 @@ function renderProcessing() {
 }
 
 function renderResult() {
-  var engineLabel = resultEngine === 'kie' ? 'Studio Popotin \u00b7 kie.ai Nano Banana' : 'Studio Popotin \u00b7 Vertex AI Gemini';
+  var engineLabel = resultEngine === 'kie' ? 'Studio Popotin \u00b7 kie.ai Nano Banana' : resultEngine === 'aistudio' ? 'Studio Popotin \u00b7 Google AI Studio Gemini' : 'Studio Popotin \u00b7 Vertex AI Gemini';
   return '<div class="result-wrap"><div class="result-header"><h2 class="result-title">Rendu Finalise</h2>' +
     '<button class="new-project-btn" onclick="reset()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3"/></svg>Nouveau Projet</button></div>' +
     '<div class="result-grid">' +
@@ -811,7 +833,7 @@ async function callVertexAPI() {
   parts.push({ text: SYSTEM_PROMPT + '\n\n' + taskInstr });
 
   var apiAR = aspectRatio === '4:5' ? '3:4' : aspectRatio;
-  var endpoint = 'https://aiplatform.googleapis.com/v1/publishers/google/models/' + MODEL + ':generateContent?key=' + encodeURIComponent(API_KEY);
+  var endpoint = (selectedEngine === 'aistudio' ? 'https://generativelanguage.googleapis.com/v1beta/models/' : 'https://aiplatform.googleapis.com/v1/publishers/google/models/') + MODEL + ':generateContent?key=' + encodeURIComponent(API_KEY);
   var body = {
     contents: [{ role: 'user', parts: parts }],
     generationConfig: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: apiAR } }
@@ -822,14 +844,14 @@ async function callVertexAPI() {
   var lastErr;
   for (var attempt = 0; attempt <= waitTimes.length; attempt++) {
     try {
-      updateProcMsg(attempt === 0 ? 'Envoi vers Vertex AI...' : 'Nouvelle tentative ' + (attempt + 1) + '/' + (waitTimes.length + 1) + '...');
+      updateProcMsg(attempt === 0 ? 'Envoi vers ' + engineName() + '...' : 'Nouvelle tentative ' + (attempt + 1) + '/' + (waitTimes.length + 1) + '...');
       var res = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       var data = {};
       try { data = await res.json(); } catch(_) {}
       if (!res.ok) {
         var msg = (data && data.error && data.error.message) || ('Erreur HTTP ' + res.status);
         if (res.status === 400) throw new Error('ERREUR 400: ' + msg + ' — Activez la Vertex AI API sur console.cloud.google.com');
-        if (res.status === 401) throw new Error('Cle API invalide. Verifiez votre cle Vertex AI (commence par AQ...).');
+        if (res.status === 401 || (selectedEngine === 'aistudio' && res.status === 400 && /api key/i.test(msg))) throw new Error('Cle API invalide. Verifiez votre cle ' + engineName() + '.');
         if (res.status === 403) throw new Error('ERREUR 403: Acces refuse. Activez la Vertex AI API et verifiez les restrictions de votre cle.');
         if (res.status === 404) throw new Error('ERREUR 404: Modele introuvable. Activez la Vertex AI API sur votre projet.');
         if (res.status === 429) throw new Error('429 RESOURCE_EXHAUSTED: ' + msg);
@@ -965,6 +987,24 @@ async function callKieAPI() {
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('popotin-sw.js', { scope: './studio-popotin-2.0.html' }).catch(function(e) { console.warn('sw:', e); });
 }
+
+// ==================== TRANSFERT DEPUIS STUDIO BODY ====================
+(async function receiveFromBody() {
+  try {
+    var h = JSON.parse(sessionStorage.getItem('sb_handoff') || 'null');
+    if (!h || !h.key) return;
+    sessionStorage.removeItem('sb_handoff');
+    var data = await idbGet('from_body');
+    if (data) { try { bodyImgs = JSON.parse(data); } catch(_) {} }
+    API_KEY = h.key;
+    selectedEngine = h.engine || 'kie';
+    selectEngine(selectedEngine);
+    document.getElementById('splash').style.display = 'none';
+    document.getElementById('app').classList.add('visible');
+    paintEngineBadge();
+    render();
+  } catch(e) { console.warn('handoff:', e); }
+})();
 
 // Init
 render();
