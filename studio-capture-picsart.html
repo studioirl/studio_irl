@@ -856,7 +856,7 @@
         <div class="toggle-grid" style="margin:8px 0 4px;">
           <button class="tog-btn" id="picmodel-btn" onclick="togglePicsartModel()" style="display:none;">Modèle Picsart : Nano Banana 2</button>
         </div>
-        <p class="lib-help" id="picmodelHelp" style="margin:0 0 4px;display:none;">Moteur Picsart uniquement : touche pour passer de Nano Banana 2 à Nano Banana 3. Les images de référence (avatars, lieu) sont envoyées directement ; si Picsart les refuse, un message d'erreur s'affiche.</p>
+        <p class="lib-help" id="picmodelHelp" style="margin:0 0 4px;display:none;">Moteur Picsart uniquement : touche pour passer de Nano Banana 2 à Nano Banana 3. Les appels passent par le relais Studio IRL ; les images de référence (avatars, lieu) sont d'abord déposées chez Picsart.</p>
         <p class="lib-help" id="kiemodelHelp" style="margin:0 0 4px;display:none;">Moteur kie.ai uniquement : touche pour passer de Nano Banana 2 à Nano Banana 3 (nouveau, 8K possible, jusqu'à 14 références). Si kie.ai refuse le modèle, reviens sur Nano Banana 2.</p>
         <p class="lib-help" id="idcheckHelp" style="margin:0 0 4px;">Après chaque génération, un contrôle compare les visages aux références et relance automatiquement (jusqu'à 2 fois) si les personnes ont changé. Moteur Google AI Studio.</p>
 
@@ -2927,6 +2927,7 @@ async function callKieAPI(subject, opts = {}) {
   throw new Error(`Timeout kie.ai. Dernière réponse: ${JSON.stringify(lastStatusData).slice(0, 500)}`);
 }
 
+const PICSART_RELAY = 'https://picsart-relais.lamarie69400.workers.dev';
 async function callPicsartAPI(subject, opts = {}) {
 
   // Même povSpecs que Vertex — tous les réglages de l'appli injectés
@@ -2951,12 +2952,45 @@ async function callPicsartAPI(subject, opts = {}) {
   if (prompt.length > KIE_PROMPT_MAX && lightEnvBlock()) prompt = prompt.replace(LIGHT_ENV_RULES, LIGHT_ENV_RULES_SHORT);
   if (prompt.length > KIE_PROMPT_MAX) throw new Error(`Texte trop long (${prompt.length} caractères, maximum ${KIE_PROMPT_MAX}). Raccourcis ta description de scène ou retire quelques réglages. Aucun crédit consommé.`);
 
-  // Picsart : les images de référence partent en data URI dans imageUrls (non confirmé par la doc : si Picsart refuse, l'erreur s'affiche et rien n'est généré)
-  const imageUrls = [];
+  // Picsart : les appels passent par le relais Studio IRL (Cloudflare), car Picsart refuse les appels directs depuis une page web.
+  // Les images de référence sont d'abord déposées chez Picsart (lien public), puis le lien est donné au modèle.
+  const refs = [];
   const maxRefs = Math.min(avatarImages.length, 6);
-  for (let i = 0; i < maxRefs; i++) imageUrls.push(avatarImages[i]);
-  if (opts.prevImage) imageUrls.push(opts.prevImage);
-  if (locationImage) imageUrls.push(locationImage);
+  for (let i = 0; i < maxRefs; i++) refs.push({ data: avatarImages[i], label: `La référence ${i + 1}` });
+  if (opts.prevImage) refs.push({ data: opts.prevImage, label: "La photo d'origine" });
+  if (locationImage) refs.push({ data: locationImage, label: 'La référence du lieu' });
+
+  const uploadRefPicsart = async (dataUri, label) => {
+    let lastErr;
+    for (let a = 0; a < 3; a++) {
+      try {
+        const blob = await (await fetch(dataUri)).blob();
+        const fd = new FormData();
+        fd.append('image', blob, 'reference.' + ((blob.type || 'image/png').split('/')[1] || 'png'));
+        const r = await fetch(PICSART_RELAY + '/io/tools/1.0/upload', {
+          method: 'POST',
+          headers: { 'X-Picsart-API-Key': apiKey },
+          body: fd,
+          signal: genAbort ? genAbort.signal : undefined
+        });
+        let j = {};
+        try { j = await r.json(); } catch (_) {}
+        const url = j && j.data && j.data.url;
+        if (r.ok && url) return url;
+        throw new Error('code ' + r.status + (j && (j.message || j.reason) ? ' : ' + (j.message || j.reason) : ''));
+      } catch (e) {
+        if (isAbortErr(e)) throw e;
+        lastErr = e;
+        await sleep(1500);
+      }
+    }
+    throw new Error(`${label} n'a pas pu être envoyée à Picsart (${lastErr ? lastErr.message : 'erreur'}). Génération annulée, aucun crédit consommé. Réessaie.`);
+  };
+  const imageUrls = [];
+  for (let i = 0; i < refs.length; i++) {
+    updateLoadingMessage(`Envoi de la référence ${i + 1}/${refs.length} à Picsart...`);
+    imageUrls.push(await uploadRefPicsart(refs[i].data, refs[i].label));
+  }
 
   updateLoadingMessage(`Envoi vers Picsart / ${picsartModelName()}...`);
   const inner = { prompt, aspectRatio: effectiveAspect('picsart'), resolution: '4K' };
@@ -2965,7 +2999,7 @@ async function callPicsartAPI(subject, opts = {}) {
 
   let res, data = {};
   try {
-    res = await fetch('https://api.picsart.com/workflows/v1/models/execute', {
+    res = await fetch(PICSART_RELAY + '/workflows/v1/models/execute', {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
@@ -2973,7 +3007,7 @@ async function callPicsartAPI(subject, opts = {}) {
     });
   } catch (e) {
     if (isAbortErr(e)) throw e;
-    throw new Error("Picsart n'a pas répondu (connexion bloquée ou refusée par le navigateur). Si ça se reproduit, Picsart n'autorise pas les appels depuis cette page : reviens sur Google AI Studio. Aucun crédit consommé.");
+    throw new Error("Le relais Picsart n'a pas répondu (connexion coupée ou relais hors service). Réessaie dans un instant. Aucun crédit consommé.");
   }
   try { data = await res.json(); } catch (_) {}
   const apiMsg = (data && (data.message || data.error && (data.error.message || data.error) || data.detail)) || '';
@@ -2981,15 +3015,22 @@ async function callPicsartAPI(subject, opts = {}) {
   if (res.status === 402) throw new Error('Crédits Picsart insuffisants. Recharge ton compte sur picsart.com/api-platform.');
   if (res.status === 403) throw new Error('Accès refusé Picsart. Vérifie ta clé et tes crédits. ' + (typeof apiMsg === 'string' ? apiMsg : JSON.stringify(apiMsg)).slice(0, 300));
   if (res.status === 429) throw new Error('Trop de requêtes Picsart. Attends quelques secondes.');
-  if (!res.ok) throw new Error('Erreur Picsart (' + res.status + ') : ' + (typeof apiMsg === 'string' && apiMsg ? apiMsg : JSON.stringify(data)).slice(0, 500) + (/image|url|base64|reference/i.test(JSON.stringify(data)) && imageUrls.length ? ' — Picsart semble refuser les images de référence envoyées directement. Fais le test sans avatar ni lieu, ou reviens sur Google AI Studio.' : (/model/i.test(JSON.stringify(data)) && picsartModel === 'gemini-nano-banana-3' ? ' — si le modèle est refusé, repasse sur Nano Banana 2 (bouton « Modèle Picsart »).' : '')));
+  if (!res.ok) throw new Error('Erreur Picsart (' + res.status + ') : ' + (typeof apiMsg === 'string' && apiMsg ? apiMsg : JSON.stringify(data)).slice(0, 500) + (/image|url|base64|reference/i.test(JSON.stringify(data)) && imageUrls.length ? ' — Picsart semble refuser une image de référence. Réessaie sans avatar ni lieu pour isoler le problème.' : (/model/i.test(JSON.stringify(data)) && picsartModel === 'gemini-nano-banana-3' ? ' — si le modèle est refusé, repasse sur Nano Banana 2 (bouton « Modèle Picsart »).' : '')));
 
   const r = (data && data.response && data.response.result) || (data && data.result) || data || {};
   const imageUrl = r.url || (r.items && r.items[0] && r.items[0].url) || (r.results && r.results[0] && r.results[0].url);
   if (!imageUrl) throw new Error('Picsart n\'a pas renvoyé d\'image. Réponse : ' + JSON.stringify(data).slice(0, 500));
   const credits = data && data.response && data.response.usage && data.response.usage.credits;
   updateLoadingMessage("Récupération de l'image" + (credits != null ? ' · ' + credits + ' crédits Picsart' : '') + '...');
-  const imgRes = await fetch(imageUrl, { signal: genAbort ? genAbort.signal : undefined });
-  if (!imgRes.ok) throw new Error("Impossible de récupérer l'image Picsart (code " + imgRes.status + ').');
+  let imgRes;
+  try { imgRes = await fetch(imageUrl, { signal: genAbort ? genAbort.signal : undefined }); }
+  catch (e) {
+    if (isAbortErr(e)) throw e;
+    // Le navigateur refuse la lecture directe : on repasse par le relais (route /gcdn/)
+    try { imgRes = await fetch(PICSART_RELAY + '/gcdn/' + imageUrl.replace(/^https?:\/\/gcdn\.picsart\.com\//, ''), { signal: genAbort ? genAbort.signal : undefined }); }
+    catch (e2) { if (isAbortErr(e2)) throw e2; throw new Error("L'image est générée chez Picsart mais ne peut pas être récupérée par le navigateur. Adresse : " + imageUrl); }
+  }
+  if (!imgRes.ok) throw new Error("Impossible de récupérer l'image Picsart (code " + imgRes.status + '). Adresse : ' + imageUrl);
   const blob = await imgRes.blob();
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
