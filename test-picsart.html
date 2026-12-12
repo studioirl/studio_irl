@@ -5,118 +5,151 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Test Picsart</title>
 <style>
-  body{font-family:system-ui,sans-serif;background:#111;color:#eee;max-width:640px;margin:30px auto;padding:0 16px}
-  h1{font-size:22px}
-  label{display:block;margin:16px 0 6px;font-weight:600}
-  input,textarea{width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid #444;background:#1c1c1c;color:#eee;font-size:15px}
-  button{margin-top:14px;padding:12px 18px;border:0;border-radius:8px;font-weight:700;font-size:15px;cursor:pointer}
+  body{font-family:system-ui,sans-serif;background:#111;color:#eee;max-width:680px;margin:30px auto;padding:0 16px 60px}
+  h1{font-size:22px} h2{font-size:18px;margin-top:34px;border-top:1px solid #333;padding-top:22px}
+  label{display:block;margin:14px 0 6px;font-weight:600}
+  input,textarea,select{width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid #444;background:#1c1c1c;color:#eee;font-size:15px}
+  .row{display:flex;gap:10px}.row>div{flex:1}
+  button{margin-top:16px;padding:12px 18px;border:0;border-radius:8px;font-weight:700;font-size:15px;cursor:pointer;width:100%}
   .b1{background:#9b6bff;color:#fff}.b2{background:#2fbf71;color:#fff}
-  #res{margin-top:20px;padding:14px;border-radius:8px;background:#1c1c1c;white-space:pre-wrap;word-break:break-word;font-size:14px}
+  .res{margin-top:16px;padding:14px;border-radius:8px;background:#1c1c1c;white-space:pre-wrap;word-break:break-word;font-size:14px}
   .ok{color:#2fbf71;font-weight:700}.ko{color:#ff5b5b;font-weight:700}
-  img{max-width:100%;margin-top:14px;border-radius:8px}
+  .cost{font-size:20px;font-weight:800;color:#ffd34d}
+  img,video{max-width:100%;margin-top:14px;border-radius:8px}
   small{color:#999}
+  details{margin-top:10px;color:#aaa}
 </style>
 </head>
 <body>
-<h1>Test de la clé Picsart (via le relais)</h1>
+<h1>Test Picsart (via le relais)</h1>
 
 <label for="key">Clé API Picsart</label>
 <input id="key" type="password" placeholder="Colle ta clé ici">
 
-<button class="b1" id="t1">1. Tester la connexion (gratuit)</button>
-<br><small>Envoie une demande volontairement vide : rien n'est généré, rien n'est débité.</small>
+<label for="img">Images de référence (facultatif, plusieurs possibles)</label>
+<input id="img" type="file" accept="image/*" multiple>
+<small>Elles servent pour l'image et pour la vidéo.</small>
 
-<label for="img">Image de référence (facultatif)</label>
-<input id="img" type="file" accept="image/*">
+<label for="prompt">Prompt</label>
+<textarea id="prompt" rows="3">Une femme assise à la terrasse d'un café parisien boit un expresso et sourit</textarea>
 
-<label for="prompt">Prompt de test (étape 2)</label>
-<textarea id="prompt" rows="3">Une tasse de café posée sur une table en bois, lumière du matin</textarea>
-<button class="b2" id="t2">2. Générer une image Nano Banana 2 (quelques centimes)</button>
+<h2>Image — Nano Banana 2</h2>
+<div class="row">
+  <div><label for="ires">Résolution</label>
+    <select id="ires"><option>1K</option><option>2K</option><option selected>4K</option></select></div>
+  <div><label for="iar">Cadrage</label>
+    <select id="iar"><option value="auto">Comme la référence</option><option>9:16</option><option>1:1</option><option>4:5</option><option>16:9</option></select></div>
+</div>
+<button class="b1" id="goImg">Générer l'image</button>
+<div class="res" id="resImg">Le résultat et le prix s'afficheront ici.</div>
 
-<div id="res">Le résultat s'affichera ici.</div>
+<h2>Vidéo — Seedance</h2>
+<div class="row">
+  <div><label for="vmod">Modèle</label>
+    <select id="vmod"><option value="seedance-2.5" selected>Seedance 2.5</option><option value="seedance-2.0">Seedance 2.0</option><option value="seedance-2.0-fast">Seedance 2.0 Fast</option><option value="seedance-2.0-mini">Seedance 2.0 Mini</option></select></div>
+  <div><label for="vres">Résolution</label>
+    <select id="vres"><option selected>480p</option><option>720p</option><option>1080p</option></select></div>
+</div>
+<div class="row">
+  <div><label for="vdur">Durée</label>
+    <select id="vdur"><option value="5" selected>5 s</option><option value="10">10 s</option><option value="15">15 s</option></select></div>
+  <div><label for="var">Cadrage</label>
+    <select id="var"><option selected>9:16</option><option>16:9</option><option>1:1</option><option value="adaptive">Comme la référence</option></select></div>
+</div>
+<label><input type="checkbox" id="vaudio" checked style="width:auto"> Avec le son</label>
+<button class="b2" id="goVid">Générer la vidéo</button>
+<div class="res" id="resVid">Le résultat et le prix s'afficheront ici.</div>
 
 <script>
 const RELAIS = 'https://picsart-relais.lamarie69400.workers.dev';
 const API = RELAIS + '/workflows/v1/models';
-const res = document.getElementById('res');
-const key = () => document.getElementById('key').value.trim();
-const show = (html) => { res.innerHTML = html; };
-const esc = (s) => String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const $ = (id) => document.getElementById(id);
+const key = () => $('key').value.trim();
+const esc = (s) => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const wait = (ms) => new Promise(r => setTimeout(r, ms));
 
 async function call(path, body) {
   const opt = { method: body ? 'POST' : 'GET', headers: { 'Authorization': 'Bearer ' + key() } };
   if (body) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
   const r = await fetch(API + path, opt);
   const txt = await r.text();
-  return { status: r.status, txt };
+  let json = null; try { json = JSON.parse(txt); } catch {}
+  return { status: r.status, txt, json };
 }
 
-document.getElementById('t1').onclick = async () => {
-  if (!key()) return show('<span class="ko">Colle ta clé d\'abord.</span>');
-  show('Test en cours…');
-  try {
-    const r = await call('/submit', { params: { model: 'test-connexion', params: {} } });
-    let verdict = '<span class="ok">✅ La connexion directe fonctionne : le navigateur peut parler à Picsart.</span>';
-    if (r.status === 401 || r.status === 403) verdict += '\n⚠️ Mais la clé est refusée (code ' + r.status + '). Vérifie-la.';
-    show(verdict + '\n\nRéponse de Picsart (code ' + r.status + ') :\n' + esc(r.txt.slice(0, 800)));
-  } catch (e) {
-    show('<span class="ko">❌ Bloqué par le navigateur.</span>\nLe relais ne répond pas. Vérifie qu\'il est bien déployé et que la page est ouverte depuis studioirl.github.io.\n\nDétail : ' + esc(e.message));
-  }
-};
-
-document.getElementById('t2').onclick = async () => {
-  if (!key()) return show('<span class="ko">Colle ta clé d\'abord.</span>');
-  show('Envoi de la demande…');
-  try {
-    const file = document.getElementById('img').files[0];
-    const base = { prompt: document.getElementById('prompt').value };
-    let log = '';
-    let s, j, id;
-    const trySubmit = async (params, label) => {
-      s = await call('/submit', { params: { model: 'gemini-3.1-flash-image', params } });
-      try { j = JSON.parse(s.txt); } catch { j = null; }
-      id = j && j.response && j.response.id;
-      log += label + ' → code ' + s.status + (id ? ' ✅' : ' ❌') + '\n' + (id ? '' : s.txt.slice(0, 400) + '\n') + '\n';
-    };
-    if (!file) {
-      await trySubmit(base, 'Sans image');
-    } else {
-      // Méthode A : image envoyée directement (base64)
-      const dataUrl = await new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = ko; r.readAsDataURL(file); });
-      show('Essai A : image envoyée directement…');
-      await trySubmit({ ...base, imageUrls: [dataUrl] }, 'Méthode A (image directe)');
-      // Méthode B : envoi sur l'hébergement Picsart, puis lien
-      if (!id) {
-        show('Essai B : envoi de l\'image chez Picsart…');
-        try {
-          const fd = new FormData(); fd.append('image', file);
-          const u = await fetch(RELAIS + '/io/tools/1.0/upload', { method: 'POST', headers: { 'X-Picsart-API-Key': key() }, body: fd });
-          const ut = await u.text(); let uj; try { uj = JSON.parse(ut); } catch { uj = null; }
-          const link = uj && uj.data && uj.data.url;
-          log += 'Envoi image Picsart → code ' + u.status + (link ? ' ✅' : ' ❌') + '\n' + (link ? '' : ut.slice(0, 400) + '\n') + '\n';
-          if (link) await trySubmit({ ...base, imageUrls: [link] }, 'Méthode B (lien Picsart)');
-        } catch (e) { log += 'Envoi image Picsart → bloqué (' + e.message + ')\n\n'; }
-      }
+// Dépôt des images chez Picsart (une seule fois par fichier)
+const liens = new Map();
+async function deposerImages() {
+  const out = [];
+  for (const f of $('img').files) {
+    const cle = f.name + f.size + f.lastModified;
+    if (!liens.has(cle)) {
+      const fd = new FormData(); fd.append('image', f);
+      const u = await fetch(RELAIS + '/io/tools/1.0/upload', { method: 'POST', headers: { 'X-Picsart-API-Key': key() }, body: fd });
+      const ut = await u.text(); let uj = null; try { uj = JSON.parse(ut); } catch {}
+      const link = uj && uj.data && uj.data.url;
+      if (!link) throw new Error('Envoi de l\'image refusé (code ' + u.status + ') : ' + ut.slice(0, 300));
+      liens.set(cle, link);
     }
-    if (!id) return show('<span class="ko">La demande n\'a pas été acceptée.</span>\n\n' + esc(log));
-    for (let i = 0; i < 60; i++) {
-      show('Génération en cours… (' + (i * 3) + ' s)');
-      await new Promise(r => setTimeout(r, 3000));
+    out.push(liens.get(cle));
+  }
+  return out;
+}
+
+function prix(pj) {
+  const c = pj && pj.response && pj.response.usage && pj.response.usage.credits;
+  return (typeof c === 'number') ? '<div class="cost">Prix : ' + c.toFixed(3) + ' $</div>' : '<div>Prix non indiqué dans la réponse.</div>';
+}
+
+async function lancer(box, model, params, maxSec, isVideo) {
+  const show = (h) => { box.innerHTML = h; };
+  if (!key()) return show('<span class="ko">Colle ta clé d\'abord.</span>');
+  try {
+    if ($('img').files.length) {
+      show('Envoi des images de référence…');
+      params.imageUrls = await deposerImages();
+    }
+    show('Envoi de la demande…');
+    const s = await call('/submit', { params: { model, params } });
+    const id = s.json && s.json.response && s.json.response.id;
+    if (!id) return show('<span class="ko">Demande refusée (code ' + s.status + ').</span>\n\n' + esc(s.txt.slice(0, 1500)));
+    const t0 = Date.now();
+    while ((Date.now() - t0) / 1000 < maxSec) {
+      show('Génération en cours… ' + Math.round((Date.now() - t0) / 1000) + ' s');
+      await wait(4000);
       const p = await call('/' + encodeURIComponent(id) + '/result');
-      let pj; try { pj = JSON.parse(p.txt); } catch { pj = null; }
-      const st = pj && pj.response && pj.response.status;
+      const st = p.json && p.json.response && p.json.response.status;
       if (st === 'COMPLETED') {
-        const rr = pj.response.result || {};
-        const url = rr.url || (rr.items && rr.items[0] && rr.items[0].url) || (pj.response.items && pj.response.items[0] && pj.response.items[0].url);
-        show('<span class="ok">✅ Image générée.</span>' + (url ? '<img src="' + esc(url) + '">' : '') + '\n\n' + esc(log) + 'Réponse complète :\n' + esc(p.txt.slice(0, 2000)));
-        return;
+        const rr = p.json.response.result || {};
+        const url = rr.url || (rr.items && rr.items[0] && rr.items[0].url);
+        const media = url ? (isVideo ? '<video src="' + esc(url) + '" controls playsinline></video>' : '<img src="' + esc(url) + '">') : '';
+        const lien = url ? '\n<a href="' + esc(url) + '" target="_blank" style="color:#9b6bff">Ouvrir / télécharger</a>' : '';
+        return show('<span class="ok">✅ Terminé.</span>' + prix(p.json) + media + lien +
+          '<details><summary>Réponse complète</summary>' + esc(p.txt.slice(0, 3000)) + '</details>');
       }
-      if (st === 'FAILED') return show('<span class="ko">❌ La génération a échoué.</span>\n\nRéponse :\n' + esc(p.txt.slice(0, 1500)));
+      if (st === 'FAILED') return show('<span class="ko">❌ La génération a échoué.</span>\n\n' + esc(p.txt.slice(0, 1500)));
     }
     show('<span class="ko">Trop long, j\'ai arrêté d\'attendre.</span>');
   } catch (e) {
-    show('<span class="ko">❌ Bloqué par le navigateur.</span>\n\nDétail : ' + esc(e.message));
+    show('<span class="ko">❌ Erreur.</span>\n\n' + esc(e.message));
   }
+}
+
+$('goImg').onclick = () => {
+  const params = { prompt: $('prompt').value, resolution: $('ires').value };
+  if ($('iar').value !== 'auto' || $('img').files.length) params.aspectRatio = $('iar').value;
+  lancer($('resImg'), 'gemini-3.1-flash-image', params, 300, false);
+};
+
+$('goVid').onclick = () => {
+  const params = {
+    prompt: $('prompt').value,
+    resolution: $('vres').value,
+    duration: Number($('vdur').value),
+    aspectRatio: $('var').value,
+    generateAudio: $('vaudio').checked,
+  };
+  lancer($('resVid'), $('vmod').value, params, 900, true);
 };
 </script>
 </body>
