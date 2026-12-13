@@ -960,6 +960,7 @@ body.prov-picsart .dur-cost{display:none}
           <button class="mode-btn active" id="engBtn-seedance" onclick="setEngine('seedance')">Seedance 2.0</button>
           <button class="mode-btn" id="engBtn-mini" onclick="setEngine('mini')">Seedance 2.0 Mini</button>
           <button class="mode-btn" id="engBtn-seedance25" onclick="setEngine('seedance25')">Seedance 2.5</button>
+          <button class="mode-btn" id="engBtn-flash" onclick="setEngine('flash')" style="display:none">Seedance 2.5 Flash</button>
         </div>
         <p class="scene-hint" id="engHint" style="display:none;line-height:1.6;"></p>
       </div>
@@ -1116,7 +1117,7 @@ function closeModal(){document.getElementById('apiModal').classList.remove('open
 function saveKey(){var k=document.getElementById('modalKey').value.trim();if(!k)return;API_KEY=k;if(typeof scSaveKey==='function')scSaveKey(k);closeModal();showToast('Clé API mise à jour');}
 
 function renderDurBtns(){
-  var list=engine==='seedance25'?DURS25.map(function(x){return {s:x,label:x+'s'};}):engine==='mini'?DURSMINI.map(function(x){return {s:x,label:x+'s'};}):DURATIONS;
+  var list=(engine==='seedance25'||engine==='flash')?DURS25.map(function(x){return {s:x,label:x+'s'};}):engine==='mini'?DURSMINI.map(function(x){return {s:x,label:x+'s'};}):DURATIONS;
   document.getElementById('durRow').innerHTML=list.map(function(d){
     var costHtml='<span class="dur-cost">~$'+getCost(d).toFixed(2)+'</span>';
     return '<button class="dur-btn'+(selDur===d.s?' active':'')+'" data-s="'+d.s+'">'+d.label+costHtml+'</button>';
@@ -1126,14 +1127,14 @@ function renderDurBtns(){
   });
 }
 function getCost(d){
-  if(engine==='seedance25'){return (RATE25[selRes]||RATE25['720p'])*(d?d.s:selDur);}
+  if(engine==='seedance25'||engine==='flash'){return (RATE25[selRes]||RATE25['720p'])*(d?d.s:selDur);}
   if(engine==='mini'){return (RATEMINI[selRes]||RATEMINI['720p'])*(d?d.s:selDur);}
   if(!d)d=DURATIONS.find(function(x){return x.s===selDur;})||DURATIONS[0];
   if(selRes==='720p')return generateAudio?d.cost720_yes:d.cost720_no;
   return generateAudio?d.cost480_yes:d.cost480_no;
 }
 function updateCost(){
-  if(engine==='seedance25'||engine==='mini'){document.getElementById('costVal').textContent='~$'+getCost().toFixed(2)+(motionVideos[1]||(continuityMode&&curVideoUrl)?' + vidéo entrée':'');renderDurBtns();return;}
+  if(engine==='seedance25'||engine==='flash'||engine==='mini'){document.getElementById('costVal').textContent='~$'+getCost().toFixed(2)+(motionVideos[1]||(continuityMode&&curVideoUrl)?' + vidéo entrée':'');renderDurBtns();return;}
   var d=DURATIONS.find(function(x){return x.s===selDur;})||DURATIONS[0];
   document.getElementById('costVal').textContent='~$'+getCost(d).toFixed(2);
   renderDurBtns();
@@ -1937,7 +1938,7 @@ async function generateVideoPicsart(){
   document.getElementById('debugSec').style.display='none';
   setProg(0,'Initialisation...');
   try{
-    var model=engine==='seedance25'?'seedance-2.5':engine==='mini'?'seedance-2.0-mini':'seedance-2.0';
+    var model=engine==='flash'?'seedance-2.5-flash':engine==='seedance25'?'seedance-2.5':engine==='mini'?'seedance-2.0-mini':'seedance-2.0';
     var p={prompt:buildPrompt(),aspectRatio:AR,resolution:selRes,duration:selDur,generateAudio:generateAudio};
     var cont=continuityMode&&curVideoUrl;
     if(frames.start||frames.end){
@@ -1972,7 +1973,9 @@ async function generateVideoPicsart(){
       setProg(Math.min(92,35+(i/120)*57),'Génération en cours... ('+Math.round((i+1)*7/60)+'min '+((i+1)*7%60)+'s)');
       var sj;
       try{var sr=await fetch(SAPI_RELAIS+'/picsart/workflows/v1/models/'+encodeURIComponent(taskId)+'/result',{headers:{'Authorization':'Bearer '+API_KEY}});sj=await sr.json();}catch(e){last={fetchError:e.message};continue;}
-      last=sj;var d=sj&&sj.response||sj||{},st=String(d.status||'').toUpperCase();
+      last=sj;
+      if(sj&&String(sj.status).toLowerCase()==='error'){if(typeof scClearPending==='function')scClearPending();throw new Error(label+' échec: '+(sj.message||sj.reason||JSON.stringify(sj)));}
+      var d=sj&&sj.response||sj||{},st=String(d.status||'').toUpperCase();
       if(st==='FAILED'){var em=d.error&&(d.error.message||d.error)||d.message||'Erreur inconnue';throw new Error(label+' échec: '+(typeof em==='string'?em:JSON.stringify(em)));}
       if(st==='COMPLETED'){
         var res=d.result||{};
@@ -1998,6 +2001,7 @@ async function generateVideoPicsart(){
     var msg=err&&err.message?err.message:String(err);
     if(/échec|pas de vid/i.test(msg)&&typeof scClearPending==='function')scClearPending();
     if(/Failed to fetch|NetworkError|Load failed/i.test(msg))msg='Relais injoignable. Vérifie que le relais Cloudflare est bien déployé.';
+    if(/Error while down/i.test(msg))msg='Picsart n’a pas réussi à récupérer un de tes fichiers (photo, vidéo ou voix). Détail : '+msg;
     showToast('Erreur: '+msg.slice(0,140),'err',10000);
     setProg(0,'Erreur');
     document.getElementById('debugBox').textContent=msg;
@@ -2010,6 +2014,36 @@ async function generateVideoPicsart(){
 }
 var _generateVideoPrev=generateVideo;
 generateVideo=function(){return PROVIDER==='picsart'?generateVideoPicsart():_generateVideoPrev();};
+syncProv();
+</script>
+<script>
+/* ══════════════════════════════════════════════
+   SEEDANCE 2.5 FLASH — version rapide, disponible avec Picsart
+   ══════════════════════════════════════════════ */
+var _setEngineBeforeFlash=setEngine;
+setEngine=function(e){
+  var fb=document.getElementById('engBtn-flash');
+  if(e==='flash'&&PROVIDER!=='picsart')e='seedance25';
+  if(e!=='flash'){_setEngineBeforeFlash(e);if(fb)fb.classList.remove('active');return;}
+  _setEngineBeforeFlash('seedance25');
+  engine='flash';
+  document.getElementById('engBtn-seedance25').classList.remove('active');
+  if(fb)fb.classList.add('active');
+  document.getElementById('res1080').style.display='none';
+  if(selRes==='1080p')setRes('720p');
+  var hint=document.getElementById('engHint');hint.style.display='';
+  hint.textContent='Seedance 2.5 Flash (Picsart) : version rapide de la 2.5, 4 à 30s, 480p/720p.';
+  document.getElementById('brandVer').textContent='Seedance 2.5 Flash · Picsart';
+  updateCost();countWords();
+};
+var _engLabelBeforeFlash=engLabel;
+engLabel=function(){return engine==='flash'?'Seedance 2.5 Flash':_engLabelBeforeFlash();};
+var _syncProvBeforeFlash=syncProv;
+syncProv=function(){
+  _syncProvBeforeFlash();
+  var fb=document.getElementById('engBtn-flash');if(fb)fb.style.display=PROVIDER==='picsart'?'':'none';
+  if(PROVIDER!=='picsart'&&engine==='flash')setEngine('seedance25');
+};
 syncProv();
 </script>
 <script>
@@ -2071,7 +2105,7 @@ async function scResume(){
       if(p.prov==='picsart'){
         var r=await fetch(SAPI_RELAIS+'/picsart/workflows/v1/models/'+encodeURIComponent(p.taskId)+'/result',{headers:{'Authorization':'Bearer '+key}});
         var j=await r.json();var d=j&&j.response||j||{},st=String(d.status||'').toUpperCase();
-        if(st==='FAILED')failed=true;
+        if(st==='FAILED'||String(j&&j.status).toLowerCase()==='error')failed=true;
         if(st==='COMPLETED'){var res=d.result||{};url=res.url||(res.items&&res.items[0]&&res.items[0].url)||(res.results&&res.results[0]&&res.results[0].url);}
       }else{
         var r2=await fetch('https://api.kie.ai/api/v1/jobs/recordInfo?taskId='+encodeURIComponent(p.taskId),{headers:{'Authorization':'Bearer '+key}});
@@ -2086,6 +2120,15 @@ async function scResume(){
   }
 }
 setTimeout(scResume,800);
+</script>
+<script>
+/* Téléphone : laisse assez de place sous l'historique pour la barre « Générer la scène » */
+(function(){
+  var g=document.querySelector('.gen-area'),m=document.querySelector('.sd-main');if(!g||!m)return;
+  function fit(){m.style.paddingBottom=getComputedStyle(g).position==='fixed'?(g.offsetHeight+24)+'px':'';}
+  fit();addEventListener('resize',fit);addEventListener('load',fit);
+  if('ResizeObserver' in window)new ResizeObserver(fit).observe(g);
+})();
 </script>
 <script>
 (function(){var v=document.getElementById('sdIntroVid');if(!v)return;v.muted=true;
