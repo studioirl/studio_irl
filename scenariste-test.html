@@ -890,7 +890,9 @@ body{font-family:'Inter', system-ui, sans-serif;}
    Utilisé par Studio Story ET Studio Réalisateur, écrit une seule fois ici.
 =========================================================================== */
 
-const SHARED_MODEL = 'gemini-2.5-pro';
+// Modèles texte (gemini-2.5-pro a été retiré). Pour en changer plus tard, modifier uniquement ces deux lignes.
+const MODEL_VERTEX = 'gemini-4-argon';
+const MODEL_KIE = 'gemini-4-carbon-openai';
 let PRODUCTION_API_KEY = '';
 let PRODUCTION_PROVIDER = null; // 'vertex' | 'kieai'
 
@@ -979,10 +981,10 @@ async function callAI(parts, systemInstructionText, schema, temperature, maxOutp
   }
 
   if(PRODUCTION_PROVIDER === 'vertex'){
-    var endpoint = 'https://aiplatform.googleapis.com/v1/publishers/google/models/' + SHARED_MODEL + ':generateContent?key=' + encodeURIComponent(PRODUCTION_API_KEY);
+    var endpoint = 'https://aiplatform.googleapis.com/v1/publishers/google/models/' + MODEL_VERTEX + ':generateContent?key=' + encodeURIComponent(PRODUCTION_API_KEY);
     var generationConfig = { temperature: temperature };
     if(schema){ generationConfig.responseMimeType = 'application/json'; generationConfig.responseSchema = schema; }
-    if(maxOutputTokens){ generationConfig.maxOutputTokens = maxOutputTokens; }
+    if(maxOutputTokens){ generationConfig.maxOutputTokens = Math.max(maxOutputTokens, 32768); /* la réflexion du modèle compte dans cette limite */ }
     var payload = { contents:[{ role:'user', parts: parts }], generationConfig: generationConfig };
     if(systemInstructionText){ payload.systemInstruction = { parts:[{ text: systemInstructionText }] }; }
 
@@ -997,14 +999,14 @@ async function callAI(parts, systemInstructionText, schema, temperature, maxOutp
   }
 
   // kie.ai — endpoint compatible OpenAI Chat Completions
-  var kieEndpoint = 'https://api.kie.ai/' + SHARED_MODEL + '/v1/chat/completions';
+  var kieEndpoint = 'https://api.kie.ai/' + MODEL_KIE + '/v1/chat/completions';
   var messages = [];
   if(systemInstructionText){ messages.push({ role:'system', content: systemInstructionText }); }
   messages.push({ role:'user', content: partsToOpenAIContent(parts) });
   var body = { messages: messages, temperature: temperature, stream: false };
-  if(maxOutputTokens){ body.max_tokens = maxOutputTokens; }
   if(schema){
     body.response_format = { type:'json_schema', json_schema:{ name:'structured_output', strict:true, schema: convertSchemaToJsonSchema(schema) } };
+    messages[messages.length-1].content.push({ type:'text', text:'Réponds uniquement avec un JSON valide qui respecte ce schéma, sans texte autour :\n' + JSON.stringify(convertSchemaToJsonSchema(schema)) });
   }
 
   var kieRes = await fetch(kieEndpoint, {
