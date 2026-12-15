@@ -561,6 +561,27 @@ body{font-family:'Inter', system-ui, sans-serif;}
   }
 #screen-realisateur .img-emotion-input::placeholder{color:var(--muted);}
 #screen-realisateur .img-emotion-input:focus{outline:none;border-color:var(--accent);}
+
+/* ===================================================================
+   MODE VLOG — alerte durée, questions, série (Story + Réalisateur)
+=================================================================== */
+#screen-story{--vl-a:#9D5CFF;--vl-l:rgba(157,92,255,0.3);--vl-f:#281A41;--vl-t:#F4EFFB;--vl-m:#AE9DCB;}
+#screen-realisateur{--vl-a:#e63946;--vl-l:#2c2c38;--vl-f:#1f1f29;--vl-t:#f1f1f1;--vl-m:#9a9aa5;}
+.vlog-box{border:1px solid var(--vl-l);border-radius:10px;padding:16px;margin-top:14px;color:var(--vl-t);text-align:left;font-size:14px;line-height:1.5;}
+.vlog-box h4{margin:0 0 8px;font-size:15px;}
+.vlog-box p{margin:0 0 10px;}
+.vlog-muted{color:var(--vl-m);font-size:12.5px;}
+.vlog-row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;}
+.vlog-btn{border:1px solid var(--vl-l);background:var(--vl-f);color:var(--vl-t);border-radius:8px;padding:10px 14px;font-family:inherit;font-weight:600;font-size:13px;line-height:1.3;cursor:pointer;text-align:left;}
+.vlog-btn:hover,.vlog-btn.on{border-color:var(--vl-a);}
+.vlog-btn.on,.vlog-btn.fort{background:var(--vl-a);border-color:var(--vl-a);color:#fff;}
+.vlog-btn.piste{font-weight:400;font-size:12.5px;padding:7px 11px;border-radius:16px;}
+.vlog-item{border-top:1px solid var(--vl-l);padding:14px 0 6px;}
+#screen-story .vlog-box textarea,#screen-story .vlog-box input,#screen-realisateur .vlog-box textarea,#screen-realisateur .vlog-box input{
+  width:100%;background:var(--vl-f);border:1px solid var(--vl-l);border-radius:8px;color:var(--vl-t);
+  font-family:inherit;font-size:14px;line-height:1.45;padding:10px 12px;margin:4px 0;min-height:0;resize:vertical;}
+.vlog-alerte{border:2px solid #f1c40f;background:rgba(241,196,15,0.12);color:#ffe27a;border-radius:10px;padding:14px;margin-top:12px;font-size:14px;line-height:1.5;}
+.vlog-alerte button{display:block;margin-top:10px;border:0;border-radius:8px;background:#f1c40f;color:#1a1a22;font-weight:700;font-size:14px;padding:11px 16px;cursor:pointer;font-family:inherit;}
 </style>
 </head>
 <body>
@@ -650,6 +671,7 @@ body{font-family:'Inter', system-ui, sans-serif;}
           <div class="step-label"><span class="num">3</span><h3>Style de contenu</h3></div>
           <p class="step-hint">Le style choisi change la façon dont le moment est raconté. Ce n'est pas la même histoire racontée différemment, c'est une autre manière de regarder et de construire la séquence.</p>
           <div class="style-grid" id="styleGrid"></div>
+          <div id="vlogPanneauStory"></div>
         </div>
 
         <div class="step">
@@ -725,7 +747,10 @@ body{font-family:'Inter', system-ui, sans-serif;}
       <div class="option-btn" data-value="10">10s<small>séquence</small></div>
       <div class="option-btn" data-value="12">12s<small>dialogue</small></div>
       <div class="option-btn" data-value="15">15s<small>mini-histoire</small></div>
+      <div class="option-btn hidden" data-value="20" data-vlog="1">20s<small>vlog, 2 séquences</small></div>
+      <div class="option-btn hidden" data-value="30" data-vlog="1">30s<small>vlog, 2 séquences</small></div>
     </div>
+    <div id="vlogAlerteDuree" class="vlog-alerte hidden" role="alert">⚠️ Durée trop courte pour un vlog. Un vlog demande 15 secondes minimum pour raconter une histoire. Choisis 15, 20 ou 30 secondes.<button type="button" id="vlogPasser15Btn">Passer à 15 s</button></div>
     <label>Format</label>
     <div class="option-grid" id="formatGrid">
       <div class="option-btn active" data-value="9:16">9:16<small>vertical</small></div>
@@ -740,6 +765,7 @@ body{font-family:'Inter', system-ui, sans-serif;}
       <div class="option-btn" data-value="Loop">Loop<small>boucle invisible</small></div>
       <div class="option-btn" data-value="Food ASMR">Food ASMR<small>textures & gestes</small></div>
     </div>
+    <div id="vlogPanneauReal"></div>
     <label>Images de référence (1 à 4, obligatoire)</label>
     <div class="small-note" style="margin-bottom:12px;">Ces images servent à verrouiller personnages, vêtements, accessoires et décor.</div>
     <div class="img-slots">
@@ -797,6 +823,8 @@ body{font-family:'Inter', system-ui, sans-serif;}
     <div class="small-note" id="realisateurKeyStatus">Clé API connectée depuis l'écran d'entrée de Studio Production.</div>
     <button class="primary" id="generateDossierBtn">Générer le dossier de réalisation</button>
     <div id="status"></div>
+    <div id="vlogSceneReal"></div>
+    <div class="vlog-nav-real"></div>
   </div>
 
   <div class="card hidden" id="dossierCard">
@@ -832,7 +860,9 @@ body{font-family:'Inter', system-ui, sans-serif;}
       <h3>Prompt Seedance final</h3>
       <div class="content" id="promptContent"></div>
       <button class="copy-btn" id="copyPromptBtn">📋 Copier le prompt Seedance</button>
+      <span id="vlogCopieSequences"></span>
     </div>
+    <div class="vlog-nav-real"></div>
     <div id="continuityZone" class="continuity-zone hidden">
       <h3>🔁 Mode Continuité</h3>
       <p style="font-size:0.85rem;color:var(--muted);margin:0 0 10px 0;">Repart du dernier instant de cette scène pour générer la suite.</p>
@@ -860,9 +890,9 @@ body{font-family:'Inter', system-ui, sans-serif;}
    Utilisé par Studio Story ET Studio Réalisateur, écrit une seule fois ici.
 =========================================================================== */
 
-const VERTEX_MODEL = 'gemini-3.8-flash';
-const KIE_MODEL = 'gemini-4-carbon-openai';
-const MIN_OUTPUT_TOKENS = 32768; // la réflexion du modèle est comptée dans cette limite
+// Modèles texte (gemini-2.5-pro a été retiré). Pour en changer plus tard, modifier uniquement ces deux lignes.
+const MODEL_VERTEX = 'gemini-4-argon';
+const MODEL_KIE = 'gemini-4-carbon-openai';
 let PRODUCTION_API_KEY = '';
 let PRODUCTION_PROVIDER = null; // 'vertex' | 'kieai'
 
@@ -951,10 +981,10 @@ async function callAI(parts, systemInstructionText, schema, temperature, maxOutp
   }
 
   if(PRODUCTION_PROVIDER === 'vertex'){
-    var endpoint = 'https://aiplatform.googleapis.com/v1/publishers/google/models/' + VERTEX_MODEL + ':generateContent?key=' + encodeURIComponent(PRODUCTION_API_KEY);
+    var endpoint = 'https://aiplatform.googleapis.com/v1/publishers/google/models/' + MODEL_VERTEX + ':generateContent?key=' + encodeURIComponent(PRODUCTION_API_KEY);
     var generationConfig = { temperature: temperature };
     if(schema){ generationConfig.responseMimeType = 'application/json'; generationConfig.responseSchema = schema; }
-    if(maxOutputTokens){ generationConfig.maxOutputTokens = Math.max(maxOutputTokens, MIN_OUTPUT_TOKENS); }
+    if(maxOutputTokens){ generationConfig.maxOutputTokens = Math.max(maxOutputTokens, 32768); /* la réflexion du modèle compte dans cette limite */ }
     var payload = { contents:[{ role:'user', parts: parts }], generationConfig: generationConfig };
     if(systemInstructionText){ payload.systemInstruction = { parts:[{ text: systemInstructionText }] }; }
 
@@ -969,14 +999,14 @@ async function callAI(parts, systemInstructionText, schema, temperature, maxOutp
   }
 
   // kie.ai — endpoint compatible OpenAI Chat Completions
-  var kieEndpoint = 'https://api.kie.ai/' + KIE_MODEL + '/v1/chat/completions';
+  var kieEndpoint = 'https://api.kie.ai/' + MODEL_KIE + '/v1/chat/completions';
   var messages = [];
-  if(systemInstructionText){ messages.push({ role:'system', content: [{ type:'text', text: systemInstructionText }] }); }
+  if(systemInstructionText){ messages.push({ role:'system', content: systemInstructionText }); }
   messages.push({ role:'user', content: partsToOpenAIContent(parts) });
   var body = { messages: messages, temperature: temperature, stream: false };
-  if(maxOutputTokens){ body.max_tokens = Math.max(maxOutputTokens, MIN_OUTPUT_TOKENS); }
   if(schema){
     body.response_format = { type:'json_schema', json_schema:{ name:'structured_output', strict:true, schema: convertSchemaToJsonSchema(schema) } };
+    messages[messages.length-1].content.push({ type:'text', text:'Réponds uniquement avec un JSON valide qui respecte ce schéma, sans texte autour :\n' + JSON.stringify(convertSchemaToJsonSchema(schema)) });
   }
 
   var kieRes = await fetch(kieEndpoint, {
@@ -1078,11 +1108,9 @@ Les dialogues sont possibles, courts et naturels. Le champ "dialogue" doit être
 
   { id:'vlog', title:'Vlog', emoji:'🎥',
     short:'Tu documentes une expérience vécue en temps réel. Les personnages filment ce qu\'ils font, ce qu\'ils voient et ce qu\'ils vivent.',
-    guidance:`Le mode Vlog documente une expérience vécue en temps réel. Les personnages filment ce qu'ils font, ce qu'ils voient et ce qu'ils vivent. Les dialogues sont naturels, improvisés et spontanés. L'émotion provient des réactions observables et des interactions authentiques, jamais d'une histoire inventée ou d'une psychologie supposée. Le spectateur doit avoir l'impression d'accompagner les personnages pendant l'événement, pas de regarder un scénario écrit à l'avance.
+    guidance:`Le mode Vlog documente une expérience vécue en temps réel. Les personnages filment ce qu'ils font, ce qu'ils voient et ce qu'ils vivent. L'émotion provient des réactions observables et des interactions authentiques, jamais d'une histoire inventée ou d'une psychologie supposée. Le spectateur doit avoir l'impression d'accompagner les personnages pendant l'événement, pas de regarder un scénario écrit à l'avance.
 
 Ne cherche pas seulement les actions. Cherche les réactions. Cherche les petits moments humains. Le vlog doit montrer ce que la personne ressent pendant qu'elle vit l'expérience.
-
-Règle dialogues : les dialogues doivent ressembler à de vraies phrases qu'une personne prononcerait en filmant sa journée. Privilégier les remarques spontanées, les blagues, les taquineries, les réactions immédiates, les commentaires sur ce qui se passe. Éviter les grandes déclarations émotionnelles, les monologues explicatifs, la psychologie profonde, la narration scénarisée. Le champ "dialogue" doit être rempli pour les plans où un personnage parle naturellement ; laisse-le vide sinon.
 
 Construis 6 à 8 plans qui suivent naturellement le déroulement de l'expérience. Chaque étape doit contenir de la vie et des émotions. Privilégie les micro-moments : un rire, un regard, une réaction, un soupir, un geste spontané, une surprise, une hésitation, une blague, un moment de fatigue.
 
@@ -1177,6 +1205,382 @@ Toujours se demander : "Si cette personne filmait sa journée, qu'aurait-elle mo
 RÈGLE ABSOLUE
 Chaque plan produit doit pouvoir être filmé ou représenté visuellement. Si une phrase ne peut pas devenir un plan, elle doit être réécrite.`;
 
+/* ===========================================================================
+   MODE VLOG — psychologie de conversion (interne), questions, série
+   Partagé par Studio Story (style Vlog) et Studio Réalisateur (mode Vlog)
+=========================================================================== */
+
+var VLOG_CONVERSION = `MODE VLOG — INSTRUCTION PRIORITAIRE
+En cas de contradiction avec une autre règle de structure, de durée ou de dialogue, c'est cette instruction qui l'emporte.
+
+TON RÔLE
+Tu transformes le scénario fourni en vlog qui convertit. Le vlog part du vécu du personnage, mais il est construit pour la personne qui regarde : elle repart avec une leçon, un déclic, une émotion partagée ou une projection. Jamais une simple suite de faits.
+
+RÉFLEXION INTERNE, JAMAIS AFFICHÉE
+Avant d'écrire, analyse en silence les images et le scénario :
+1. Quel est le fil rouge ? Une seule idée. Tout plan qui ne la sert pas est supprimé.
+2. À qui cette histoire parle-t-elle, et quel problème cette personne vit-elle ?
+3. Quel est l'avant, et quel est l'après ?
+4. Qu'est-ce que la personne qui regarde y gagne ?
+5. Le scénario raconte-t-il seulement une journée ou une émotion ? Si oui, garde les faits et réoriente-les : fait vécu → ce qu'il apprend → ce que l'autre peut en faire.
+
+RÈGLE N°1 : UNE HISTOIRE, PAS UNE SUITE D'IMAGES
+Une suite de belles scènes n'est pas un vlog. Il faut une question dont on attend la réponse.
+- QUESTION OUVERTE : dès les 3 premières secondes, une question précise que la personne qui regarde se pose aussi pour elle-même. Exemple : « 3 jours à Hanoï, est-ce que ça suffit vraiment ? »
+- TENSION : un doute, un obstacle ou un risque empêche de connaître la réponse tout de suite. S'il n'est pas fourni, tire-le logiquement de la situation.
+- ENCHAÎNEMENT : chaque plan change quelque chose. Entre deux plans, on doit pouvoir dire « mais » ou « donc », jamais « et puis ». Si un plan peut être supprimé ou déplacé sans rien casser, refais-le.
+- RÉPONSE RETARDÉE : la réponse arrive le plus tard possible, jamais au milieu.
+- UN PLAN = UNE ACTION. Pas de plan décoratif, pas de catalogue d'activités.
+
+LES 4 PILIERS, DANS CET ORDRE
+1. IDENTIFICATION : ouvrir sur une situation précise où la personne qui regarde se reconnaît. Pas de « coucou, aujourd'hui je vous emmène ».
+2. DÉSIR : montrer le monde d'après, en contraste avec le problème.
+3. PREUVE : la transformation se voit à l'image par un geste, un résultat ou un avant/après.
+4. URGENCE SUBTILE : finir sur une graine qui donne envie d'agir, sans appel à l'achat.
+
+FORMAT (CHOIX INTERNE)
+Si l'un de ces formats sert le scénario, utilise-le sans le nommer. Sinon, garde la structure simple.
+- Mythe contre vérité : partir d'une idée reçue, puis montrer la réalité.
+- Micro-défi : tester quelque chose sur une durée précise et montrer l'évolution.
+- Comparaison : opposer deux options, deux méthodes ou un avant/après.
+
+FIDÉLITÉ AU SCÉNARIO
+- Garder l'histoire, les personnages, les lieux et les faits fournis.
+- Tu peux réorganiser les scènes, choisir les plans et préciser les gestes pour servir les piliers.
+- Ne pas inventer de résultat, de chiffre ni de témoignage.
+
+DIALOGUES
+- Dialogues fournis : les reprendre mot pour mot, sans ajout, sans reformulation, sans les condenser.
+- Ne jamais inventer de réplique dite par un personnage.
+
+RÉPONSE
+Donner uniquement le résultat, dans le format demandé. Ne jamais afficher l'analyse, ni les mots « pilier », « identification », « désir », « preuve », « urgence », « conversion », « selfish » ou « unselfish ».`;
+
+// Choix de la personne : qui porte l'histoire en plus des images
+var VLOG_VOIX = {
+ecran: `TEXTE À L'ÉCRAN (demandé par la personne)
+L'histoire est portée par de courts textes affichés à l'écran : ils posent la question, font monter le doute, puis retardent la réponse.
+- 8 mots maximum par texte, un seul par plan, en français parlé, simple et direct.
+- Le premier texte pose la question ouverte. Le dernier relance ou conclut.
+- Un texte ne décrit jamais ce qu'on voit déjà : il dit ce que l'image ne dit pas.
+- Lus à la suite, sans les images, les textes doivent déjà donner envie de connaître la fin.`,
+voix: `VOIX OFF (demandée par la personne)
+L'histoire est portée par la voix off du personnage principal, à la première personne : elle pose la question, fait monter le doute, puis retarde la réponse.
+- 35 mots maximum au total pour 15 secondes, en français parlé, simple et direct, comme à une amie.
+- La première phrase pose la question ouverte. La dernière relance ou conclut.
+- La voix ne décrit jamais ce qu'on voit déjà : elle dit ce que l'image ne dit pas.
+- Lue seule, sans les images, elle doit déjà donner envie de connaître la fin.
+- Pas de voix off sur un plan qui contient un dialogue fourni.`,
+sans: `SANS TEXTE NI VOIX OFF (demandé par la personne)
+L'histoire passe uniquement par les images et les dialogues fournis. La question ouverte et le doute doivent se lire dans un objet, un écran, un geste interrompu ou une réaction.`
+};
+var VLOG_VOIX_ETAPE = {
+dossier: {
+ecran: "Si des textes à l'écran sont déjà fournis dans les plans, reprends-les mot pour mot. Ajoute à la fin du dossier une section === 9. TEXTES À L'ÉCRAN === : une ligne par texte, avec le temps fort où il apparaît.",
+voix: "Si une voix off est déjà fournie dans les plans, reprends-la mot pour mot. Ajoute à la fin du dossier une section === 9. VOIX OFF === : une ligne par phrase, avec le temps fort où elle est dite.",
+sans: ""},
+prompt: {
+ecran: "Les textes de la section 9 du dossier seront ajoutés au montage : ne les écris pas dans le prompt et ne demande aucun texte incrusté. Construis les plans pour qu'ils fonctionnent avec eux.",
+voix: "Place chaque phrase de la section 9 du dossier dans son plan, mot pour mot, sous la forme : Voix off : « … ». Les lèvres des personnages ne bougent pas pendant la voix off.",
+sans: ""}
+};
+
+var VLOG_DUREES = {
+"15": "VLOG DE 15 SECONDES — Répartition : 0-3 s identification / 3-7 s désir (contraste avant/après) / 7-12 s preuve / 12-15 s graine.",
+"20": "VLOG DE 20 SECONDES, EN 2 SÉQUENCES — Séquence 1 (9 s) : 0-4 s identification, 4-9 s désir, avec une fin qui crée l'attente. Séquence 2 (11 s) : 9-16 s preuve, 16-20 s graine.",
+"30": "VLOG DE 30 SECONDES, EN 2 SÉQUENCES DE 15 SECONDES — Séquence 1 : 0-6 s identification, 6-15 s désir, avec une fin qui crée l'attente. Séquence 2 : 15-25 s preuve, 25-30 s graine."
+};
+
+// Vlog esthétique : de belles images, sans intrigue ni psychologie
+var VLOG_ESTHETIQUE = `VLOG ESTHÉTIQUE — INSTRUCTION PRIORITAIRE
+En cas de contradiction avec une autre règle de structure, de durée ou de dialogue, c'est cette instruction qui l'emporte.
+
+Le but est de faire du beau : une ambiance, un lieu, un moment de vie agréable à regarder. Pas d'intrigue, pas de problème à résoudre, pas de suspense, pas de leçon.
+- Chaque plan est une belle image en mouvement : lumière, matière, détail, geste, décor.
+- Varier les cadrages : plan large du lieu, détail, geste des mains, personnage en mouvement, selfie.
+- Une seule ambiance du début à la fin, avec un enchaînement fluide et naturel.
+- Garder les personnages, les lieux et le contexte fournis.
+- Dialogues fournis : mot pour mot. Aucun dialogue fourni : n'en créer aucun.`;
+
+var VLOG_ESTHETIQUE_DUREES = {
+"15": "VLOG DE 15 SECONDES — 5 à 6 plans courts : ambiance du lieu → détails et gestes → plus belle image à la fin.",
+"20": "VLOG DE 20 SECONDES, EN 2 SÉQUENCES DE 10 SECONDES — 3 à 4 plans courts par séquence, même ambiance. La plus belle image arrive à la fin de la séquence 2.",
+"30": "VLOG DE 30 SECONDES, EN 2 SÉQUENCES DE 15 SECONDES — 5 à 6 plans courts par séquence, même ambiance. La plus belle image arrive à la fin de la séquence 2."
+};
+
+var VLOG_DEUX_PROMPTS = `DEUX PROMPTS OBLIGATOIRES
+Chaque séquence est générée séparément : écris deux prompts complets et autonomes. Chacun commence par sa propre référence aux images et a ses propres plans. La séquence 2 reprend exactement là où la 1 s'arrête : même personnage, même lieu ou transition logique, même lumière, même fil rouge.
+Seule exception à la règle « sans titres » : place une ligne === SÉQUENCE 1 === avant le premier prompt et une ligne === SÉQUENCE 2 === avant le second.`;
+
+var VLOG_ACTES = [
+  "ACTE 1, LE DÉPART : le problème, la situation actuelle, l'objectif annoncé, l'attente.",
+  "ACTE 2, LES PREMIÈRES ACTIONS : les premiers pas, les difficultés, les petites victoires, les ajustements.",
+  "ACTE 3, LE TOURNANT : l'obstacle ou la percée, la remise en question, la décision clé."
+];
+// Pour chaque nombre d'épisodes : le ou les actes couverts par chaque épisode
+var VLOG_REPARTITION = {
+  2:[[1,2],[3]], 3:[[1],[2],[3]], 4:[[1],[2],[2],[3]], 5:[[1],[2],[2],[3],[3]],
+  6:[[1],[2],[2],[2],[3],[3]], 7:[[1],[2],[2],[2],[2],[3],[3]]
+};
+var VLOG_SUSPENSES = ["une question laissée en suspens", "un aperçu du résultat, sans le révéler", "un contraste inattendu"];
+
+var VLOG_QUESTIONS_INSTRUCTION = `Tu prépares un vlog à partir des images et du scénario d'une créatrice ou d'un créateur. N'écris pas le vlog. Vérifie seulement si le scénario permet de comprendre :
+- le doute, l'obstacle ou le risque : ce qui pourrait mal se passer ou faire hésiter
+- ce qu'on découvre à la fin : la surprise, la réponse ou le résultat
+- ce que la personne qui regarde peut en tirer pour elle-même
+
+Une simple activité (« elle part en voyage », « elle travaille ») ne suffit pas : il manque le doute et la réponse.
+
+Si c'est assez clair : suffisant = true et questions = [].
+Si c'est trop faible : suffisant = false et 1 à 3 questions, uniquement sur ce qui manque.
+- Questions courtes, simples, en français, au tutoiement et liées à SON histoire, jamais génériques.
+- Ne jamais demander une information déjà donnée ou visible dans les images.
+- Pour chaque question, 2 ou 3 pistes de réponse courtes tirées de son scénario.
+- Aucun terme de marketing ou de psychologie.
+- "message" : une phrase qui dit ce qui est déjà bien et qu'il manque quelques détails.`;
+
+var VLOG_QUESTIONS_SCHEMA = { type:'OBJECT', properties:{
+  suffisant:{ type:'BOOLEAN' },
+  message:{ type:'STRING' },
+  questions:{ type:'ARRAY', items:{ type:'OBJECT', properties:{
+    question:{ type:'STRING' },
+    pistes:{ type:'ARRAY', items:{ type:'STRING' } }
+  }, required:['question','pistes'] } }
+}, required:['suffisant','message','questions'] };
+
+var VLOG_PLAN_SCHEMA = { type:'OBJECT', properties:{
+  nb_conseille:{ type:'INTEGER' },
+  message:{ type:'STRING' },
+  episodes:{ type:'ARRAY', items:{ type:'OBJECT', properties:{
+    titre:{ type:'STRING' },
+    resume:{ type:'STRING' },
+    question:{ type:'STRING' },
+    suspense:{ type:'STRING' },
+    repliques:{ type:'ARRAY', items:{ type:'STRING' } }
+  }, required:['titre','resume','question','suspense','repliques'], propertyOrdering:['titre','question','resume','suspense','repliques'] } }
+}, required:['nb_conseille','message','episodes'] };
+
+function vlogActesTexte(nb, i){
+  return VLOG_REPARTITION[nb][i].map(function(n){ return VLOG_ACTES[n-1]; }).join(' ');
+}
+
+function vlogPlanInstruction(nb){
+  var rep = VLOG_REPARTITION[nb].map(function(a, i){ return 'Épisode ' + (i+1) + ' → ' + vlogActesTexte(nb, i); }).join('\n');
+  return `Tu construis le plan d'une série de ${nb} vlogs à partir des images et du scénario fournis. N'écris pas encore les vlogs.
+
+RÉPARTITION DE L'HISTOIRE
+${rep}
+
+RÈGLES
+- Exactement ${nb} épisodes, dans l'ordre. Pour chacun : un titre court et une phrase qui résume ce qui se passe.
+- Chaque épisode apporte un élément nouveau, reprend là où le précédent s'est arrêté et reste compréhensible seul. Même fil rouge, mêmes personnages.
+- La série entière repose sur UNE grande question, posée dans l'épisode 1 et résolue seulement dans le dernier.
+- "question" : la question que la personne qui regarde se pose pendant cet épisode, en une phrase.
+- "resume" : ce qui se passe, avec le doute ou l'obstacle. Les événements s'enchaînent par « mais » ou « donc », jamais par « et puis ». Si l'obstacle n'est pas fourni, tire-le logiquement de la situation.
+- "suspense" : la toute dernière seconde de l'épisode. Quelque chose de précis vient d'arriver et l'image coupe AVANT qu'on sache la suite. Un départ, un embarquement, un sourire ou un regard complice ne sont pas un suspense. Chaîne vide pour le dernier épisode, qui répond à la grande question.
+- L'épisode suivant commence par la réponse à ce suspense.
+- Garder les faits fournis. Ne pas inventer de résultat, de chiffre ni de témoignage.
+- "repliques" : les dialogues fournis qui vont dans cet épisode, copiés mot pour mot, chacun placé une seule fois. Liste vide si aucun dialogue n'est fourni. N'en crée aucun.
+- "nb_conseille" : ${nb} si l'histoire tient sur ${nb} épisodes, sinon un nombre plus petit (2 minimum). "message" : une phrase simple qui explique pourquoi si le nombre est plus petit, sinon vide.
+- Aucun terme de marketing ou de psychologie, ne cite pas les actes.`;
+}
+
+function vlogSerieTexte(s){
+  var dernier = s.ep === s.nb - 1;
+  return `SÉRIE — ÉPISODE ${s.ep+1} SUR ${s.nb} : « ${s.titre} »
+N'écris que cet épisode. Les 4 piliers y sont présents.
+Question que se pose la personne qui regarde : ${s.question}
+Ce qui se passe dans cet épisode : ${s.resume}
+Partie de l'histoire : ${vlogActesTexte(s.nb, s.ep)}
+Dialogues de cet épisode : ${s.repliques.length ? s.repliques.map(function(r){ return '« ' + r + ' »'; }).join(' / ') + ' (mot pour mot, aucun autre)' : 'aucun'}
+
+Plan complet de la série :
+${s.plan.map(function(e, i){ return (i+1) + '. ' + e.titre + ' — ' + e.resume + (e.suspense ? ' FIN : ' + e.suspense : ''); }).join('\n')}
+${s.precedent ? '\nÉPISODE PRÉCÉDENT (reprendre là où il s\'arrête, mêmes personnages, même fil rouge) :\n' + s.precedent + '\n' : ''}
+${s.ep > 0 ? "DÉBUT DE CET ÉPISODE : il commence par la réponse au suspense de l'épisode précédent.\n" : ''}FIN DE CET ÉPISODE : ${dernier
+  ? "c'est le dernier épisode. Il répond clairement à la grande question posée dans le premier et finit sur la graine."
+  : 'suspense à respecter : ' + (s.suspense || VLOG_SUSPENSES[s.ep % 3]) + "\nMontrer ce qui arrive, puis couper net AVANT la réponse. Rien ne se résout dans cet épisode. Un départ, un sourire ou un regard complice ne sont pas un suspense."}`;
+}
+
+// etape : 'story' | 'dossier' | 'prompt'
+function vlogBloc(etape, duree, serie, reponses, voix, style){
+  if(style === 'joli') return '\n\n━━━━━━━━━━━━━━━━━━━━━━━\n' + VLOG_ESTHETIQUE + (duree ? '\n\nDURÉE\n' + VLOG_ESTHETIQUE_DUREES[duree] : '')
+    + (etape === 'prompt' && duree !== '15' ? '\n\n' + VLOG_DEUX_PROMPTS : '');
+  var t = '\n\n━━━━━━━━━━━━━━━━━━━━━━━\n' + VLOG_CONVERSION;
+  if(etape === 'story') t += '\n\nDURÉE DU VLOG : 15 à 30 secondes.';
+  else t += '\n\nDURÉE\n' + VLOG_DUREES[duree];
+  t += '\n\n' + VLOG_VOIX[voix];
+  if(etape !== 'story' && VLOG_VOIX_ETAPE[etape][voix]) t += '\n' + VLOG_VOIX_ETAPE[etape][voix];
+  if(etape === 'prompt' && duree !== '15') t += '\n\n' + VLOG_DEUX_PROMPTS;
+  if(reponses) t += '\n\nPRÉCISIONS DONNÉES PAR LA PERSONNE (font partie du scénario) :\n' + reponses;
+  if(serie) t += '\n\n' + vlogSerieTexte(serie);
+  return t;
+}
+
+function dureeStructure(){
+  return (modeSelectionne === 'Vlog' && (vlogReal.style === 'joli' ? VLOG_ESTHETIQUE_DUREES : VLOG_DUREES)[dureeSelectionnee]) || DUREE_STRUCTURES[dureeSelectionnee];
+}
+
+/* ---------- Parcours : choix unique/série, questions, plan ---------- */
+
+function creerVlogFlow(cfg){
+  var f = { style:'raconte', voix:'ecran', type:'unique', nb:null, plan:null, ep:0, resultats:[], serie:null, cle:null, clePlan:null, reponses:'', jeton:0, externe:false, reprise:false };
+
+  f.pret = function(){ return f.externe || f.style === 'joli' || f.type === 'unique' || !!f.nb; };
+
+  f.rendrePanneau = function(){
+    var el = cfg.panneau();
+    if(!cfg.actif()){ el.innerHTML = ''; return; }
+    if(f.externe){
+      el.innerHTML = '<div class="vlog-box"><p style="margin:0">' + (f.serie
+        ? 'Épisode ' + (f.serie.ep+1) + ' sur ' + f.serie.nb + ' : « ' + escapeHtml(f.serie.titre) + ' », préparé dans Studio Story.'
+        : (f.style === 'joli' ? 'Vlog esthétique préparé dans Studio Story.' : 'Vlog qui raconte, préparé dans Studio Story.')) + '</p></div>';
+      return;
+    }
+    var tete = '<div class="vlog-box"><h4>Quel vlog veux-tu créer ?</h4><div class="vlog-row">'
+      + '<button type="button" class="vlog-btn' + (f.style==='joli'?' on':'') + '" data-style="joli">✨ Vlog esthétique</button>'
+      + '<button type="button" class="vlog-btn' + (f.style==='raconte'?' on':'') + '" data-style="raconte">🎯 Vlog qui raconte</button></div>'
+      + '<p class="vlog-muted" style="margin:0">' + (f.style==='joli' ? 'De belles images et une ambiance, sans intrigue.' : 'Une histoire pensée pour ceux qui regardent, avec du suspense et un message.') + '</p>';
+    var h = tete + (f.style === 'joli' ? '' : '<h4 style="margin-top:14px">Vlog unique ou série ?</h4><div class="vlog-row">'
+      + '<button type="button" class="vlog-btn' + (f.type==='unique'?' on':'') + '" data-type="unique">Vlog unique</button>'
+      + '<button type="button" class="vlog-btn' + (f.type==='serie'?' on':'') + '" data-type="serie">Série</button></div>');
+    if(f.style === 'raconte' && f.type === 'serie'){
+      h += '<h4 style="margin-top:14px">Combien d\'épisodes veux-tu créer ?</h4><div class="vlog-row">';
+      for(var n=2;n<=7;n++) h += '<button type="button" class="vlog-btn' + (f.nb===n?' on':'') + '" data-nb="' + n + '">' + n + '</button>';
+      h += '</div>';
+      if(!f.nb) h += '<p class="vlog-muted" style="margin:0">Choisis un nombre d\'épisodes pour pouvoir générer.</p>';
+    }
+    if(f.style === 'raconte') h += '<h4 style="margin-top:14px">Qui raconte l\'histoire ?</h4><div class="vlog-row">';
+    if(f.style === 'raconte') [['ecran','Texte à l\'écran'],['voix','Voix off'],['sans','Images et mes dialogues seulement']].forEach(function(v){
+      h += '<button type="button" class="vlog-btn' + (f.voix===v[0]?' on':'') + '" data-voix="' + v[0] + '">' + v[1] + '</button>';
+    });
+    el.innerHTML = h + (f.style === 'raconte' ? '</div></div>' : '</div>');
+    el.querySelectorAll('button').forEach(function(b){
+      b.addEventListener('click', function(){
+        if(b.dataset.type) f.type = b.dataset.type;
+        if(b.dataset.style) f.style = b.dataset.style;
+        if(b.dataset.voix) f.voix = b.dataset.voix;
+        if(b.dataset.nb) f.nb = Number(b.dataset.nb);
+        f.rendrePanneau(); cfg.change();
+      });
+    });
+  };
+
+  function poserQuestions(check){
+    return new Promise(function(res){
+      var el = cfg.scene(); cfg.attendre();
+      var qs = check.questions.slice(0, 3);
+      el.innerHTML = '<div class="vlog-box"><h4>' + escapeHtml(check.message || 'Il me manque quelques détails pour renforcer ton vlog.') + '</h4>'
+        + qs.map(function(q, i){
+          return '<div class="vlog-item"><p>' + (i+1) + '. ' + escapeHtml(q.question) + '</p><div class="vlog-row">'
+            + (q.pistes||[]).slice(0,3).map(function(p){ return '<button type="button" class="vlog-btn piste" data-i="' + i + '">' + escapeHtml(p) + '</button>'; }).join('')
+            + '</div><textarea rows="2" aria-label="Réponse ' + (i+1) + '" placeholder="Ta réponse…"></textarea></div>';
+        }).join('')
+        + '<div class="vlog-row"><button type="button" class="vlog-btn fort" data-a="ok">Enrichir mon vlog</button><button type="button" class="vlog-btn" data-a="non">Continuer sans répondre</button></div></div>';
+      var champs = el.querySelectorAll('textarea');
+      el.querySelectorAll('.piste').forEach(function(b){
+        b.addEventListener('click', function(){ var c = champs[Number(b.dataset.i)]; c.value = (c.value.trim() ? c.value.trim() + ', ' : '') + b.textContent; });
+      });
+      el.querySelector('[data-a=ok]').addEventListener('click', function(){
+        res(qs.map(function(q, i){ var v = champs[i].value.trim(); return v ? '- ' + q.question + ' → ' + v : ''; }).filter(Boolean).join('\n'));
+      });
+      el.querySelector('[data-a=non]').addEventListener('click', function(){ res(''); });
+      el.scrollIntoView({ behavior:'smooth', block:'start' });
+    });
+  }
+
+  // Renvoie le plan validé, ou un nombre si la personne accepte un nombre d'épisodes plus petit
+  function validerPlan(plan){
+    return new Promise(function(res){
+      var el = cfg.scene(); cfg.attendre();
+      var conseil = plan.nb_conseille >= 2 && plan.nb_conseille < f.nb ? plan.nb_conseille : 0;
+      el.innerHTML = '<div class="vlog-box"><h4>Plan de ta série : ' + f.nb + ' épisodes</h4><p class="vlog-muted">Tu peux modifier les titres et les résumés avant de valider.</p>'
+        + (conseil ? '<div class="vlog-alerte" style="margin:0 0 14px">' + escapeHtml(plan.message || 'Ton histoire serait plus forte sur moins d\'épisodes.') + '<button type="button" data-a="moins">Passer à ' + conseil + ' épisodes</button></div>' : '')
+        + plan.episodes.map(function(e, i){
+          return '<div class="vlog-item"><p class="vlog-muted" style="margin:0">Épisode ' + (i+1) + '</p><input type="text" aria-label="Titre de l\'épisode ' + (i+1) + '" value="' + escapeHtml(e.titre) + '"><textarea rows="3" data-r aria-label="Résumé de l\'épisode ' + (i+1) + '">' + escapeHtml(e.resume) + '</textarea>'
+            + (i < plan.episodes.length-1 ? '<p class="vlog-muted" style="margin:6px 0 0">Suspense de fin</p><textarea rows="2" data-s="' + i + '" aria-label="Suspense de l\'épisode ' + (i+1) + '">' + escapeHtml(e.suspense) + '</textarea>' : '')
+            + (e.repliques.length ? '<p class="vlog-muted">Dialogues : ' + e.repliques.map(function(r){ return '« ' + escapeHtml(r) + ' »'; }).join(' ') + '</p>' : '') + '</div>';
+        }).join('')
+        + '<div class="vlog-item"><p><strong>Rythme de publication</strong></p><ul class="vlog-muted" style="margin:0 0 12px;padding-left:18px">'
+        + '<li>1 épisode par jour : élan maximal, mais tout doit être prêt avant.</li>'
+        + '<li>2 à 3 épisodes par semaine : garde l\'attention, mais demande de la régularité.</li>'
+        + '<li>1 épisode par semaine, même jour et même heure : crée un rendez-vous, mais l\'élan peut retomber.</li></ul></div>'
+        + '<button type="button" class="vlog-btn fort" data-a="ok">Valider et créer l\'épisode 1</button></div>';
+      el.querySelector('[data-a=ok]').addEventListener('click', function(){
+        var t = el.querySelectorAll('input'), r = el.querySelectorAll('[data-r]');
+        res(plan.episodes.map(function(e, i){ return { titre:t[i].value.trim() || e.titre, resume:r[i].value.trim() || e.resume, question:e.question, suspense:(function(x){ return x ? x.value.trim() || e.suspense : ''; })(el.querySelector('[data-s="' + i + '"]')), repliques:e.repliques }; }));
+      });
+      if(conseil) el.querySelector('[data-a=moins]').addEventListener('click', function(){ res(conseil); });
+      el.scrollIntoView({ behavior:'smooth', block:'start' });
+    });
+  }
+
+  // Questions complémentaires (un seul tour) puis plan de série. Les clics en attente d'une génération abandonnée ne reprennent jamais.
+  f.preparer = async function(base, parts){
+    var jeton = ++f.jeton, type = f.type, nb = f.nb;
+    function perime(){ return jeton !== f.jeton; }
+    function demander(consigne){ return [{ text: consigne + '\n\nSCÉNARIO FOURNI :\n' + base + (f.reponses ? '\n\nPRÉCISIONS DONNÉES PAR LA PERSONNE :\n' + f.reponses : '') }].concat(parts); }
+    f.serie = null;
+    if(f.style === 'joli'){ f.plan = null; f.resultats = []; f.reponses = ''; f.cle = null; return true; }
+
+    if(f.cle !== base){
+      f.reponses = ''; f.cle = null;
+      cfg.charger('Lecture de ton scénario…');
+      var check = await callAI(demander(VLOG_QUESTIONS_INSTRUCTION + (type==='serie' ? '\nL\'histoire doit pouvoir tenir sur ' + nb + ' épisodes.' : '')), null, VLOG_QUESTIONS_SCHEMA, 0.5);
+      if(perime()) return false;
+      if(!check.suffisant && check.questions && check.questions.length){
+        var rep = await poserQuestions(check);
+        if(perime()) return false;
+        f.reponses = rep;
+      }
+      f.cle = base;
+    }
+
+    if(type === 'serie'){
+      if(!(f.plan && f.clePlan === base + '|' + nb && !f.resultats.length)){
+        f.plan = null;
+        while(!f.plan){
+          cfg.charger('Construction du plan de la série…');
+          var brut = await callAI(demander(vlogPlanInstruction(nb)), null, VLOG_PLAN_SCHEMA, 0.8);
+          if(perime()) return false;
+          if(!brut.episodes || brut.episodes.length < nb) throw new Error('Le plan reçu est incomplet. Relance la génération.');
+          brut.episodes = brut.episodes.slice(0, nb).map(function(e){ return { titre:e.titre, resume:e.resume, question:e.question || '', suspense:e.suspense || '', repliques:e.repliques || [] }; });
+          f.nb = nb;
+          var choix = await validerPlan(brut);
+          if(perime()) return false;
+          if(typeof choix === 'number'){ nb = f.nb = choix; f.rendrePanneau(); }
+          else f.plan = choix;
+        }
+        f.clePlan = base + '|' + nb;
+      }
+      f.resultats = [];
+      f.allerA(0);
+    } else { f.plan = null; f.resultats = []; }
+    return true;
+  };
+
+  f.allerA = function(i){
+    var e = f.plan[i], prec = f.resultats[i-1];
+    f.ep = i;
+    f.serie = { ep:i, nb:f.plan.length, titre:e.titre, resume:e.resume, question:e.question, suspense:e.suspense, repliques:e.repliques, plan:f.plan, precedent: prec ? prec.texte : '' };
+  };
+
+  f.rendreNav = function(el, voir, suivant){
+    if(!f.serie){ el.innerHTML = ''; return; }
+    var nb = f.serie.nb, fait = f.resultats.filter(Boolean).length, dernier = f.resultats[f.resultats.length-1];
+    var h = '<div class="vlog-box"><h4>Épisode ' + (f.ep+1) + ' sur ' + nb + ' : ' + escapeHtml(f.serie.titre) + '</h4><div class="vlog-row">';
+    f.resultats.forEach(function(r, i){ if(r) h += '<button type="button" class="vlog-btn' + (i===f.ep?' on':'') + '" data-v="' + i + '">Épisode ' + (i+1) + '</button>'; });
+    var prochain = f.resultats.length;
+    if(prochain < nb && (!dernier || dernier.complet)) h += '<button type="button" class="vlog-btn fort" data-s="' + prochain + '">' + (prochain === 0 ? 'Créer l\'épisode 1' : 'Épisode suivant →') + '</button>';
+    h += '</div>' + (fait === nb && dernier.complet ? '<p class="vlog-muted" style="margin:0">Ta série est complète.</p>' : '') + '</div>';
+    el.innerHTML = h;
+    el.querySelectorAll('[data-v]').forEach(function(b){ b.addEventListener('click', function(){ voir(Number(b.dataset.v)); }); });
+    var s = el.querySelector('[data-s]'); if(s) s.addEventListener('click', function(){ suivant(Number(s.dataset.s)); });
+  };
+  f.cfgCharger = cfg.charger;
+  return f;
+}
+
 /* ===================== STATE ===================== */
 
 let images = Array(MAX_IMAGES).fill(null);
@@ -1266,7 +1670,7 @@ function renderStyleGrid(){
       <p class="s-title"><span class="dot"></span>${s.emoji} ${s.title}</p>
       <p class="s-short">${s.short}</p>
     `;
-    card.addEventListener('click', ()=>{ selectedStyle = s.id; renderStyleGrid(); validateForm(); });
+    card.addEventListener('click', ()=>{ selectedStyle = s.id; renderStyleGrid(); vlogStory.rendrePanneau(); validateForm(); });
     grid.appendChild(card);
   });
 }
@@ -1277,7 +1681,7 @@ function validateForm(){
   const hasImage = images.some(i=>i!==null);
   const hasContext = document.getElementById('contextInput').value.trim().length > 0;
   const hasKey = !!PRODUCTION_API_KEY;
-  const ok = hasImage && hasContext && selectedStyle && hasKey;
+  const ok = hasImage && hasContext && selectedStyle && hasKey && (selectedStyle!=='vlog' || vlogStory.pret());
   document.getElementById('generateBtn').disabled = !ok;
 }
 
@@ -1334,6 +1738,8 @@ async function runConstruction(contextText, analysis, style, dialogueText){
 Récit et dialogues fournis par l'utilisateur : "${dialogueText || 'non fourni — construis uniquement à partir de l\'image, du contexte et de l\'analyse. Ne pas inventer d\'événements, de souvenirs ou de motivations absents de ces éléments.'}".
 Respecte strictement les faits, les dialogues et le contexte fournis. Tu peux enrichir la façon dont les émotions sont vécues visuellement (attitudes, regards, silences, gestes), mais tu ne dois pas enrichir l'histoire elle-même.
 Le champ "dialogue" doit reprendre fidèlement les répliques fournies par l'utilisateur. Le champ "texte" doit décrire uniquement la réaction émotionnelle physique visible. Construis 4 à 6 répliques qui s'enchaînent naturellement.`
+    : style.id === 'vlog'
+    ? VLOG_ESTHETIQUE + (dialogueText ? `\n\nDialogues fournis, à placer mot pour mot dans le champ "dialogue" : "${dialogueText}"` : '\n\nLaisse "dialogue" en chaîne vide ("") pour tous les plans, sauf réplique écrite dans le contexte.')
     : dialogueText
     ? `L'utilisateur a fourni une amorce de dialogue à intégrer naturellement : "${dialogueText}". Utilise-la pour orienter les dialogues du mode. Remplis le champ "dialogue" quand un personnage parle naturellement ; laisse-le vide pour les plans sans parole.`
     : `Dialogues pour ce mode : si un personnage parle naturellement dans la scène, remplis le champ "dialogue" avec ce qui est dit. Laisse "dialogue" en chaîne vide ("") pour les plans sans parole.`;
@@ -1362,6 +1768,52 @@ Contexte original donné par l'utilisateur : "${contextText}"
 ${momentInstruction} Rappel de la règle absolue : chaque "texte" doit pouvoir être représenté visuellement à l'écran (un plan, un geste, un regard, un détail révélateur), sans jamais nommer une émotion directement. Réponds uniquement selon le schéma JSON demandé.` }];
 
   return callAI(parts, null, STORY_SCHEMA, 1.0);
+}
+
+// Style Vlog : consigne à part, car la « continuité naturelle » des autres styles efface la tension
+const VLOG_STORY_SCHEMA = {
+  type:'OBJECT',
+  properties:{
+    question_ouverte:{ type:'STRING' },
+    doute_ou_obstacle:{ type:'STRING' },
+    reponse_ou_suspense:{ type:'STRING' },
+    titre_interne:{ type:'STRING' },
+    plans:{ type:'ARRAY', items:{ type:'OBJECT', properties:{
+      moment:{ type:'STRING' },
+      texte:{ type:'STRING' },
+      dialogue:{ type:'STRING' },
+      voix_off:{ type:'STRING' },
+      texte_ecran:{ type:'STRING' }
+    }, required:['moment','texte','dialogue','voix_off','texte_ecran'], propertyOrdering:['moment','texte','dialogue','voix_off','texte_ecran'] } }
+  },
+  required:['question_ouverte','doute_ou_obstacle','reponse_ou_suspense','titre_interne','plans'],
+  propertyOrdering:['question_ouverte','doute_ou_obstacle','reponse_ou_suspense','titre_interne','plans']
+};
+
+async function runVlogConstruction(a, serie, reponses, voix){
+  const parts = [{ text: `Tu es scénariste de vlogs courts. Tu écris le storyboard d'un vlog que les gens regardent jusqu'au bout.${vlogBloc('story', null, serie, reponses, voix)}
+
+ANALYSE DES IMAGES (personnages et lieux à garder) :
+${JSON.stringify(a.analysis)}
+
+SCÉNARIO FOURNI :
+"${a.contextText}"
+${a.dialogueText ? `\nDIALOGUES FOURNIS (mot pour mot) :\n"${a.dialogueText}"\n` : ''}
+ORDRE DE TRAVAIL
+1. question_ouverte, doute_ou_obstacle, reponse_ou_suspense : décide-les d'abord. Ils ne seront pas affichés.
+2. plans : 4 à 6 plans qui servent tous cette question.
+
+CHAMPS DE CHAQUE PLAN
+- moment : ACCROCHE (premier plan), TENSION, TOURNANT, puis ${serie && serie.ep < serie.nb-1 ? 'SUSPENSE' : 'FIN'} (dernier plan).
+- texte : une seule action filmable, courte et précise. Les émotions se voient dans les gestes, elles ne sont pas nommées.
+- dialogue : uniquement une réplique fournie, mot pour mot. Sinon "".
+- voix_off : ${voix === 'voix' ? 'la phrase de voix off de ce plan, ou "".' : 'toujours "".'}
+- texte_ecran : ${voix === 'ecran' ? 'le texte affiché pendant ce plan, ou "".' : 'toujours "".'}
+
+RELECTURE AVANT DE RÉPONDRE
+Lis les plans à la suite. Si on dirait une succession d'images, ou si on connaît la fin avant le dernier plan, réécris.
+Réponds uniquement selon le schéma JSON demandé.` }];
+  return callAI(parts, null, VLOG_STORY_SCHEMA, 1.0);
 }
 
 /* ===================== ORCHESTRATION ===================== */
@@ -1446,7 +1898,7 @@ function renderStoryboard(story, styleTitle, analysis){
         <span class="num">${String(idx+1).padStart(2,'0')}</span>
         <span class="lab lab-${knownLabels[p.moment] ? p.moment : 'AUTRE'}">${escapeHtml(knownLabels[p.moment] || p.moment)}</span>
       </div>
-      <div class="plan-body">${bodyHtml}</div>
+      <div class="plan-body">${bodyHtml}${p.voix_off ? `<p class="plan-quote" style="margin-top:10px">🎙️ Voix off : « ${escapeHtml(p.voix_off)} »</p>` : ''}${p.texte_ecran ? `<p class="plan-quote" style="margin-top:10px">💬 À l'écran : « ${escapeHtml(p.texte_ecran)} »</p>` : ''}</div>
     </div>
   `;
   }).join('');
@@ -1471,8 +1923,8 @@ function renderStoryboard(story, styleTitle, analysis){
 
   const plainText = story.plans.map((p,idx)=>{
     const label = knownLabels[p.moment] || p.moment;
-    if(p.dialogue){ return `${label} : « ${p.dialogue} »\n(${p.texte})`; }
-    return `[${label}] Plan ${idx+1}\n${p.texte}`;
+    if(p.dialogue){ return `${label} : « ${p.dialogue} »\n(${p.texte})${vlogMotsDuPlan(p, '\n')}`; }
+    return `[${label}] Plan ${idx+1}\n${p.texte}${vlogMotsDuPlan(p, '\n')}`;
   }).join('\n\n');
 
   document.getElementById('copyBtn').addEventListener('click', async ()=>{
@@ -1514,8 +1966,17 @@ generateBtn.addEventListener('click', async ()=>{
         <p>CONSTRUCTION DE LA STORY : ${style.title.toUpperCase()}…</p>
       </div>`;
 
+    if(style.id === 'vlog'){
+      const base = contextText + (dialogueText ? '\n\nDIALOGUES FOURNIS :\n' + dialogueText : '');
+      const pret = await vlogStory.preparer(base, [{ text: 'ANALYSE DES IMAGES :\n' + JSON.stringify(analysisResult) }]);
+      if(!pret) return;
+      vlogStoryArgs = { contextText, dialogueText, style, analysis: analysisResult };
+      await vlogStoryConstruire();
+      return;
+    }
     const story = await runConstruction(contextText, analysisResult, style, dialogueText);
     lastStoryResult = story;
+    vlogStoryEnvoi = null;
     renderStoryboard(story, style.title, analysisResult);
   }catch(err){
     setError(err.message || String(err), analysisResult);
@@ -1524,6 +1985,58 @@ generateBtn.addEventListener('click', async ()=>{
     validateForm();
   }
 });
+
+/* ===================== MODE VLOG — Story ===================== */
+
+const vlogStory = creerVlogFlow({
+  panneau: ()=> document.getElementById('vlogPanneauStory'),
+  scene: ()=> storyboardContent,
+  actif: ()=> selectedStyle === 'vlog',
+  change: ()=> validateForm(),
+  charger: (label)=> setLoading(label),
+  attendre: ()=>{ phaseTag.textContent = 'À TOI'; generateBtnLabel.textContent = 'Générer la continuité'; validateForm(); }
+});
+let vlogStoryArgs = null;
+let vlogStoryEnvoi = null; // ce qui part vers Réalisateur avec le storyboard affiché
+
+async function vlogStoryConstruire(){
+  const a = vlogStoryArgs, serie = vlogStory.serie;
+  const jeton = vlogStory.jeton;
+  setLoading(serie ? `Création de l'épisode ${serie.ep+1} sur ${serie.nb}…` : 'Construction du vlog…');
+  const joli = !serie && vlogStory.style === 'joli';
+  const story = joli ? await runConstruction(a.contextText, a.analysis, a.style, a.dialogueText) : await runVlogConstruction(a, serie, vlogStory.reponses, vlogStory.voix);
+  if(jeton !== vlogStory.jeton) return;
+  if(serie) vlogStory.resultats[serie.ep] = { story, serie, texte: flattenPlansForRealisateur(story), complet:true };
+  vlogStoryAfficher(story, serie);
+}
+
+function vlogStoryAfficher(story, serie){
+  lastStoryResult = story;
+  analysisResult = vlogStoryArgs.analysis;
+  vlogStoryEnvoi = { serie, serieId: vlogStory.jeton, reponses: vlogStory.reponses, voix: vlogStory.voix, style: serie ? 'raconte' : vlogStory.style };
+  renderStoryboard(story, vlogStoryArgs.style.title, analysisResult);
+  if(!serie) return;
+  const nav = document.createElement('div');
+  storyboardContent.prepend(nav);
+  vlogStory.rendreNav(nav, vlogStoryVoir, vlogStorySuivant);
+}
+
+function vlogStoryVoir(i){
+  const r = vlogStory.resultats[i];
+  vlogStory.ep = i; vlogStory.serie = r.serie;
+  vlogStoryAfficher(r.story, r.serie);
+}
+
+async function vlogStorySuivant(i){
+  vlogStory.allerA(i);
+  try{ await vlogStoryConstruire(); }
+  catch(err){
+    setError(err.message || String(err), vlogStoryArgs.analysis);
+    const nav = document.createElement('div');
+    storyboardContent.prepend(nav);
+    vlogStory.rendreNav(nav, vlogStoryVoir, vlogStorySuivant);
+  }finally{ generateBtnLabel.textContent = 'Générer la continuité'; validateForm(); }
+}
 
 /* ===================== INIT ===================== */
 (function initStory(){
@@ -1563,9 +2076,97 @@ function wireOptionGrid(gridId, setter){
     });
   });
 }
-wireOptionGrid("dureeGrid", function(v){ dureeSelectionnee=v; });
+wireOptionGrid("dureeGrid", function(v){ dureeSelectionnee=v; vlogRealRafraichir(); });
 wireOptionGrid("formatGrid", function(v){ formatSelectionne=v; });
-wireOptionGrid("modeGrid", function(v){ modeSelectionne=v; });
+wireOptionGrid("modeGrid", function(v){ modeSelectionne=v; vlogRealRafraichir(); });
+
+/* ===================== MODE VLOG — Réalisateur ===================== */
+
+var vlogRealOccupe = false;
+var vlogReal = creerVlogFlow({
+  panneau: function(){ return document.getElementById("vlogPanneauReal"); },
+  scene: function(){ return document.getElementById("vlogSceneReal"); },
+  actif: function(){ return modeSelectionne === "Vlog"; },
+  change: function(){ vlogRealRafraichir(); },
+  charger: function(label){
+    vlogRealOccupe = true; vlogRealRafraichir();
+    document.getElementById("vlogSceneReal").innerHTML = "";
+    setStatus(document.getElementById("status"), "");
+    document.getElementById("status").innerHTML = '<span class="spinner"></span> ' + label;
+  },
+  attendre: function(){ vlogRealOccupe = false; vlogRealRafraichir(); setStatus(document.getElementById("status"), ""); }
+});
+
+function vlogDureeTropCourte(){ return modeSelectionne === "Vlog" && Number(dureeSelectionnee) < 15; }
+
+function vlogRealRafraichir(){
+  var vlog = modeSelectionne === "Vlog";
+  document.querySelectorAll("#dureeGrid [data-vlog]").forEach(function(b){ b.classList.toggle("hidden", !vlog); });
+  if(!vlog && Number(dureeSelectionnee) > 15){ document.querySelector('#dureeGrid [data-value="15"]').click(); return; }
+  var court = vlogDureeTropCourte();
+  document.getElementById("vlogAlerteDuree").classList.toggle("hidden", !court);
+  document.getElementById("generateDossierBtn").disabled = vlogRealOccupe || court || (vlog && !vlogReal.pret());
+  vlogReal.rendrePanneau();
+}
+document.getElementById("vlogPasser15Btn").addEventListener("click", function(){ document.querySelector('#dureeGrid [data-value="15"]').click(); });
+
+function vlogRealNav(){
+  document.querySelectorAll(".vlog-nav-real").forEach(function(el){
+    if(modeSelectionne !== "Vlog") el.innerHTML = "";
+    else vlogReal.rendreNav(el, vlogRealVoir, vlogRealSuivant);
+  });
+}
+
+function vlogRealMemoriser(champs){
+  if(modeSelectionne !== "Vlog" || !vlogReal.serie) return;
+  var i = vlogReal.ep;
+  vlogReal.resultats[i] = Object.assign(vlogReal.resultats[i] || { serie: vlogReal.serie }, champs);
+  vlogRealNav();
+}
+
+function vlogRealVoir(i){
+  var r = vlogReal.resultats[i];
+  vlogReal.ep = i; vlogReal.serie = r.serie;
+  lastDossierText = r.texte;
+  document.getElementById("resultOutput").textContent = r.texte;
+  renderDossier(r.texte);
+  document.getElementById("dossierCard").classList.remove("hidden");
+  document.getElementById("dossierView").classList.remove("hidden");
+  document.getElementById("dossierEdit").classList.add("hidden");
+  document.getElementById("validatedBadge").classList.toggle("hidden", !r.prompt);
+  document.getElementById("promptCard").classList.toggle("hidden", !r.prompt);
+  document.getElementById("promptContent").textContent = r.prompt || "";
+  vlogCopieSequences(r.prompt || "");
+  vlogReal.rendrePanneau(); vlogRealNav();
+}
+
+function vlogRealSuivant(i){
+  if(vlogReal.externe){
+    pbGoTo("story");
+    if(vlogStory.resultats[i]) vlogStoryVoir(i); else vlogStorySuivant(i);
+    return;
+  }
+  vlogReal.allerA(i);
+  vlogReal.reprise = true;
+  document.getElementById("generateDossierBtn").click();
+  vlogReal.reprise = false;
+}
+
+// Vlogs de 20 et 30 s : un bouton de copie par séquence
+function vlogCopieSequences(texte){
+  var zone = document.getElementById("vlogCopieSequences");
+  zone.innerHTML = "";
+  var morceaux = texte.split(/^\s*=+\s*S[ÉE]QUENCE\s*\d\s*=+\s*$/im).map(function(t){ return t.trim(); }).filter(Boolean);
+  if(morceaux.length !== 2) return;
+  morceaux.forEach(function(m, i){
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "copy-btn"; b.style.marginLeft = "8px"; b.textContent = "📋 Copier la séquence " + (i+1);
+    b.addEventListener("click", function(){
+      navigator.clipboard.writeText(m).then(function(){ var o = b.textContent; b.textContent = "✅ Copié !"; setTimeout(function(){ b.textContent = o; }, 1500); });
+    });
+    zone.appendChild(b);
+  });
+}
 
 var referenceImages = [null, null, null, null];
 
@@ -1958,6 +2559,11 @@ document.getElementById("generateDossierBtn").addEventListener("click", async fu
   if(!hasPreAnalyzedPlans && !histoire){ setStatus(statusEl,"⚠️ Merci de remplir l'histoire, ou de coller des plans de continuité déjà construits.",true); return; }
   if(referenceImages.filter(function(i){return i!==null;}).length===0){ setStatus(statusEl,"⚠️ Au moins une image de référence est obligatoire.",true); return; }
 
+  var modeVlog = modeSelectionne === "Vlog", reprise = vlogReal.reprise;
+  if(modeVlog && (vlogDureeTropCourte() || !vlogReal.pret())){ vlogRealRafraichir(); return; }
+  if(!modeVlog){ vlogReal.jeton++; vlogReal.serie = null; vlogReal.resultats = []; document.getElementById("vlogSceneReal").innerHTML = ""; }
+  vlogRealOccupe=true;
+
   btn.disabled=true;
   document.getElementById("dossierCard").classList.add("hidden");
   document.getElementById("promptCard").classList.add("hidden");
@@ -1965,7 +2571,7 @@ document.getElementById("generateDossierBtn").addEventListener("click", async fu
   statusEl.innerHTML='<span class="spinner"></span> Le réalisateur analyse les images et construit le dossier...';
 
   var imageEmotionsText = buildImageEmotionsText();
-  var userText="TITRE : "+titre+"\nÉMOTION DOMINANTE : "+(emotion || "(non précisée — déduire depuis les émotions par image si présentes, sinon depuis l'histoire ou les plans fournis)")+"\nDURÉE : "+dureeSelectionnee+" secondes\n"+DUREE_STRUCTURES[dureeSelectionnee]+"\nFORMAT : "+formatSelectionne+"\nMODE : "+modeSelectionne+"\n"+MODE_DESCRIPTIONS[modeSelectionne];
+  var userText="TITRE : "+titre+"\nÉMOTION DOMINANTE : "+(emotion || "(non précisée — déduire depuis les émotions par image si présentes, sinon depuis l'histoire ou les plans fournis)")+"\nDURÉE : "+dureeSelectionnee+" secondes\n"+dureeStructure()+"\nFORMAT : "+formatSelectionne+"\nMODE : "+modeSelectionne+"\n"+MODE_DESCRIPTIONS[modeSelectionne];
 
   if(hasPreAnalyzedPlans){
     userText += "\n\nPLANS / CONTINUITÉ DÉJÀ CONSTRUITS (base de l'histoire, à reprendre dans l'ordre, ne pas réinventer) :\n" + preAnalyzedPlans;
@@ -1985,7 +2591,22 @@ document.getElementById("generateDossierBtn").addEventListener("click", async fu
   var parts=[{text:userText}].concat(buildImageParts());
 
   try{
-    var text = await callAI(parts, hasPreAnalyzed ? (DOSSIER_SYSTEM_INSTRUCTION + DOSSIER_PREANALYZED_ADDENDUM) : DOSSIER_SYSTEM_INSTRUCTION, null, 0.9, 8192);
+    if(modeVlog){
+      // Plans déjà construits et vlog unique : rien à demander. Sinon : questions, puis plan si série.
+      if(!reprise && !vlogReal.externe){
+        if(!hasPreAnalyzedPlans || vlogReal.type==="serie"){
+          document.querySelectorAll(".vlog-nav-real").forEach(function(el){ el.innerHTML=""; });
+          if(!(await vlogReal.preparer(hasPreAnalyzedPlans ? preAnalyzedPlans : histoire, buildImageParts()))) return;
+        } else { vlogReal.jeton++; vlogReal.serie=null; vlogReal.resultats=[]; vlogReal.reponses=""; }
+      }
+      document.querySelectorAll(".vlog-nav-real").forEach(function(el){ el.innerHTML=""; });
+      if(vlogDureeTropCourte()) throw new Error("un vlog demande 15 secondes minimum. Choisis 15, 20 ou 30 secondes.");
+      vlogReal.cfgCharger(vlogReal.serie ? "Création du dossier de l'épisode "+(vlogReal.ep+1)+" sur "+vlogReal.serie.nb+"..." : "Le réalisateur construit le dossier du vlog...");
+      parts[0].text = parts[0].text.replace(/DURÉE : \d+ secondes\n.*\n/, function(){ return "DURÉE : "+dureeSelectionnee+" secondes\n"+dureeStructure()+"\n"; }) + vlogBloc("dossier", dureeSelectionnee, vlogReal.serie, vlogReal.reponses, vlogReal.voix, vlogReal.style);
+    }
+    var jetonVlog = vlogReal.jeton;
+    var text = await callAI(parts, hasPreAnalyzed ? (DOSSIER_SYSTEM_INSTRUCTION + DOSSIER_PREANALYZED_ADDENDUM) : DOSSIER_SYSTEM_INSTRUCTION, null, 0.9, modeVlog ? 16384 : 8192);
+    if(jetonVlog !== vlogReal.jeton) return;
     lastDossierText=text;
     document.getElementById("resultOutput").textContent=text;
     renderDossier(text);
@@ -1995,8 +2616,9 @@ document.getElementById("generateDossierBtn").addEventListener("click", async fu
     document.getElementById("validatedBadge").classList.add("hidden");
     document.getElementById("promptCard").classList.add("hidden");
     setStatus(statusEl,"✅ Dossier généré. Vérifie-le puis valide ou modifie-le.");
-  }catch(err){ setStatus(statusEl,"❌ Erreur : "+err.message,true); }
-  finally{ btn.disabled=false; }
+    if(modeVlog) vlogRealMemoriser({ texte:text, prompt:"", complet:false }); else vlogRealNav();
+  }catch(err){ setStatus(statusEl,"❌ Erreur : "+err.message,true); if(modeVlog && !vlogReal.externe) vlogRealNav(); }
+  finally{ vlogRealOccupe=false; vlogRealRafraichir(); }
 });
 
 function renderDossier(text){
@@ -2035,6 +2657,7 @@ document.getElementById("saveEditBtn").addEventListener("click",function(){
   lastDossierText=document.getElementById("dossierTextarea").value;
   document.getElementById("resultOutput").textContent=lastDossierText;
   renderDossier(lastDossierText);
+  vlogRealMemoriser({ texte:lastDossierText });
   document.getElementById("dossierEdit").classList.add("hidden");
   document.getElementById("dossierView").classList.remove("hidden");
   document.getElementById("validatedBadge").classList.add("hidden");
@@ -2048,13 +2671,19 @@ document.getElementById("generatePromptBtn").addEventListener("click", async fun
   var promptContent=document.getElementById("promptContent");
   if(!PRODUCTION_API_KEY){setStatus(statusEl,"⚠️ Clé API manquante.",true);return;}
   if(!lastDossierText){setStatus(statusEl,"⚠️ Génère et valide le dossier avant de continuer.",true);return;}
+  if(vlogDureeTropCourte()){setStatus(statusEl,"⚠️ Un vlog demande 15 secondes minimum. Choisis 15, 20 ou 30 secondes plus haut.",true);return;}
+  var modeVlog = modeSelectionne==="Vlog", epVlog = vlogReal.ep, jetonVlog = vlogReal.jeton;
   btn.disabled=true; promptOutput.classList.add("hidden");
   setStatus(statusEl,""); statusEl.innerHTML='<span class="spinner"></span> Génération du prompt Seedance...';
-  var userText="DOSSIER VALIDÉ :\n\n"+lastDossierText+"\n\nDURÉE : "+dureeSelectionnee+"s\n"+DUREE_STRUCTURES[dureeSelectionnee]+"\nFORMAT : "+formatSelectionne+"\nMODE SÉLECTIONNÉ : "+modeSelectionne+"\n\nRAPPEL — RÈGLES STRICTES DU MODE "+modeSelectionne+" (à appliquer impérativement, ignore les autres modes décrits dans tes instructions) :\n"+MODE_DESCRIPTIONS[modeSelectionne];
+  var userText="DOSSIER VALIDÉ :\n\n"+lastDossierText+"\n\nDURÉE : "+dureeSelectionnee+"s\n"+dureeStructure()+"\nFORMAT : "+formatSelectionne+"\nMODE SÉLECTIONNÉ : "+modeSelectionne+"\n\nRAPPEL — RÈGLES STRICTES DU MODE "+modeSelectionne+" (à appliquer impérativement, ignore les autres modes décrits dans tes instructions) :\n"+MODE_DESCRIPTIONS[modeSelectionne];
   var parts=[{text:userText}].concat(buildImageParts());
+  if(modeVlog) parts[0].text += vlogBloc("prompt", dureeSelectionnee, vlogReal.serie, vlogReal.reponses, vlogReal.voix, vlogReal.style);
   try{
-    var text = await callAI(parts, PROMPT_SYSTEM_INSTRUCTION, null, 0.9, 4096);
+    var text = await callAI(parts, PROMPT_SYSTEM_INSTRUCTION, null, 0.9, modeVlog ? 16384 : 4096);
+    if(modeVlog && (jetonVlog !== vlogReal.jeton || epVlog !== vlogReal.ep)) return;
     promptContent.textContent=text;
+    vlogCopieSequences(modeVlog ? text : "");
+    if(modeVlog) vlogRealMemoriser({ prompt:text, complet:true });
     promptOutput.classList.remove("hidden");
     document.getElementById("continuityZone").classList.remove("hidden");
     setStatus(statusEl,"✅ Prompt Seedance généré avec succès.");
@@ -2117,10 +2746,15 @@ function pbGoTo(screenName){
   window.scrollTo(0, 0);
 }
 
+function vlogMotsDuPlan(p, sep){
+  return (p.voix_off ? sep + 'VOIX OFF : « ' + p.voix_off + ' »' : '') + (p.texte_ecran ? sep + "TEXTE À L'ÉCRAN : « " + p.texte_ecran + ' »' : '');
+}
+
 function flattenPlansForRealisateur(story){
   var knownLabels = { AVANT:'AVANT', PENDANT:'PENDANT', APRES:'APRÈS' };
   var counters = {};
   return story.plans.map(function(p){
+    if(p.texte_ecran !== undefined) return '[' + p.moment + '] ' + p.texte + (p.dialogue ? ' — Dialogue : « ' + p.dialogue + ' »' : '') + vlogMotsDuPlan(p, '\n');
     var lab = knownLabels[p.moment] || p.moment; // nom du personnage en mode Storytelling
     var key = lab in knownLabels ? lab : 'DIALOGUE';
     counters[key] = (counters[key] || 0) + 1;
@@ -2176,10 +2810,39 @@ function sendToRealisateur(){
     }
   }
 
-  // 6. Bascule vers l'écran Réalisateur
+  // 6. Vlog : le mode, l'épisode et les précisions suivent
+  if(vlogStoryEnvoi){
+    if(vlogReal.serieId !== vlogStoryEnvoi.serieId || !vlogReal.externe) vlogReal.resultats = [];
+    vlogReal.jeton++;
+    vlogReal.externe = true;
+    vlogReal.serieId = vlogStoryEnvoi.serieId;
+    vlogReal.reponses = vlogStoryEnvoi.reponses;
+    vlogReal.voix = vlogStoryEnvoi.voix;
+    vlogReal.style = vlogStoryEnvoi.style;
+    vlogReal.serie = vlogStoryEnvoi.serie;
+    vlogReal.ep = vlogReal.serie ? vlogReal.serie.ep : 0;
+    if(vlogReal.serie) document.getElementById('titre').value += ' — Épisode ' + (vlogReal.ep+1) + ' : ' + vlogReal.serie.titre;
+    document.querySelector('#modeGrid [data-value="Vlog"]').click();
+  } else {
+    vlogReal.jeton++; vlogReal.externe = false; vlogReal.serie = null; vlogReal.resultats = [];
+    vlogRealRafraichir();
+  }
+  document.getElementById('vlogSceneReal').innerHTML = '';
+  document.querySelectorAll('.vlog-nav-real').forEach(function(el){ el.innerHTML = ''; });
+
+  // 7. Bascule vers l'écran Réalisateur
   pbGoTo('realisateur');
   setStatus(document.getElementById('status'), '📥 Dossier pré-rempli depuis Studio Story — vérifie les champs puis génère le dossier de réalisation.', false);
 }
+
+// Plans vidés à la main : le vlog n'est plus celui de Studio Story
+document.getElementById('preAnalyzedPlans').addEventListener('input', function(e){
+  if(vlogReal.externe && !e.target.value.trim()){
+    vlogReal.externe = false; vlogReal.serie = null; vlogReal.resultats = []; vlogReal.reponses = '';
+    vlogRealNav(); vlogRealRafraichir();
+  }
+});
+vlogRealRafraichir();
 
 document.getElementById('pbStepStory').addEventListener('click', function(){ pbGoTo('story'); validateForm(); });
 document.getElementById('pbStepRealisateur').addEventListener('click', function(){ pbGoTo('realisateur'); });
