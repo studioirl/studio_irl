@@ -40,11 +40,10 @@ body { min-height: 100vh; }
 .splash-badge svg { width: 12px; height: 12px; fill: var(--amber); }
 .api-section { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 440px; margin: 0 auto 32px; }
 .api-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3em; color: var(--text3); text-align: left; }
-.engine-selector { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-bottom: 16px; }
+.engine-selector { display: grid; grid-template-columns: repeat(2,1fr); gap: 10px; margin-bottom: 16px; }
 .engine-btn { padding: 16px 10px; border: 1px solid var(--border2); border-radius: 14px; background: rgba(255,255,255,0.03); cursor: pointer; font-family: 'Inter',sans-serif; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text3); transition: all 0.2s; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .engine-btn:hover { border-color: var(--border2); color: var(--text2); }
 .engine-btn small { font-size: 8px; opacity: 0.6; font-weight: 500; }
-.engine-btn.active-vertex { background: #111; border-color: rgba(245,158,11,0.5); color: var(--amber); }
 .engine-btn.active-aistudio { background: linear-gradient(135deg,rgba(245,158,11,0.2),rgba(217,119,6,0.15)); border-color: rgba(245,158,11,0.6); color: var(--amber); }
 .engine-btn.active-kie { background: linear-gradient(135deg,rgba(139,92,246,0.15),rgba(67,56,202,0.15)); border-color: rgba(139,92,246,0.5); color: #a78bfa; }
 .api-input { width: 100%; background: rgba(255,255,255,0.04); border: 1px solid var(--border2); border-radius: 16px; padding: 16px 20px; font-size: 13px; font-family: monospace; color: var(--text); outline: none; transition: all 0.2s; }
@@ -344,10 +343,6 @@ img { max-width: 100%; }
         🔶 Google AI Studio
         <small>Clé AIza...</small>
       </button>
-      <button class="engine-btn" id="btn-vertex" onclick="selectEngine('vertex')">
-        🔷 Vertex AI
-        <small>Clé AQ...</small>
-      </button>
     </div>
     <p class="api-label" id="keyLabel">Clé API kie.ai</p>
     <input type="password" id="apiKeyInput" class="api-input" placeholder="Colle ta cle kie.ai ici..." autocomplete="off">
@@ -503,11 +498,10 @@ async function saveResultBlob(dataUrl) {
 // ==================== ENGINE SELECTOR ====================
 function selectEngine(engine) {
   selectedEngine = engine;
-  document.getElementById('btn-vertex').className = 'engine-btn' + (engine === 'vertex' ? ' active-vertex' : '');
   document.getElementById('btn-aistudio').className = 'engine-btn' + (engine === 'aistudio' ? ' active-aistudio' : '');
   document.getElementById('btn-kie').className = 'engine-btn' + (engine === 'kie' ? ' active-kie' : '');
-  document.getElementById('keyLabel').textContent = engine === 'vertex' ? 'Cle API Vertex AI Express Mode' : engine === 'aistudio' ? 'Cle API Google AI Studio' : 'Cle API kie.ai';
-  document.getElementById('apiKeyInput').placeholder = engine === 'vertex' ? 'AQ...' : engine === 'aistudio' ? 'AIza...' : 'Colle ta cle kie.ai ici...';
+  document.getElementById('keyLabel').textContent = engine === 'aistudio' ? 'Cle API Google AI Studio' : 'Cle API kie.ai';
+  document.getElementById('apiKeyInput').placeholder = engine === 'aistudio' ? 'AIza...' : 'Colle ta cle kie.ai ici...';
 }
 
 // ==================== SPLASH ====================
@@ -519,9 +513,6 @@ function enterApp() {
     err.style.display = 'block';
     return;
   }
-  if (selectedEngine === 'vertex' && !k.startsWith('AQ')) {
-    if (!confirm('Cette cle ne commence pas par "AQ". Les cles Vertex AI Express Mode commencent par AQ. Continuer quand meme ?')) return;
-  }
   API_KEY = k;
   err.style.display = 'none';
   document.getElementById('splash').style.display = 'none';
@@ -529,7 +520,7 @@ function enterApp() {
   paintEngineBadge();
   render();
 }
-function engineName() { return selectedEngine === 'kie' ? 'kie.ai' : selectedEngine === 'aistudio' ? 'Google AI Studio' : 'Vertex AI'; }
+function engineName() { return selectedEngine === 'aistudio' ? 'Google AI Studio' : 'kie.ai'; }
 function paintEngineBadge() {
   document.getElementById('engineBadgeText').textContent = selectedEngine === 'kie' ? 'kie.ai \u2022 Nano Banana Pro' : engineName() + ' \u2022 gemini-3.1-flash-image';
 }
@@ -674,7 +665,7 @@ function renderProcessing() {
 }
 
 function renderResult() {
-  var engineLabel = resultEngine === 'kie' ? 'Studio Popotin \u00b7 kie.ai Nano Banana' : resultEngine === 'aistudio' ? 'Studio Popotin \u00b7 Google AI Studio Gemini' : 'Studio Popotin \u00b7 Vertex AI Gemini';
+  var engineLabel = resultEngine === 'kie' ? 'Studio Popotin \u00b7 kie.ai Nano Banana' : 'Studio Popotin \u00b7 Google AI Studio Gemini';
   return '<div class="result-wrap"><div class="result-header"><h2 class="result-title">Rendu Finalise</h2>' +
     '<button class="new-project-btn" onclick="reset()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3"/></svg>Nouveau Projet</button></div>' +
     '<div class="result-grid">' +
@@ -793,7 +784,7 @@ async function handleProcess() {
   if (!avatarImage) return;
   goStep('PROCESSING');
   try {
-    var imgDataUrl = selectedEngine === 'kie' ? await callKieAPI() : await callVertexAPI();
+    var imgDataUrl = selectedEngine === 'kie' ? await callKieAPI() : await callAIStudioAPI();
     // Save to IndexedDB as blob
     await saveResultBlob(imgDataUrl);
     resultImage = imgDataUrl;
@@ -806,8 +797,8 @@ async function handleProcess() {
   }
 }
 
-// ==================== VERTEX AI ====================
-async function callVertexAPI() {
+// ==================== GOOGLE AI STUDIO ====================
+async function callAIStudioAPI() {
   var angleInfo = CAMERA_ANGLES.find(function(a) { return a.id === selectedAngle; });
   var styleInfo = MORPH_STYLES.find(function(s) { return s.id === selectedStyle; });
   var dimpleCtx = preserveDimples ? 'DIMPLE PRESERVATION ON: Identify facial dimples and lock them exactly.' : '';
@@ -833,7 +824,7 @@ async function callVertexAPI() {
   parts.push({ text: SYSTEM_PROMPT + '\n\n' + taskInstr });
 
   var apiAR = aspectRatio === '4:5' ? '3:4' : aspectRatio;
-  var endpoint = (selectedEngine === 'aistudio' ? 'https://generativelanguage.googleapis.com/v1beta/models/' : 'https://aiplatform.googleapis.com/v1/publishers/google/models/') + MODEL + ':generateContent?key=' + encodeURIComponent(API_KEY);
+  var endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' + MODEL + ':generateContent?key=' + encodeURIComponent(API_KEY);
   var body = {
     contents: [{ role: 'user', parts: parts }],
     generationConfig: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: apiAR } }
@@ -850,10 +841,10 @@ async function callVertexAPI() {
       try { data = await res.json(); } catch(_) {}
       if (!res.ok) {
         var msg = (data && data.error && data.error.message) || ('Erreur HTTP ' + res.status);
-        if (res.status === 400) throw new Error('ERREUR 400: ' + msg + ' — Activez la Vertex AI API sur console.cloud.google.com');
+        if (res.status === 400) throw new Error('ERREUR 400: ' + msg + '');
         if (res.status === 401 || (selectedEngine === 'aistudio' && res.status === 400 && /api key/i.test(msg))) throw new Error('Cle API invalide. Verifiez votre cle ' + engineName() + '.');
-        if (res.status === 403) throw new Error('ERREUR 403: Acces refuse. Activez la Vertex AI API et verifiez les restrictions de votre cle.');
-        if (res.status === 404) throw new Error('ERREUR 404: Modele introuvable. Activez la Vertex AI API sur votre projet.');
+        if (res.status === 403) throw new Error('ERREUR 403: Acces refuse. Verifiez votre cle Google AI Studio et ses restrictions.');
+        if (res.status === 404) throw new Error('ERREUR 404: Modele introuvable.');
         if (res.status === 429) throw new Error('429 RESOURCE_EXHAUSTED: ' + msg);
         throw new Error('Erreur ' + res.status + ': ' + msg);
       }
@@ -866,20 +857,20 @@ async function callVertexAPI() {
       }
       var why = candidate.finishReason || 'inconnue';
       var said = cparts.filter(function(p) { return p.text; }).map(function(p) { return p.text; }).join(' ').replace(/[<>&]/g, ' ').trim();
-      throw new Error('Image non trouvee dans la reponse Vertex (raison : ' + why + ')' + (said ? ' - reponse du modele : ' + said.slice(0, 300) : '') + '.');
+      throw new Error('Image non trouvee dans la reponse Google AI Studio (raison : ' + why + ')' + (said ? ' - reponse du modele : ' + said.slice(0, 300) : '') + '.');
     } catch(err) {
       lastErr = err;
       var emsg = String(err.message || '').toLowerCase();
       var retryable = emsg.indexOf('429') !== -1 || emsg.indexOf('resource_exhausted') !== -1 || emsg.indexOf('502') !== -1 || emsg.indexOf('503') !== -1 || emsg.indexOf('504') !== -1 || emsg.indexOf('overloaded') !== -1;
       if (retryable && attempt < waitTimes.length) {
-        updateProcMsg('Vertex sature. Attente ' + Math.round(waitTimes[attempt] / 1000) + 's...');
+        updateProcMsg('Google AI Studio sature. Attente ' + Math.round(waitTimes[attempt] / 1000) + 's...');
         await sleep(waitTimes[attempt]);
         continue;
       }
       throw err;
     }
   }
-  throw lastErr || new Error('La generation Vertex a echoue apres plusieurs tentatives.');
+  throw lastErr || new Error('La generation a echoue apres plusieurs tentatives.');
 }
 
 // ==================== KIE.AI ====================
@@ -995,9 +986,9 @@ if ('serviceWorker' in navigator) {
     if (!h || !h.key) return;
     sessionStorage.removeItem('sb_handoff');
     var data = await idbGet('from_body');
-    if (data) { try { bodyImgs = JSON.parse(data); } catch(_) {} }
+    if (data && !h.noImgs) { try { bodyImgs = JSON.parse(data); } catch(_) {} }
     API_KEY = h.key;
-    selectedEngine = h.engine || 'kie';
+    selectedEngine = h.engine === 'aistudio' ? 'aistudio' : 'kie';
     selectEngine(selectedEngine);
     document.getElementById('splash').style.display = 'none';
     document.getElementById('app').classList.add('visible');
