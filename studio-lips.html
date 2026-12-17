@@ -416,6 +416,7 @@ function countSpeakers(text) {
 /* =========================================================
    GEMINI API (clé gratuite Google AI Studio)
    ========================================================= */
+const APP_VERSION = 'version du 17/12';
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 const TTS_MODEL = 'gemini-3.8-flash-tts';
 const TEXT_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest'];
@@ -483,10 +484,33 @@ async function textCall(body, apiKey) {
   throw lastErr;
 }
 
-async function analyzeVoice(base64Data, mimeType, pitchInfo, apiKey) {
-  const pitchLine = pitchInfo
-    ? `MESURE TECHNIQUE (fiable, faite sur l'enregistrement) : hauteur médiane ${pitchInfo.hz} Hz (note ${pitchInfo.note}), plage habituelle ${pitchInfo.lowHz}–${pitchInfo.highHz} Hz. Sers-t'en pour le genre et la tessiture.`
-    : '';
+// Voix prédéfinies de Google classées par genre (pour la voix de secours)
+const FEMALE_VOICES = ['Zephyr', 'Kore', 'Leda', 'Aoede', 'Callirrhoe', 'Autonoe', 'Despina', 'Erinome', 'Laomedeia', 'Achernar', 'Gacrux', 'Pulcherrima', 'Vindemiatrix', 'Sulafat'];
+const MALE_VOICES = Object.keys(PREBUILT_VOICES).filter(v => !FEMALE_VOICES.includes(v));
+
+// Le genre se décide d'abord sur la hauteur mesurée (une voix de femme parle en général au-dessus de 165 Hz, un homme en dessous de 150 Hz)
+function genderFromPitch(pitchInfo) {
+  if (!pitchInfo || !pitchInfo.hz) return null;
+  if (pitchInfo.hz >= 168) return 'féminin';
+  if (pitchInfo.hz <= 148) return 'masculin';
+  return null;
+}
+// Tessiture jugée par rapport au genre (213 Hz = médium pour une femme, pas « grave »)
+function pitchLabelFor(hz, gender) {
+  if (!hz) return null;
+  if (gender === 'masculin') return hz < 105 ? 'grave' : hz > 150 ? 'aiguë' : 'médium';
+  return hz < 180 ? 'grave' : hz > 235 ? 'aiguë' : 'médium';
+}
+
+async function analyzeVoice(base64Data, mimeType, pitchInfo, apiKey, forcedGender) {
+  const fixedGender = forcedGender || genderFromPitch(pitchInfo);
+  const fixedPitch = pitchInfo && fixedGender ? pitchLabelFor(pitchInfo.hz, fixedGender) : null;
+  const who = fixedGender === 'masculin' ? "d'un HOMME" : "d'une FEMME";
+  const pitchLine = (pitchInfo
+    ? `MESURE TECHNIQUE (fiable, faite sur l'enregistrement) : hauteur médiane ${pitchInfo.hz} Hz (note ${pitchInfo.note}), plage habituelle ${pitchInfo.lowHz}–${pitchInfo.highHz} Hz.`
+    : '') + (fixedGender
+    ? `\nGENRE DÉJÀ DÉTERMINÉ (certain, ne le remets pas en question) : c'est la voix ${who}. Toutes tes descriptions doivent parler ${who}${fixedPitch ? `, à la tessiture ${fixedPitch} pour ${fixedGender === 'masculin' ? 'un homme' : 'une femme'}` : ''}.`
+    : (pitchInfo ? ' Sers-t\'en pour le genre et la tessiture.' : ''));
   const body = {
     contents: [{
       role: 'user',
@@ -527,7 +551,7 @@ Renvoie uniquement du JSON strict.` }
       responseSchema: {
         type: "OBJECT",
         properties: {
-          gender: { type: "STRING", enum: ['féminin', 'masculin'] },
+          gender: { type: "STRING", enum: fixedGender ? [fixedGender] : ['féminin', 'masculin'] },
           cadence: { type: "STRING", enum: ['lente', 'normale', 'rapide'] },
           respiration: { type: "STRING", enum: ['audible', 'profonde', 'légère'] },
           pitch: { type: "STRING", enum: ['grave', 'médium', 'aiguë'] },
@@ -537,7 +561,7 @@ Renvoie uniquement du JSON strict.` }
           accent: { type: "STRING" },
           emotion: { type: "STRING", enum: Object.keys(EMOTION_MAP) },
           maturity: { type: "STRING", enum: ['jeune', 'adulte', 'mature', 'senior'] },
-          voiceName: { type: "STRING", enum: Object.keys(PREBUILT_VOICES) },
+          voiceName: { type: "STRING", enum: fixedGender === 'féminin' ? FEMALE_VOICES : fixedGender === 'masculin' ? MALE_VOICES : Object.keys(PREBUILT_VOICES) },
           voiceDesignPrompt: { type: "STRING" },
           videoVoicePrompt: { type: "STRING" },
           summary: { type: "STRING" }
@@ -549,7 +573,21 @@ Renvoie uniquement du JSON strict.` }
   const data = await textCall(body, apiKey);
   const text = data.candidates?.[0]?.content?.parts?.find(p => p.text)?.text;
   if (!text) throw new Error("Échec de l'analyse vocale (aucune réponse).");
-  return JSON.parse(text);
+  const a = JSON.parse(text);
+  if (fixedGender) {
+    a.gender = fixedGender;
+    if (fixedPitch) a.pitch = fixedPitch;
+    const pool = fixedGender === 'féminin' ? FEMALE_VOICES : MALE_VOICES;
+    if (!pool.includes(a.voiceName)) a.voiceName = pool[0];
+    // Sécurité : si le texte parle quand même du mauvais genre, on redemande une fois
+    const wrong = fixedGender === 'féminin' ? /\b(homme|masculin[e]?|garçon)\b/i : /\b(femme|féminin[e]?|fille)\b/i;
+    if (wrong.test(`${a.voiceDesignPrompt} ${a.videoVoicePrompt}`) && !analyzeVoice._retry) {
+      analyzeVoice._retry = true;
+      try { return await analyzeVoice(base64Data, mimeType, pitchInfo, apiKey, fixedGender); }
+      finally { analyzeVoice._retry = false; }
+    }
+  }
+  return a;
 }
 
 // Crée une voix sur mesure à partir d'une description (pas un clonage : une voix "inspirée" de la tienne)
@@ -1239,6 +1277,22 @@ function ModeExtractor({ onFingerprintCreated, initialName, apiKey, onTranscript
     setDesigned(null);
   };
 
+  // Corriger le genre à la main : on refait l'analyse en imposant le bon genre (portrait, description vidéo, voix de secours)
+  const fixGender = async () => {
+    if (!tempAnalysis || !originalAudio) return;
+    const target = tempAnalysis.gender === 'masculin' ? 'féminin' : 'masculin';
+    setIsAnalyzing(true); setError(null); setStage(target === 'féminin' ? "Correction : voix de femme..." : "Correction : voix d'homme...");
+    try {
+      const a = await withTimeout(analyzeVoice(originalAudio.base64, originalAudio.mime, tempAnalysis.pitchInfo, apiKey, target), 120000, "L'analyse prend trop de temps, réessaie.");
+      a.pitchInfo = tempAnalysis.pitchInfo;
+      setTempAnalysis(a);
+      setDescription(a.voiceDesignPrompt || '');
+      setVideoPrompt(cleanVideoPrompt(a.videoVoicePrompt));
+      setDesigned(null);
+    } catch (err) { setError(err.message); }
+    finally { setIsAnalyzing(false); }
+  };
+
   const startRecording = async () => {
     setError(null);
     setTempAnalysis(null);
@@ -1383,6 +1437,7 @@ function ModeExtractor({ onFingerprintCreated, initialName, apiKey, onTranscript
             <div className="p-6 bg-white/[0.02] rounded-3xl border border-white/5">
               <div className="text-[9px] text-gray-500 uppercase font-black mb-2">Identité</div>
               <div className="text-md font-black text-white uppercase italic">{tempAnalysis.gender} • {tempAnalysis.maturity}</div>
+              <button onClick={fixGender} className="mt-2 text-[9px] font-bold text-pink-400 hover:text-white underline underline-offset-2">Pas le bon genre ? Corriger en voix {tempAnalysis.gender === 'masculin' ? 'de femme' : "d'homme"}</button>
             </div>
             <div className="p-6 bg-white/[0.02] rounded-3xl border border-white/5">
               <div className="text-[9px] text-gray-500 uppercase font-black mb-2">Hauteur (ta note)</div>
@@ -2148,6 +2203,7 @@ function App() {
           <button onClick={() => setView('setup')} className="block mx-auto mt-6 text-[10px] text-gray-600 hover:text-gray-400 uppercase font-bold tracking-widest">
             Changer de clé
           </button>
+          <div className="mt-3 text-[9px] text-gray-700 font-bold uppercase tracking-widest">{APP_VERSION}</div>
         </div>
       </div>
     );
@@ -2158,7 +2214,7 @@ function App() {
       <header className="border-b border-white/5 py-3 px-3 sm:px-6 md:px-12 flex gap-2 items-center justify-between sticky top-0 glass z-50" style={{ paddingTop: "calc(0.75rem + env(safe-area-inset-top))" }}>
         <div className="flex items-center gap-3 cursor-pointer" onClick={() => setView('landing')}>
           <div className="w-8 h-8 bg-pink-600 rounded-lg flex items-center justify-center"><i className="fas fa-wave-square text-white text-xs"></i></div>
-          <h1 className="text-lg font-bold tracking-tight hidden sm:block">STUDIO <span className="text-pink-500 italic">LIPS 2.0</span></h1>
+          <h1 className="text-lg font-bold tracking-tight hidden sm:block">STUDIO <span className="text-pink-500 italic">LIPS 2.0</span> <span className="text-[9px] font-bold text-gray-600 align-middle not-italic">{APP_VERSION}</span></h1>
         </div>
         <nav className="flex items-center gap-1 bg-white/5 p-1 rounded-full border border-white/5 min-w-0">
           <button onClick={() => setActiveMode('extract')} className={`px-3 sm:px-5 py-2 rounded-full text-[10px] font-black uppercase tracking-wider sm:tracking-widest whitespace-nowrap transition-all ${activeMode === 'extract' ? 'bg-pink-600 text-white' : 'text-gray-500'}`}>1. Capture</button>
