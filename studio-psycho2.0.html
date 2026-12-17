@@ -3,7 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Studio Psycho</title>
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="psycho2-manifest.webmanifest">
+<link rel="icon" type="image/png" href="psycho2-icon-192.png">
+<link rel="apple-touch-icon" href="psycho2-apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Psycho 2.0">
+<title>Studio Psycho 2.0</title>
 <style>
   :root{
     --black:#000; --white:#fff; --g1:#0e0e0e; --g2:#1c1c1c; --g3:#3a3a3a; --g4:#8a8a8a; --g5:#c9c9c9;
@@ -77,6 +85,45 @@
   .keybox .ok{margin-top:10px; font-size:13px; color:var(--g5)}
   .keybox .warn{margin-top:10px; font-size:14px; color:var(--white); min-height:1em}
 
+  .engines{display:flex; max-width:420px; margin:0 auto 20px}
+  .eng{
+    flex:1; background:var(--black); color:var(--white); border:1px solid var(--white); border-radius:0;
+    padding:10px 8px; font-family:var(--sans); font-size:13px; line-height:1.35; cursor:pointer;
+    transition:background .15s,color .15s;
+  }
+  .eng + .eng{border-left:0}
+  .eng span{display:block; font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--g4)}
+  .eng.on{background:var(--white); color:var(--black)}
+  .eng.on span{color:#555}
+
+  /* clé API repliable */
+  .keypanel{max-width:420px; margin:0 auto; text-align:left}
+  .keypanel summary{
+    list-style:none; cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:10px;
+    padding:12px 14px; border:1px solid var(--g3); color:var(--white); font-size:12px; letter-spacing:.16em; text-transform:uppercase;
+  }
+  .keypanel summary::-webkit-details-marker{display:none}
+  .keypanel summary:hover{border-color:var(--white)}
+  .keypanel .kp-s{margin-left:auto; color:var(--g4); letter-spacing:.06em; text-transform:none; font-size:12px}
+  .keypanel summary::after{
+    content:''; width:7px; height:7px; border-right:1.5px solid var(--white); border-bottom:1.5px solid var(--white);
+    transform:rotate(45deg); margin:-3px 2px 0 4px; transition:transform .15s; flex:none;
+  }
+  .keypanel[open] summary::after{transform:rotate(-135deg); margin-top:3px}
+  .keypanel[open] summary{border-bottom-color:var(--g3)}
+  .keypanel .kp-body{padding:16px 14px 18px; border:1px solid var(--g3); border-top:0}
+  .keypanel .engines{margin-bottom:16px}
+
+  /* en-tête : by Studio IRL */
+  .by{font-size:11px; letter-spacing:.14em; color:var(--g5)}
+  .titlerow{display:flex; align-items:baseline; gap:10px; flex-wrap:wrap}
+  .by-home{margin:0 0 18px}
+
+  /* pied de page */
+  .legal{width:100%; max-width:720px; margin:46px auto 0; padding-top:20px; border-top:1px solid var(--g2)}
+  .legal .copy{margin:0 0 14px; text-align:center; font-size:12px; color:var(--g4)}
+  .legal .lt p{margin:0 0 10px; text-align:left; font-size:12px; line-height:1.6; color:#777}
+
   .go{
     display:block; width:100%; max-width:420px; margin:20px auto 0; padding:16px 18px;
     background:var(--white); color:var(--black); border:1px solid var(--white); border-radius:0;
@@ -94,6 +141,7 @@
   #app header h2{
     margin:0; font-family:var(--serif); font-weight:400; font-size:17px; letter-spacing:.14em; text-transform:uppercase;
   }
+  .etag{margin-top:2px; font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--g4)}
   .hbtns{display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end}
   .ghost{
     appearance:none; background:transparent; color:var(--white); border:1px solid var(--g3);
@@ -142,6 +190,19 @@
   .send:hover:not(:disabled){background:var(--white); color:var(--black)}
   .send:disabled{opacity:.45; cursor:default}
 
+  .mic{
+    appearance:none; background:var(--black); color:var(--white); border:1px solid var(--white); border-radius:0;
+    width:48px; min-height:48px; padding:0; display:flex; align-items:center; justify-content:center; cursor:pointer;
+    transition:background .15s,color .15s;
+  }
+  .mic svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
+  .mic:hover:not(:disabled){background:var(--white); color:var(--black)}
+  .mic.on{background:var(--white); color:var(--black); animation:micpulse 1.2s ease-in-out infinite}
+  .mic:disabled{opacity:.45; cursor:default}
+  @keyframes micpulse{50%{opacity:.55}}
+  #micMsg{max-width:860px; margin:0 auto 8px; font-size:13px; color:var(--g5)}
+  #micMsg:empty{display:none}
+
   #sys{display:none}
 
   @media (max-width:520px){
@@ -150,7 +211,7 @@
   }
 
   @media (prefers-reduced-motion:reduce){
-    .brain .fold,.brain .steam,.brain .bub,.brain .pulse{animation:none}
+    .brain .fold,.brain .steam,.brain .bub,.brain .pulse,.mic.on{animation:none}
     .brain .bub{opacity:.7}
   }
 </style>
@@ -191,26 +252,51 @@
       <circle class="bub b6" cx="96" cy="-2" r="1.8"/>
     </svg>
 
-    <h1>Studio Psycho</h1>
+    <h1 style="margin-bottom:6px">Studio Psycho</h1>
+    <div class="by by-home">by Studio IRL</div>
     <p class="tag">Mon rôle, c’est l’autopsie. Je vais découper tes idées, gratter sous la surface de tes mots et aller chercher ce que tu n’oses pas dire.</p>
     <div class="rule"></div>
 
+    <details class="keypanel" id="keyPanel">
+      <summary><span>Clé API</span><span class="kp-s" id="keyState"></span></summary>
+      <div class="kp-body">
+    <div class="engines" role="group" aria-label="Choix du moteur">
+      <button type="button" class="eng on" data-eng="google">Google AI Studio<span>gratuit</span></button>
+      <button type="button" class="eng" data-eng="kie">kie.ai · Gemini 4 Carbon<span>payant</span></button>
+    </div>
+
     <div class="keybox">
-      <label for="keyInput">Ta clé Google AI Studio (gratuite)</label>
+      <label for="keyInput" id="keyLabel">Ta clé Google AI Studio (gratuite)</label>
       <input id="keyInput" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Colle ta clé ici">
       <div class="ok" id="keyOk" hidden>Une clé est déjà enregistrée sur cet appareil. Tu peux la remplacer ci-dessus.</div>
-      <div class="hint">Pas de clé ? <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Crée-la ici</a> avec ton compte Google. Pas de carte bancaire.</div>
+      <div class="hint" id="keyHint">Pas de clé ? <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Crée-la ici</a> avec ton compte Google. Pas de carte bancaire.</div>
       <div class="warn" id="homeMsg" role="status"></div>
     </div>
 
+      </div>
+    </details>
+
     <button class="go" id="start" type="button">Commençons l’autopsie</button>
   </div>
+
+  <footer class="legal">
+    <p class="copy">© 2026 Studio IRL — Tous droits réservés.</p>
+    <div class="lt">
+      <p>Studio Psycho, son interface, son code, ses textes, ses prompts et son identité visuelle sont la propriété exclusive de Studio IRL. L'accès est réservé aux membres et strictement personnel : toute copie, reproduction, extraction du code, revente, partage d'accès ou redistribution, même partielle, est interdite.</p>
+      <p>Tu es seul(e) responsable des photos que tu importes (tu dois détenir les droits et l'accord des personnes visibles) et de l'usage des contenus générés. Les contenus illégaux, trompeurs ou portant atteinte à autrui sont interdits. Les résultats produits par l'IA peuvent comporter des imperfections et ne sont pas garantis.</p>
+      <p>Tes clés API et tes messages restent sur ton appareil et sont envoyés uniquement aux services que tu choisis (Google, kie.ai) pour générer tes contenus. Studio IRL n'y a pas accès. Ces services appliquent leurs propres conditions.</p>
+      <p>Studio IRL fournit l'outil « en l'état » et ne peut être tenu responsable des interruptions de service, des coûts facturés par ces services tiers ou d'un usage non conforme.</p>
+    </div>
+  </footer>
 </main>
 
 <!-- ============ CHAT ============ -->
 <div id="app" hidden>
   <header>
-    <h2>Studio Psycho</h2>
+    <div>
+      <div class="titlerow"><h2>Studio Psycho</h2><span class="by">by Studio IRL</span></div>
+      <div class="etag" id="engineTag"></div>
+    </div>
     <div class="hbtns">
       <button class="ghost" id="changeKey" type="button">Changer la clé</button>
       <button class="ghost" id="newChat" type="button">Nouvelle conversation</button>
@@ -218,8 +304,12 @@
   </header>
   <div id="chat"></div>
   <div id="composer">
+    <div id="micMsg" role="status"></div>
     <div class="wrap">
-      <textarea id="input" rows="1" placeholder="Écris ton idée brute…"></textarea>
+      <textarea id="input" rows="1" placeholder="Écris ou dicte ton idée brute…"></textarea>
+      <button class="mic" id="mic" type="button" aria-label="Dicter avec la voix" title="Dicter avec la voix" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>
+      </button>
       <button class="send" id="send" type="button">Envoyer</button>
     </div>
   </div>
@@ -362,7 +452,13 @@ Je veux du vrai, du concret et du naturel.</script>
   var MODEL = 'gemini-4-hydrogen';
   var ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models/' + MODEL + ':streamGenerateContent?alt=sse';
   var THINKING = 'low';   // niveaux : low, medium, high, xhigh (défaut Google : high, plus lent)
-  var KEY_STORE = 'studio_psycho_key';
+  var KEY_STORE = 'studio_psycho2_key';            // clé Google AI Studio (comme avant)
+  var KEY_STORE_KIE = 'studio_psycho2_key_kie';    // clé kie.ai
+  var ENGINE_STORE = 'studio_psycho2_engine';
+  var KIE_MODEL = 'gemini-4-carbon';
+  var KIE_ENDPOINT = 'https://api.kie.ai/gemini/v1/models/' + KIE_MODEL + ':streamGenerateContent';
+  var KIE_THINKING = 'low';                       // low, medium, high (défaut de Carbon : medium)
+  var engine = 'google';                          // 'google' ou 'kie'
 
   var SYSTEM = document.getElementById('sys').textContent;
 
@@ -370,6 +466,12 @@ Je veux du vrai, du concret et du naturel.</script>
   var app = document.getElementById('app');
   var keyInput = document.getElementById('keyInput');
   var keyOk = document.getElementById('keyOk');
+  var keyLabel = document.getElementById('keyLabel');
+  var keyHint = document.getElementById('keyHint');
+  var engineTag = document.getElementById('engineTag');
+  var keyPanel = document.getElementById('keyPanel');
+  var keyState = document.getElementById('keyState');
+  var engBtns = document.querySelectorAll('.eng');
   var homeMsg = document.getElementById('homeMsg');
   var startBtn = document.getElementById('start');
   var changeKey = document.getElementById('changeKey');
@@ -378,8 +480,11 @@ Je veux du vrai, du concret et du naturel.</script>
   var input = document.getElementById('input');
   var sendBtn = document.getElementById('send');
   var newChat = document.getElementById('newChat');
+  var mic = document.getElementById('mic');
+  var micMsg = document.getElementById('micMsg');
 
-  var apiKey = '';
+  var apiKey = '';          // clé du moteur choisi
+  var keys = { google: '', kie: '' };
   var history = [];   // [{role:'user'|'model', parts:[{text}]}]
   var busy = false;
 
@@ -443,6 +548,37 @@ Je veux du vrai, du concret et du naturel.</script>
   }
 
   /* ---------- Vues ---------- */
+  var ENGINE_TEXT = {
+    google: {
+      label: 'Ta clé Google AI Studio (gratuite)',
+      hint: 'Pas de clé ? <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Crée-la ici</a> avec ton compte Google. Pas de carte bancaire.',
+      tag: 'Google AI Studio · gratuit',
+      need: 'Colle ta clé Google AI Studio'
+    },
+    kie: {
+      label: 'Ta clé kie.ai',
+      hint: 'Pas de clé ? <a href="https://kie.ai/api-key" target="_blank" rel="noopener">Crée-la sur kie.ai</a>. Payant : chaque message consomme des crédits de ton compte kie.ai.',
+      tag: 'kie.ai · Gemini 4 Carbon',
+      need: 'Colle ta clé kie.ai'
+    }
+  };
+  function updateKeyState(){
+    keyState.textContent = (engine === 'kie' ? 'kie.ai' : 'Google AI Studio') + (apiKey ? ' · clé enregistrée' : ' · clé à ajouter');
+  }
+  function setEngine(e){
+    engine = (e === 'kie') ? 'kie' : 'google';
+    apiKey = keys[engine];
+    lsSet(ENGINE_STORE, engine);
+    Array.prototype.forEach.call(engBtns, function(b){
+      b.classList.toggle('on', b.getAttribute('data-eng') === engine);
+    });
+    keyLabel.textContent = ENGINE_TEXT[engine].label;
+    keyHint.innerHTML = ENGINE_TEXT[engine].hint;
+    engineTag.textContent = ENGINE_TEXT[engine].tag;
+    keyOk.hidden = !apiKey;
+    homeMsg.textContent = '';
+    updateKeyState();
+  }
   function showHome(){
     app.hidden = true; home.hidden = false;
     keyOk.hidden = !apiKey;
@@ -474,10 +610,89 @@ Je veux du vrai, du concret et du naturel.</script>
     busy = b;
     sendBtn.disabled = b;
     input.disabled = b;
+    mic.disabled = b;
+  }
+
+  /* ---------- Dictée vocale ---------- */
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var rec = null, listening = false;
+
+  function setMic(on){
+    listening = on;
+    mic.classList.toggle('on', on);
+    mic.setAttribute('aria-pressed', on ? 'true' : 'false');
+    mic.title = on ? 'Arrêter la dictée' : 'Dicter avec la voix';
+    if(on) micMsg.textContent = 'Je t’écoute… clique de nouveau sur le micro pour arrêter.';
+    else if(micMsg.textContent.indexOf('Je t’écoute') === 0) micMsg.textContent = '';
+  }
+  function stopDictation(){
+    if(rec && listening){ try { rec.stop(); } catch(e){} }
+    setMic(false);
+  }
+  function startDictation(){
+    if(!SR || busy) return;
+    micMsg.textContent = '';
+    var base = input.value;
+    if(base && !/\s$/.test(base)) base += ' ';
+    var finalText = '';
+    rec = new SR();
+    rec.lang = 'fr-FR';
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.onresult = function(e){
+      var interim = '';
+      for(var i = e.resultIndex; i < e.results.length; i++){
+        var tr = e.results[i][0].transcript;
+        if(e.results[i].isFinal){
+          if(finalText && !/\s$/.test(finalText) && !/^\s/.test(tr)) finalText += ' ';
+          finalText += tr;
+        } else {
+          interim += tr;
+        }
+      }
+      var sep = (finalText && interim && !/\s$/.test(finalText) && !/^\s/.test(interim)) ? ' ' : '';
+      input.value = base + finalText + sep + interim;
+      autosize();
+      input.scrollTop = input.scrollHeight;
+    };
+    rec.onerror = function(e){
+      var code = e && e.error;
+      if(code === 'not-allowed' || code === 'service-not-allowed'){
+        micMsg.textContent = 'Le micro est bloqué. Autorise-le dans les réglages de ton navigateur pour ce site.';
+      } else if(code === 'network'){
+        micMsg.textContent = 'La dictée a besoin d’une connexion internet.';
+      } else if(code === 'audio-capture'){
+        micMsg.textContent = 'Je ne trouve pas de micro sur cet appareil.';
+      }
+      setMic(false);
+    };
+    rec.onend = function(){
+      var m = micMsg.textContent;
+      setMic(false);
+      if(m && m.indexOf('Je t’écoute') !== 0) micMsg.textContent = m;
+    };
+    try {
+      rec.start();
+      setMic(true);
+    } catch(err){
+      setMic(false);
+    }
+  }
+  if(SR){
+    mic.hidden = false;
+    mic.addEventListener('click', function(){ if(listening) stopDictation(); else startDictation(); });
   }
 
   function friendlyError(status, apiMsg){
     var m = apiMsg || '';
+    if(engine === 'kie'){
+      if(status === 401) return 'Clé kie.ai refusée. Vérifie ta clé, ou clique sur « Changer la clé ».';
+      if(status === 402) return 'Tu n’as plus assez de crédits sur kie.ai. Recharge ton compte, ou passe sur Google AI Studio (gratuit).';
+      if(status === 404) return 'Le modèle ' + KIE_MODEL + ' n’est pas disponible sur kie.ai pour le moment.';
+      if(status === 429) return 'kie.ai reçoit trop de demandes. Attends un instant et réessaie.';
+      if(status >= 500) return 'kie.ai a un souci passager. Réessaie dans un instant.';
+      return 'Erreur kie.ai ' + status + (m ? ' : ' + m : '');
+    }
     if(status === 400 && /api key/i.test(m)) return 'Clé invalide. Vérifie que tu l’as bien copiée en entier, ou clique sur « Changer la clé ».';
     if(status === 401 || status === 403) return 'Clé refusée par Google. Vérifie ta clé, ou clique sur « Changer la clé ».';
     if(status === 404) return 'Le modèle ' + MODEL + ' n’est pas disponible avec cette clé.';
@@ -522,8 +737,76 @@ Je veux du vrai, du concret et du naturel.</script>
     return res;
   }
 
+  // kie.ai : les instructions sont placées au début du premier message (champ système non documenté)
+  function kieContents(){
+    var c = history.map(function(m){ return { role: m.role, parts: [{ text: m.parts[0].text }] }; });
+    if(c.length && c[0].role === 'user'){
+      c[0].parts[0].text = SYSTEM + '\n\n---\nMessage de l’utilisateur :\n' + c[0].parts[0].text;
+    }
+    return c;
+  }
+  function kieBody(withThinking){
+    var b = { stream: true, contents: kieContents() };
+    if(withThinking){ b.generationConfig = { thinkingConfig: { thinkingLevel: KIE_THINKING } }; }
+    return JSON.stringify(b);
+  }
+  async function callKie(){
+    var withThinking = true;
+    var res = null;
+    for(var attempt = 0; attempt < 5; attempt++){
+      res = await fetch(KIE_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
+        body: kieBody(withThinking)
+      });
+      var code = res.status;
+      var ct = res.headers.get('content-type') || '';
+      if(ct.indexOf('application/json') !== -1){
+        // kie.ai renvoie ses erreurs en HTTP 200 avec {code, msg}
+        var j = null;
+        try { j = await res.clone().json(); } catch(e){}
+        if(j && typeof j.code === 'number' && j.code !== 200 && !j.candidates){
+          if(/thinking/i.test(j.msg || '') && withThinking){ withThinking = false; continue; }
+          if((j.code === 429 || j.code === 503) && attempt < 4){
+            await sleep(2000 * Math.pow(2, Math.min(attempt, 2)));
+            continue;
+          }
+        }
+      } else if((code === 429 || code === 503) && attempt < 4){
+        await sleep(2000 * Math.pow(2, Math.min(attempt, 2)));
+        continue;
+      }
+      break;
+    }
+    return res;
+  }
+  function callModel(){ return engine === 'kie' ? callKie() : callGemini(); }
+
+  // Réponse non diffusée (ou erreur kie.ai en JSON)
+  async function readJsonReply(res){
+    var txt = await res.text();
+    var data = null;
+    try { data = JSON.parse(txt); } catch(e){}
+    var items = Array.isArray(data) ? data : (data ? [data] : []);
+    var acc = '', blocked = '';
+    items.forEach(function(d){
+      if(d && typeof d.code === 'number' && d.code !== 200 && !d.candidates){ throw { status: d.code, msg: d.msg || '' }; }
+      if(d && d.promptFeedback && d.promptFeedback.blockReason) blocked = d.promptFeedback.blockReason;
+      var c = d && d.candidates && d.candidates[0];
+      var parts = c && c.content && c.content.parts ? c.content.parts : [];
+      parts.forEach(function(p){ if(p.thought !== true && typeof p.text === 'string') acc += p.text; });
+    });
+    return { text: acc, blocked: blocked };
+  }
+
   // Lit le flux SSE et appelle onText(texteCumulé) à chaque morceau
   async function readStream(res, onText){
+    var ctype = res.headers.get('content-type') || '';
+    if(ctype.indexOf('text/event-stream') === -1){
+      var r0 = await readJsonReply(res);
+      if(r0.text) onText(r0.text);
+      return r0;
+    }
     var reader = res.body.getReader();
     var dec = new TextDecoder('utf-8');
     var buf = '', acc = '', blocked = '';
@@ -540,6 +823,7 @@ Je veux du vrai, du concret et du naturel.</script>
           var js = line.slice(5).trim();
           if(!js || js === '[DONE]') return;
           var d; try { d = JSON.parse(js); } catch(e){ return; }
+          if(typeof d.code === 'number' && d.code !== 200 && !d.candidates){ throw { status: d.code, msg: d.msg || '' }; }
           if(d.promptFeedback && d.promptFeedback.blockReason) blocked = d.promptFeedback.blockReason;
           var c = d.candidates && d.candidates[0];
           if(c && c.finishReason && c.finishReason !== 'STOP' && c.finishReason !== 'MAX_TOKENS') blocked = blocked || c.finishReason;
@@ -556,9 +840,10 @@ Je veux du vrai, du concret et du naturel.</script>
 
   async function send(){
     if(busy) return;
+    stopDictation();
     var text = input.value.trim();
     if(!text) return;
-    if(!apiKey){ showHome(); homeMsg.textContent = 'Colle ta clé Google AI Studio pour continuer.'; return; }
+    if(!apiKey){ showHome(); homeMsg.textContent = ENGINE_TEXT[engine].need + ' pour continuer.'; return; }
 
     addMsg('user', esc(text));
     input.value = ''; autosize();
@@ -567,7 +852,7 @@ Je veux du vrai, du concret et du naturel.</script>
     var pending = addMsg('bot', '<span class="typing">Psycho écrit…</span>');
 
     try{
-      var res = await callGemini();
+      var res = await callModel();
       if(!res.ok){
         var data = null;
         try { data = await res.json(); } catch(e){}
@@ -590,7 +875,7 @@ Je veux du vrai, du concret et du naturel.</script>
       pending.className = 'msg err';
       if(e && e.raw){ pending.textContent = e.msg; }
       else if(e && typeof e.status === 'number'){ pending.textContent = friendlyError(e.status, e.msg); }
-      else { pending.textContent = 'Impossible de joindre Google. Vérifie ta connexion et réessaie.'; }
+      else { pending.textContent = 'Impossible de joindre ' + (engine === 'kie' ? 'kie.ai' : 'Google') + '. Vérifie ta connexion et réessaie.'; }
     }finally{
       setBusy(false);
       scrollDown();
@@ -606,20 +891,36 @@ Je veux du vrai, du concret et du naturel.</script>
   /* ---------- Événements ---------- */
   function start(){
     var k = keyInput.value.trim();
-    if(k){ apiKey = k; lsSet(KEY_STORE, k); keyInput.value = ''; }
+    if(k){
+      keys[engine] = k; apiKey = k;
+      lsSet(engine === 'kie' ? KEY_STORE_KIE : KEY_STORE, k);
+      keyInput.value = '';
+      updateKeyState();
+    }
     if(!apiKey){
-      homeMsg.textContent = 'Colle ta clé Google AI Studio pour commencer.';
+      keyPanel.open = true;
+      homeMsg.textContent = ENGINE_TEXT[engine].need + ' pour commencer.';
       keyInput.focus();
       return;
     }
     homeMsg.textContent = '';
     showApp();
   }
+  Array.prototype.forEach.call(engBtns, function(b){
+    b.addEventListener('click', function(){
+      if(busy) return;
+      var next = b.getAttribute('data-eng');
+      if(next !== engine){ history = []; showEmpty(); }   // on ne mélange pas deux moteurs dans une même conversation
+      setEngine(next);
+      keyInput.value = '';
+    });
+  });
   startBtn.addEventListener('click', start);
   keyInput.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); start(); } });
-  changeKey.addEventListener('click', function(){ if(!busy) showHome(); });
+  changeKey.addEventListener('click', function(){ if(!busy){ stopDictation(); showHome(); } });
   newChat.addEventListener('click', function(){
     if(busy) return;
+    stopDictation();
     history = []; showEmpty(); input.focus();
   });
   sendBtn.addEventListener('click', send);
@@ -628,7 +929,13 @@ Je veux du vrai, du concret et du naturel.</script>
     if(e.key === 'Enter' && (e.ctrlKey || e.metaKey)){ e.preventDefault(); send(); }
   });
 
-  apiKey = lsGet(KEY_STORE);
+  if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
+    window.addEventListener('load', function(){ navigator.serviceWorker.register('psycho2-sw.js').catch(function(){}); });
+  }
+
+  keys.google = lsGet(KEY_STORE);
+  keys.kie = lsGet(KEY_STORE_KIE);
+  setEngine(lsGet(ENGINE_STORE) === 'kie' ? 'kie' : 'google');
   showHome();
 })();
 </script>
