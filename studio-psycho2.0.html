@@ -690,7 +690,7 @@ Je veux du vrai, du concret et du naturel.</script>
       if(status === 402) return 'Tu n’as plus assez de crédits sur kie.ai. Recharge ton compte, ou passe sur Google AI Studio (gratuit).';
       if(status === 404) return 'Le modèle ' + KIE_MODEL + ' n’est pas disponible sur kie.ai pour le moment.';
       if(status === 429) return 'kie.ai reçoit trop de demandes. Attends un instant et réessaie.';
-      if(status >= 500) return 'kie.ai a un souci passager. Réessaie dans un instant.';
+      if(status >= 500) return 'kie.ai a un souci passager. Réessaie dans un instant.' + (m ? ' (' + m + ')' : '');
       return 'Erreur kie.ai ' + status + (m ? ' : ' + m : '');
     }
     if(status === 400 && /api key/i.test(m)) return 'Clé invalide. Vérifie que tu l’as bien copiée en entier, ou clique sur « Changer la clé ».';
@@ -767,12 +767,12 @@ Je veux du vrai, du concret et du naturel.</script>
         try { j = await res.clone().json(); } catch(e){}
         if(j && typeof j.code === 'number' && j.code !== 200 && !j.candidates){
           if(/thinking/i.test(j.msg || '') && withThinking){ withThinking = false; continue; }
-          if((j.code === 429 || j.code === 503) && attempt < 4){
+          if((j.code === 429 || j.code === 500 || j.code === 502 || j.code === 503 || j.code === 504) && attempt < 3){
             await sleep(2000 * Math.pow(2, Math.min(attempt, 2)));
             continue;
           }
         }
-      } else if((code === 429 || code === 503) && attempt < 4){
+      } else if((code === 429 || code === 500 || code === 502 || code === 503 || code === 504) && attempt < 3){
         await sleep(2000 * Math.pow(2, Math.min(attempt, 2)));
         continue;
       }
@@ -856,7 +856,7 @@ Je veux du vrai, du concret et du naturel.</script>
       if(!res.ok){
         var data = null;
         try { data = await res.json(); } catch(e){}
-        var apiMsg = data && data.error && data.error.message ? data.error.message : '';
+        var apiMsg = data && data.error && data.error.message ? data.error.message : (data && typeof data.msg === 'string' ? data.msg : '');
         throw { status: res.status, msg: apiMsg };
       }
       var out = await readStream(res, function(t){
