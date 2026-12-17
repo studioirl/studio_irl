@@ -1491,7 +1491,7 @@ function buildPrompt(){
   if(motionVideos[1]&&motionVideos[2]){
     parts.push('Create a natural cinematic transition between @Video1 and @Video2. The transition must be smooth, fluid and natural — as if directed by a professional filmmaker.');
   }else if(motionVideos[1]){
-    parts.push('Reference video @Video1 provides the motion. Extract and apply its movement to the character in @Image1. Preserve the character identity while replicating the motion exactly.');
+    parts.push('MOTION ONLY from @Video1: use @Video1 exclusively as a movement reference (body movements, gestures, choreography, timing and camera movement). The person in @Video1 is NOT the character: never copy their face, hair, skin tone, body shape, clothing or accessories. Never copy any object the person in @Video1 holds, carries or uses (phone, glass, cup, bag, microphone or any other item): reproduce only the hand and arm gestures, with empty hands, unless the direction above says the character holds something. Never copy the location, background, set, objects or lighting of @Video1. The character must be exactly the person in @Image1 (same face, hair, skin tone, body and outfit as @Image1). The setting comes only from the direction above'+(dir?'':' or from @Image1')+'. Replicate the motion of @Video1 exactly, performed by the @Image1 character in that setting.');
   }
 
   // Frames de contrôle
@@ -1896,8 +1896,28 @@ var _setEngineKie=setEngine;
 setEngine=function(e){_setEngineKie(e);syncProv();};
 
 /* Mise en ligne d'un fichier via le relais */
+/* Photos : format accepté par Seedance (rapport largeur/hauteur entre 0.4 et 2.5, JPEG/PNG/WebP) */
+function scFixImage(blob){
+  return new Promise(function(res){
+    if(!/^image\//.test(blob.type||''))return res(blob);
+    var u=URL.createObjectURL(blob),im=new Image();
+    im.onload=function(){
+      var w=im.naturalWidth,h=im.naturalHeight,r=w/h,okType=/^image\/(jpeg|png|webp)$/.test(blob.type);
+      if(r>=0.41&&r<=2.45&&okType){URL.revokeObjectURL(u);return res(blob);}
+      var sw=w,sh=h;
+      if(r<0.41)sh=Math.round(w/0.41);else if(r>2.45)sw=Math.round(h*2.45);
+      var c=document.createElement('canvas');c.width=sw;c.height=sh;
+      c.getContext('2d').drawImage(im,(w-sw)/2,(h-sh)/2,sw,sh,0,0,sw,sh);
+      URL.revokeObjectURL(u);
+      c.toBlob(function(b){res(b||blob);},'image/jpeg',0.92);
+    };
+    im.onerror=function(){URL.revokeObjectURL(u);res(blob);};
+    im.src=u;
+  });
+}
 async function sapiUpload(dataUri){
   var blob=await (await fetch(dataUri)).blob();
+  blob=await scFixImage(blob);
   var r=await fetch(SAPI_RELAIS+'/upload',{method:'POST',headers:{'Authorization':'Bearer '+API_KEY,'Content-Type':blob.type||'application/octet-stream'},body:blob});
   var j=await r.json().catch(function(){return {};});
   if(!r.ok||!j.url)throw new Error('Envoi du fichier impossible (relais) : '+(j.error||r.status));
