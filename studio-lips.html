@@ -416,7 +416,7 @@ function countSpeakers(text) {
 /* =========================================================
    GEMINI API (clé gratuite Google AI Studio)
    ========================================================= */
-const APP_VERSION = 'version du 17/12';
+const APP_VERSION = 'version du 17/12 (2)';
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 const TTS_MODEL = 'gemini-3.8-flash-tts';
 const TEXT_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest'];
@@ -439,7 +439,8 @@ async function geminiFetch(path, body, apiKey) {
 async function geminiFetchOnce(path, body, apiKey) {
   let res;
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 90000);
+  const limitMs = path === 'interactions' ? 120000 : 75000;
+  const timer = setTimeout(() => ctrl.abort(), limitMs);
   try {
     res = await fetch(`${GEMINI_BASE}/${path}`, {
     signal: ctrl.signal,
@@ -450,8 +451,9 @@ async function geminiFetchOnce(path, body, apiKey) {
   } catch (netErr) {
     clearTimeout(timer);
     const timedOut = netErr.name === 'AbortError';
-    const err = new Error(timedOut ? "Google ne répond pas (plus de 90 s d'attente)." : "Pas de connexion internet (ou connexion coupée). Vérifie ton réseau et réessaie.");
+    const err = new Error(timedOut ? `Google ne répond pas (plus de ${Math.round(limitMs / 1000)} s d'attente). Il est sans doute surchargé : réessaie dans quelques minutes.` : "Pas de connexion internet (ou connexion coupée). Vérifie ton réseau et réessaie.");
     err.status = 0;
+    err.timeout = timedOut;
     throw err;
   }
   clearTimeout(timer);
@@ -475,11 +477,21 @@ function friendlyError(status, msg) {
 }
 
 // Appel texte, en essayant plusieurs modèles si l'un n'est plus disponible
+// Réflexion « low » : les modèles Gemini 3.x réfléchissent en « medium » par défaut, ce qui peut prendre plus d'une minute.
+// Si Google met trop de temps ou est surchargé, on passe au modèle suivant (plus léger).
 async function textCall(body, apiKey) {
   let lastErr;
   for (const model of TEXT_MODELS) {
-    try { return await geminiFetch(`models/${model}:generateContent`, body, apiKey); }
-    catch (e) { lastErr = e; if (![400, 404, ...BUSY_CODES].includes(e.status)) throw e; }
+    const fast = { ...body, generationConfig: { ...(body.generationConfig || {}), thinkingConfig: { thinkingLevel: 'low' } } };
+    try { return await geminiFetch(`models/${model}:generateContent`, fast, apiKey); }
+    catch (e) {
+      lastErr = e;
+      if (e.status === 400 && /think/i.test(e.message || '')) {
+        try { return await geminiFetch(`models/${model}:generateContent`, body, apiKey); }
+        catch (e2) { lastErr = e2; if (!(e2.timeout || [400, 404, ...BUSY_CODES].includes(e2.status))) throw e2; continue; }
+      }
+      if (!(e.timeout || [400, 404, ...BUSY_CODES].includes(e.status))) throw e;
+    }
   }
   throw lastErr;
 }
@@ -958,7 +970,7 @@ const TTS_FALLBACK_MODEL = 'gemini-3.8-flash-lite-tts';
 async function ttsCall(contentItems, voice, apiKey) {
   try { return await ttsCallModel(TTS_MODEL, contentItems, voice, apiKey); }
   catch (e) {
-    if (!BUSY_CODES.includes(e.status)) throw e;
+    if (!(e.timeout || BUSY_CODES.includes(e.status))) throw e;
     try { return await ttsCallModel(TTS_FALLBACK_MODEL, contentItems, voice, apiKey); }
     catch (e2) { throw e; }
   }
@@ -1268,8 +1280,8 @@ function ModeExtractor({ onFingerprintCreated, initialName, apiKey, onTranscript
     const base64 = await blobToBase64(workBlob);
     setOriginalAudio({ base64, mime: workMime });
     setStage("Analyse de ton timbre par l'IA...");
-    const analysis = await withTimeout(analyzeVoice(base64, workMime, pitchInfo, apiKey), 120000,
-      "L'analyse prend trop de temps (plus de 2 minutes). Google est sans doute surchargé : réessaie dans quelques minutes.");
+    const analysis = await withTimeout(analyzeVoice(base64, workMime, pitchInfo, apiKey), 200000,
+      "L'analyse prend trop de temps (plus de 3 minutes). Google est sans doute surchargé : réessaie dans quelques minutes.");
     analysis.pitchInfo = pitchInfo;
     setTempAnalysis(analysis);
     setDescription(analysis.voiceDesignPrompt || '');
@@ -1283,7 +1295,7 @@ function ModeExtractor({ onFingerprintCreated, initialName, apiKey, onTranscript
     const target = tempAnalysis.gender === 'masculin' ? 'féminin' : 'masculin';
     setIsAnalyzing(true); setError(null); setStage(target === 'féminin' ? "Correction : voix de femme..." : "Correction : voix d'homme...");
     try {
-      const a = await withTimeout(analyzeVoice(originalAudio.base64, originalAudio.mime, tempAnalysis.pitchInfo, apiKey, target), 120000, "L'analyse prend trop de temps, réessaie.");
+      const a = await withTimeout(analyzeVoice(originalAudio.base64, originalAudio.mime, tempAnalysis.pitchInfo, apiKey, target), 200000, "L'analyse prend trop de temps, réessaie.");
       a.pitchInfo = tempAnalysis.pitchInfo;
       setTempAnalysis(a);
       setDescription(a.voiceDesignPrompt || '');
@@ -1327,7 +1339,7 @@ function ModeExtractor({ onFingerprintCreated, initialName, apiKey, onTranscript
       await analyzeBlob(file, file.type || 'audio/mp4');
       if (withText) {
         setStage("Extraction du texte...");
-        try { changeTranscript(await withTimeout(transcribeMedia(file, apiKey), 150000, "la transcription prend trop de temps")); }
+        try { changeTranscript(await withTimeout(transcribeMedia(file, apiKey), 240000, "la transcription prend trop de temps")); }
         catch (tErr) { setTranscriptError(`Texte non extrait : ${tErr.message}. Ta voix, elle, est bien analysée.`); }
       }
     } catch (err) {
@@ -1587,7 +1599,7 @@ function ModeSynthesizer({ footprints, selectedId, onSelectId, persistedText, on
     if (!file) return;
     setIsTranscribing(true); setError(null);
     try {
-      const txt = await withTimeout(transcribeMedia(file, apiKey), 150000, "la transcription prend trop de temps");
+      const txt = await withTimeout(transcribeMedia(file, apiKey), 240000, "la transcription prend trop de temps");
       onTextChange(txt); onPlanChange(null);
       if (countSpeakers(txt) >= 2 && !isDialogue) setMode('dialogue');
     } catch (err) { setError(`Texte non extrait : ${err.message}`); }
