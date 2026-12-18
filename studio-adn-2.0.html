@@ -331,7 +331,10 @@ $('start').onclick = () => show('home');
 $('goCreate').onclick = () => {
   resetChat();
   show('chat');
-  sendUser([{ text: 'MODE : CRÉATION' }], null, true);
+  const first = 'Quel est le prénom de l\'avatar ?';
+  history.push({ role: 'user', parts: [{ text: 'MODE : CRÉATION' }] });
+  history.push({ role: 'model', parts: [{ text: first }] });
+  addModelBubble(first);
 };
 
 /* ═════════ Mode modification ═════════ */
@@ -430,7 +433,7 @@ async function sendUser(parts, display, hidden){
   if(!hidden) addUserBubble(display);
   busy = true; $('send').disabled = true;
   const typing = document.createElement('div');
-  typing.className = 'typing'; typing.textContent = 'Studio ADN analyse…';
+  typing.className = 'typing'; typing.textContent = 'Studio ADN écrit…';
   $('thread').appendChild(typing); scrollEnd();
 
   try{
@@ -449,27 +452,32 @@ async function sendUser(parts, display, hidden){
 }
 
 async function callRelay(){
-  const body = JSON.stringify({
-    studio: STUDIO,
-    model: MODEL,
-    engine: 'aistudio',
-    contents: history
-  });
+  let fast = true; // réflexion réduite pour des réponses rapides
   const waits = [0, 2000, 5000];
-  let last;
-  for(const w of waits){
+  let last, i = 0;
+  while(i < waits.length){
+    const w = waits[i++];
     if(w) await new Promise(r => setTimeout(r, w));
+    const payload = { studio: STUDIO, model: MODEL, engine: 'aistudio', contents: history };
+    if(fast) payload.generationConfig = { thinkingConfig: { thinkingLevel: 'low' } };
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 90000);
     let res;
     try{
       res = await fetch(RELAY_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Api-Key': store.get('adn_key') },
-        body
+        body: JSON.stringify(payload),
+        signal: ctrl.signal
       });
     }catch(e){
-      last = new Error('Connexion impossible. Vérifie ta connexion internet.');
+      clearTimeout(timer);
+      last = new Error(e.name === 'AbortError'
+        ? 'Google met trop de temps à répondre. Réessaie dans un instant.'
+        : 'Connexion impossible. Vérifie ta connexion internet.');
       continue;
     }
+    clearTimeout(timer);
     let data = null;
     try{ data = await res.json(); }catch(e){}
     if(res.ok){
@@ -479,6 +487,8 @@ async function callRelay(){
       last = new Error('Réponse vide. Réessaie.');
       continue;
     }
+    // Si le modèle refuse le réglage de réflexion, on renvoie sans ce réglage
+    if(fast && res.status === 400 && /think/i.test(JSON.stringify(data || ''))){ fast = false; i--; waits[i] = 0; continue; }
     last = new Error(explain(res.status, data));
     if(![429, 500, 502, 503].includes(res.status)) break;
   }
