@@ -913,14 +913,14 @@ function prepareImage(file){
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
-      const max = 1600;
+      const max = 1024;
       let w = img.naturalWidth, h = img.naturalHeight;
       const s = Math.min(1, max / Math.max(w, h));
       w = Math.round(w * s); h = Math.round(h * s);
       const c = document.createElement('canvas');
       c.width = w; c.height = h;
       c.getContext('2d').drawImage(img, 0, 0, w, h);
-      const dataUrl = c.toDataURL('image/jpeg', 0.9);
+      const dataUrl = c.toDataURL('image/jpeg', 0.85);
       resolve({ mime: 'image/jpeg', data: dataUrl.split(',')[1], url: dataUrl });
       URL.revokeObjectURL(url);
     };
@@ -1006,21 +1006,33 @@ async function callRelay(onText){
     const payload = { studio: STUDIO, model: MODEL, engine: 'kie', contents: history };
     if(withThinking) payload.thinkingLevel = 'low';
     let res;
+    // Chien de garde : si kie.ai ne répond pas, on arrête au lieu d'attendre dans le vide
+    const ctrl = new AbortController();
+    let timer = null, partial = '';
+    const arm = ms => { clearTimeout(timer); timer = setTimeout(() => ctrl.abort(), ms); };
+    const timeoutErr = () => new Error(L('kie.ai ne répond pas pour le moment. Touche « Réessayer ».', 'kie.ai is not responding right now. Tap “Try again”.'));
+    arm(90000);
     try{
       res = await fetch(RELAY_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Api-Key': store.get('adn_kie_key') },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
+        signal: ctrl.signal
       });
     }catch(e){
+      clearTimeout(timer);
+      if(e && e.name === 'AbortError') throw timeoutErr();
       last = new Error(L('Connexion impossible. Vérifie ta connexion internet.', 'Cannot connect. Check your internet connection.'));
       await sleep(1500); continue;
     }
     try{
-      const text = await readReply(res, onText);
+      const text = await readReply(res, t => { partial = t; onText(t); }, () => arm(45000));
+      clearTimeout(timer);
       if(text) return text;
       last = new Error(L('Réponse vide. Réessaie.', 'Empty reply. Try again.'));
     }catch(e){
+      clearTimeout(timer);
+      if(e && e.name === 'AbortError'){ if(partial.trim()) return partial.trim(); throw timeoutErr(); }
       const st = e.status || res.status, m = String(e.msg || '');
       if(withThinking && /think/i.test(m)){ withThinking = false; attempt--; continue; }
       last = new Error(explain(st, m));
@@ -1032,7 +1044,8 @@ async function callRelay(onText){
 }
 
 /* Lit la réponse : flux SSE (texte en direct) ou JSON (erreurs kie.ai en HTTP 200) */
-async function readReply(res, onText){
+async function readReply(res, onText, tick){
+  tick = tick || (() => {});
   const ctype = res.headers.get('content-type') || '';
   if(ctype.indexOf('text/event-stream') === -1){
     const txt = await res.text();
@@ -1054,6 +1067,7 @@ async function readReply(res, onText){
   while(true){
     const r = await reader.read();
     if(r.done) break;
+    tick();
     buf += dec.decode(r.value, { stream: true });
     let cut;
     while((cut = buf.search(/\r?\n\r?\n/)) !== -1){
