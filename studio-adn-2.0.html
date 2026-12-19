@@ -227,6 +227,16 @@
   .typing{color:var(--cyan)}
   .composer{background:linear-gradient(rgba(243,247,249,0),var(--bg) 30%)}
   .drop.hud.has::after{opacity:.7}
+
+  /* Dictée vocale */
+  .mic{flex:none;width:48px;height:48px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--cyan);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+  .mic.rec{background:#e5484d;border-color:#e5484d;color:#fff;animation:micpulse 1.2s ease-in-out infinite}
+  @keyframes micpulse{0%,100%{box-shadow:0 0 0 0 rgba(229,72,77,.45)}50%{box-shadow:0 0 0 8px rgba(229,72,77,0)}}
+  .withmic{position:relative}
+  .withmic textarea{padding-right:62px}
+  .withmic .mic{position:absolute;right:8px;bottom:10px;width:42px;height:42px}
+  .nomic .mic{display:none}
+  .withmic.nomic textarea{padding-right:14px}
 </style>
 </head>
 <body>
@@ -333,7 +343,7 @@
     <textarea id="oldPrompt" placeholder="Colle ici le prompt ou l'ADN actuel de ton avatar, si tu l'as."></textarea>
 
     <label>Ce que tu veux modifier</label>
-    <textarea id="changes" placeholder="Ex. : cheveux plus longs, bouclés, châtain foncé."></textarea>
+    <div class="withmic"><textarea id="changes" placeholder="Ex. : cheveux plus longs, bouclés, châtain foncé."></textarea><button class="mic" type="button" data-target="changes" aria-label="Dicter" title="Dicter"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg></button></div>
 
     <div class="err" id="editErr"></div>
     <button class="btn" id="editGo" style="margin-top:8px">Lancer la modification</button>
@@ -344,6 +354,7 @@
     <div class="thread" id="thread"></div>
     <div class="composer">
       <textarea id="input" rows="1" placeholder="Ta réponse…"></textarea>
+      <button class="mic" type="button" data-target="input" aria-label="Dicter" title="Dicter"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg></button>
       <button class="btn send" id="send">Envoyer</button>
     </div>
   </section>
@@ -353,7 +364,7 @@
 // ═══ À REMPLACER par l'adresse de ton relais Cloudflare ═══
 const RELAY_URL = 'https://studio-irl-relais.lamarie69400.workers.dev';
 const STUDIO = 'studio-adn';
-const MODEL = 'gemini-3-8-flash-openai';
+const MODEL = 'gemini-4-carbon-openai';
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -464,6 +475,35 @@ requestAnimationFrame(loop);
   setInterval(() => { v = v >= 100 ? 0 : Math.min(100, v + Math.ceil(Math.random()*7)); el.textContent = v + '%'; }, 380);
 })();
 
+
+/* ═════════ Dictée vocale ═════════ */
+(function(){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR){ document.body.classList.add('nomic'); return; }
+  let rec = null, btn = null, target = null, base = '';
+  function stop(){ if(rec){ try{ rec.stop(); }catch(e){} } }
+  window.stopDictation = stop;
+  document.querySelectorAll('.mic').forEach(b => b.addEventListener('click', () => {
+    if(rec && btn === b){ stop(); return; }
+    stop();
+    btn = b; target = document.getElementById(b.dataset.target);
+    base = target.value ? target.value.replace(/\s*$/, ' ') : '';
+    rec = new SR();
+    rec.lang = 'fr-FR'; rec.continuous = true; rec.interimResults = true;
+    rec.onresult = e => {
+      let txt = '';
+      for(let i = 0; i < e.results.length; i++) txt += e.results[i][0].transcript;
+      target.value = base + txt.trim();
+      target.dispatchEvent(new Event('input'));
+    };
+    rec.onerror = e => {
+      if(e.error === 'not-allowed' || e.error === 'service-not-allowed') alert('Autorise le micro pour ce site dans les réglages de ton navigateur.');
+    };
+    rec.onend = () => { if(btn) btn.classList.remove('rec'); rec = null; btn = null; };
+    try{ rec.start(); b.classList.add('rec'); }catch(e){ rec = null; btn = null; }
+  }));
+})();
+
 /* ═════════ Écrans ═════════ */
 function show(id){
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
@@ -532,6 +572,7 @@ $('file').onchange = async e => {
   e.target.value = '';
 };
 $('editGo').onclick = async () => {
+  if(window.stopDictation) window.stopDictation();
   const changes = $('changes').value.trim();
   if(!photo){ $('editErr').textContent = 'Importe la photo de ton avatar.'; return; }
   if(!changes){ $('editErr').textContent = 'Écris ce que tu veux modifier.'; return; }
@@ -628,6 +669,7 @@ $('input').addEventListener('input', () => {
 function sendFromInput(){
   const v = $('input').value.trim();
   if(!v || busy || blocked) return;
+  if(window.stopDictation) window.stopDictation();
   $('input').value = ''; $('input').style.height = 'auto';
   sendUser(v, { text: v }, false);
 }
@@ -712,8 +754,9 @@ function explain(status, data){
   if(status === 403) return 'Accès refusé par kie.ai. Vérifie ta clé avec le bouton « Clé API ».';
   if(status === 429) return 'Trop de demandes d\'un coup. Attends quelques secondes puis réessaie.';
   if(status === 404) return 'Studio ou modèle introuvable.';
-  if(status >= 500 || status === 455) return 'kie.ai est surchargé. Réessaie dans un instant.';
-  return m || 'Une erreur est survenue.';
+  const detail = m ? ' (détail : ' + m.slice(0, 160) + ')' : ' (code ' + status + ')';
+  if(status >= 500 || status === 455) return 'kie.ai ne répond pas correctement.' + detail;
+  return (m || 'Une erreur est survenue.') + (m ? '' : ' (code ' + status + ')');
 }
 
 /* ═════════ Affichage ═════════ */
