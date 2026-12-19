@@ -31,8 +31,10 @@
   .app{max-width:760px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;padding:0 18px}
   header{display:none;align-items:center;justify-content:space-between;padding:calc(14px + env(safe-area-inset-top)) 0 14px;border-bottom:1px solid var(--line)}
   header.on{display:flex}
-  header h1{font-size:17px;letter-spacing:.18em;margin:0;font-weight:700;text-transform:uppercase;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
-  .hbtns{display:flex;gap:8px}
+  header h1{white-space:nowrap;font-size:17px;letter-spacing:.18em;margin:0;font-weight:700;text-transform:uppercase;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hbtns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  .ghost.icon{padding:7px 10px}
+  @media (max-width:430px){header h1{font-size:14px;letter-spacing:.12em}.ghost{padding:7px 11px;font-size:13px}.ghost.icon{padding:7px 9px}}
   .ghost{background:rgba(255,255,255,.03);border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:7px 14px;font-size:13.5px;cursor:pointer}
   .ghost:hover{border-color:var(--cyan)}
   .btn{
@@ -250,11 +252,26 @@
   .fichelist{display:grid;gap:12px}
   .fitem{display:flex;gap:14px;align-items:flex-start;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px}
   .fitem .ph{width:64px;height:64px;border-radius:10px;background:#e8f2f5 center/cover no-repeat;flex:none;display:flex;align-items:center;justify-content:center;font-size:26px}
+  .fitem .pframe{width:84px;height:106px}
   .fitem .ft{flex:1;min-width:0}
   .fitem b{display:block;font-size:16px}
   .fitem small{color:var(--muted)}
   .fitem .fbtns{margin-top:10px}
   .fitem pre{white-space:pre-wrap;font:12.5px/1.45 ui-monospace,Menlo,monospace;background:#f1f6f8;border-radius:8px;padding:10px;margin:10px 0 0;max-height:260px;overflow:auto}
+.voicelist{display:flex;flex-direction:column;gap:8px}
+  .vrow{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer}
+  .vrow.sel{border-color:var(--cyan);box-shadow:0 0 0 2px rgba(14,159,176,.18)}
+  .vrow .vname{flex:1;font-weight:600;font-size:15px}
+  .vrow .vname small{display:block;font-weight:400;color:var(--muted);font-size:12.5px}
+  .vrow .vg{font-size:12px;color:var(--muted);white-space:nowrap}
+  .vrow button{border:1px solid var(--line);background:#fff;color:var(--cyan);border-radius:999px;padding:5px 11px;font:600 13px inherit;font-family:inherit;cursor:pointer}
+  .vempty{background:#fff;border:1px dashed var(--line);border-radius:12px;padding:14px;color:var(--muted);font-size:14px}
+  .autoread{display:flex;gap:8px;align-items:center;margin-top:14px;font-size:14.5px;color:var(--ink)}
+  .pframe{width:96px;height:120px;border:2px dashed var(--cyan);border-radius:10px;background:#f1f8fa center/cover no-repeat;flex:none;display:flex;align-items:center;justify-content:center;text-align:center;font-size:11px;line-height:1.3;color:var(--muted);padding:6px;cursor:pointer}
+  .pframe.has{border-style:solid;color:transparent}
+  .fichecard .prow{display:flex;gap:14px;align-items:flex-start}
+.speak{display:block;margin-top:10px;border:1px solid var(--line);background:#fff;color:var(--cyan);border-radius:999px;padding:5px 12px;font:600 13px inherit;font-family:inherit;cursor:pointer}
+  .speak:hover{border-color:var(--cyan)}
 </style>
 </head>
 <body>
@@ -263,7 +280,9 @@
     <h1>Studio ADN</h1>
     <div class="hbtns">
       <button class="ghost" id="btnNew">Nouvel avatar</button>
-      <button class="ghost" id="btnKey">Clé API</button>
+      <button class="ghost" id="btnHist">Historique</button>
+      <button class="ghost icon" id="btnVoice" title="Choisir la voix" aria-label="Choisir la voix">🔊</button>
+      <button class="ghost icon" id="btnKey" title="Clé API" aria-label="Clé API">🔑</button>
     </div>
   </header>
 
@@ -344,7 +363,6 @@
         <span class="vtxt"><span class="vcode">Protocole 02</span><b>Modifier un avatar existant</b><span>J'importe la photo de mon avatar et j'écris ce que je veux changer.</span></span>
       </button>
     </div>
-    <button class="fichelink" id="goFiches" hidden>📁 Mes fiches ADN <span id="ficheCount"></span></button>
   </section>
 
   <!-- 4. Formulaire modification -->
@@ -368,12 +386,23 @@
     <button class="btn" id="editGo" style="margin-top:8px">Lancer la modification</button>
   </section>
 
-  <!-- 6. Mes fiches -->
+  <!-- 7. Choix de la voix -->
+  <section class="screen" id="voice">
+    <div class="labtag">Réglage du laboratoire</div>
+    <h2>Choisis ma voix</h2>
+    <p class="sub">Avec quelle voix veux-tu que je te parle ? Touche « Écouter » pour entendre chaque voix, puis choisis celle qui te plaît. Tu pourras la changer à tout moment avec le bouton 🔊 en haut.</p>
+    <div id="voiceList" class="voicelist"></div>
+    <label class="autoread"><input type="checkbox" id="autoRead"> Lire mes réponses automatiquement</label>
+    <button class="btn" id="voiceGo" style="margin-top:14px">Continuer</button>
+    <button class="ghost" id="voiceNone" style="margin-top:10px;align-self:center">Continuer sans voix</button>
+  </section>
+
+  <!-- 6. Historique -->
   <section class="screen" id="fiches">
     <button class="back" id="fichesBack">← Retour</button>
     <div class="labtag">Archives du laboratoire</div>
-    <h2>Mes fiches ADN</h2>
-    <p class="sub">Toutes les fiches d'identité que tu as créées, enregistrées sur cet appareil.</p>
+    <h2>Historique</h2>
+    <p class="sub">C'est ici que tu retrouveras l'historique des différents profils ADN d'avatar que tu vas créer. Tu peux les télécharger en PDF et y ajouter leur photo.</p>
     <div id="ficheList" class="fichelist"></div>
   </section>
 
@@ -542,8 +571,16 @@ function saveFiches(list){
 }
 function refreshFicheLink(){
   const n = loadFiches().length;
-  $('goFiches').hidden = n === 0;
-  $('ficheCount').textContent = n ? '(' + n + ')' : '';
+  $('btnHist').textContent = n ? 'Historique (' + n + ')' : 'Historique';
+}
+const PHOTO_HINT = 'Une fois ton avatar généré dans Studio Labo, mets ici sa photo';
+function photoFrame(f){
+  const fr = document.createElement('div');
+  fr.className = 'pframe' + (f.photo ? ' has' : '');
+  if(f.photo) fr.style.backgroundImage = 'url(' + f.photo + ')'; else fr.textContent = '📷 ' + PHOTO_HINT;
+  fr.title = f.photo ? 'Changer la photo' : PHOTO_HINT;
+  fr.onclick = () => addPhoto(f.id, fr);
+  return fr;
 }
 
 /* Repère le prompt final et en extrait l'ADN */
@@ -581,18 +618,20 @@ function offerFiche(reply){
 
   const card = document.createElement('div');
   card.className = 'fichecard';
-  card.innerHTML = '<h4>🧬 Fiche d\'identité de ' + esc(f.name) + '</h4><p>Ta fiche est enregistrée dans tes archives. Tu peux la télécharger en PDF et y ajouter la photo de ton avatar.</p>';
+  const row = document.createElement('div'); row.className = 'prow';
+  const txt = document.createElement('div');
+  txt.innerHTML = '<h4>🧬 Profil ADN de ' + esc(f.name) + '</h4><p>Sa carte d\'identité est enregistrée dans ton historique. ' + PHOTO_HINT + ' : touche le cadre photo. Tu peux aussi la télécharger en PDF.</p>';
+  row.appendChild(photoFrame(f)); row.appendChild(txt); card.appendChild(row);
   const b = document.createElement('div'); b.className = 'fbtns';
   b.appendChild(btn('Télécharger en PDF', 'main', () => makePdf(f.id)));
-  b.appendChild(btn('Ajouter une photo', '', () => addPhoto(f.id)));
-  b.appendChild(btn('Mes fiches', '', openFiches));
+  b.appendChild(btn('Historique', '', openFiches));
   card.appendChild(b);
   $('thread').appendChild(card); scrollEnd();
 }
 function btn(label, cls, fn){ const x = document.createElement('button'); x.className = 'fbtn ' + cls; x.textContent = label; x.onclick = fn; return x; }
 function esc(t){ const d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
 
-function addPhoto(id){
+function addPhoto(id, frame){
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
   inp.onchange = () => {
     const file = inp.files && inp.files[0]; if(!file) return;
@@ -604,7 +643,10 @@ function addPhoto(id){
       URL.revokeObjectURL(url);
       const list = loadFiches(); const f = list.find(x => x.id === id); if(!f) return;
       f.photo = c.toDataURL('image/jpeg', 0.85);
-      if(saveFiches(list)){ alert('Photo ajoutée à la fiche de ' + f.name + '.'); if($('fiches').classList.contains('on')) renderFiches(); }
+      if(saveFiches(list)){
+        if(frame){ frame.classList.add('has'); frame.textContent = ''; frame.style.backgroundImage = 'url(' + f.photo + ')'; }
+        if($('fiches').classList.contains('on')) renderFiches();
+      }
     };
     img.src = url;
   };
@@ -613,16 +655,15 @@ function addPhoto(id){
 
 function openFiches(){ renderFiches(); show('fiches'); }
 let fichesFrom = 'home';
-$('goFiches').onclick = () => { fichesFrom = 'home'; openFiches(); };
+$('btnHist').onclick = () => { if(!busy) openFiches(); };
 $('fichesBack').onclick = () => show($('thread').children.length ? 'chat' : 'home');
 function renderFiches(){
   const box = $('ficheList'); box.innerHTML = '';
   const list = loadFiches();
-  if(!list.length){ box.innerHTML = '<p class="sub">Aucune fiche pour l\'instant.</p>'; return; }
+  if(!list.length){ box.innerHTML = '<p class="sub">Aucun profil ADN pour l\'instant. Ils apparaîtront ici dès que Studio ADN aura terminé le premier.</p>'; return; }
   list.forEach(f => {
     const it = document.createElement('div'); it.className = 'fitem';
-    const ph = document.createElement('div'); ph.className = 'ph';
-    if(f.photo) ph.style.backgroundImage = 'url(' + f.photo + ')'; else ph.textContent = '🧬';
+    const ph = photoFrame(f);
     const t = document.createElement('div'); t.className = 'ft';
     t.innerHTML = '<b>' + esc(f.name) + '</b><small>' + new Date(f.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) + '</small>';
     const b = document.createElement('div'); b.className = 'fbtns';
@@ -633,9 +674,8 @@ function renderFiches(){
       pre = document.createElement('pre'); pre.textContent = f.prompt; t.appendChild(pre);
     }));
     b.appendChild(btn('Copier', '', (e) => copy(f.prompt, e.target)));
-    b.appendChild(btn('Photo', '', () => addPhoto(f.id)));
     b.appendChild(btn('Supprimer', 'del', () => {
-      if(!confirm('Supprimer la fiche de ' + f.name + ' ?')) return;
+      if(!confirm('Supprimer le profil ADN de ' + f.name + ' ?')) return;
       saveFiches(loadFiches().filter(x => x.id !== f.id)); refreshFicheLink(); renderFiches();
     }));
     t.appendChild(b); it.appendChild(ph); it.appendChild(t); box.appendChild(it);
@@ -669,13 +709,19 @@ async function makePdf(id){
   function header(){
     doc.setFillColor(...teal); doc.rect(0, 0, W, 26, 'F');
     doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(11);
-    doc.text('STUDIO ADN  ·  FICHE D\'IDENTITÉ', M, 16);
+    doc.text('STUDIO ADN  ·  PROFIL ADN', M, 16);
     doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.text('Laboratoire Studio IRL', W - M, 16, { align: 'right' });
   }
   function need(h){ if(y + h > 282){ doc.addPage(); header(); y = 38; } }
   header(); y = 42;
-  const photoW = 58, hasPhoto = !!f.photo;
-  if(hasPhoto){
+  const photoW = 58, hasPhoto = true;
+  if(!f.photo){
+    doc.setDrawColor(...teal); doc.setLineWidth(0.5); doc.setLineDashPattern([2, 1.5], 0);
+    doc.rect(W - M - photoW, y - 4, photoW, 74);
+    doc.setLineDashPattern([], 0);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...muted);
+    doc.text(doc.splitTextToSize('Photo de l\'avatar', photoW - 10), W - M - photoW / 2, y + 33, { align: 'center' });
+  }else{
     try{
       const props = doc.getImageProperties(f.photo);
       const ph = Math.min(78, photoW * props.height / props.width);
@@ -687,7 +733,7 @@ async function makePdf(id){
   doc.setTextColor(...ink); doc.setFont('helvetica', 'bold'); doc.setFontSize(26);
   doc.text(latin(f.name), M, y + 6);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(...muted);
-  doc.text('Fiche créée le ' + latin(new Date(f.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })), M, y + 14);
+  doc.text('Profil créé le ' + latin(new Date(f.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })), M, y + 14);
   y += 26;
   const textW = hasPhoto ? W - 2 * M - photoW - 8 : W - 2 * M;
   function block(title, lines){
@@ -743,7 +789,7 @@ $('enter').onclick = async () => {
   $('enter').disabled = false; $('enter').textContent = 'Commence à construire l\'ADN de ton avatar';
   if(ok === false){ $('keyErr').textContent = 'Cette clé ne fonctionne pas. Vérifie-la sur kie.ai/api-key.'; return; }
   store.set('adn_kie_key', k);
-  show('home');
+  if(!store.get('adn_voice') && window.speechSynthesis) openVoices('home'); else show('home');
 };
 $('apiKey').addEventListener('keydown', e => { if(e.key === 'Enter') $('enter').click(); });
 
@@ -759,13 +805,31 @@ async function checkKey(k){
 }
 
 $('btnKey').onclick = () => { if(!busy) show('key'); };
+$('btnVoice').onclick = () => {
+  const cur = document.querySelector('.screen.on');
+  openVoices(cur && cur.id !== 'voice' ? cur.id : 'home');
+};
+$('voiceGo').onclick = () => {
+  if(store.get('adn_voice') === 'none' || !store.get('adn_voice')){ const v = pickVoice(); store.set('adn_voice', v ? v.voiceURI : 'none'); }
+  store.set('adn_autoread', $('autoRead').checked ? '1' : '0');
+  if(window.speechSynthesis) speechSynthesis.cancel();
+  show(voiceNext);
+};
+$('voiceNone').onclick = () => {
+  store.set('adn_voice', 'none'); store.set('adn_autoread', '0');
+  if(window.speechSynthesis) speechSynthesis.cancel();
+  show(voiceNext);
+};
 $('start').onclick = () => show('key');
 
 /* ═════════ Mode création ═════════ */
 $('goCreate').onclick = () => {
   resetChat();
   show('chat');
-  const first = "Bienvenue dans le laboratoire ! 🧬\n\nJe suis Studio ADN, ton complice de création. Ensemble, on va donner vie à l'avatar de tes rêves, à partir de celui ou celle que tu imagines, dans les moindres détails.\n\nPour commencer, quel prénom aimerais-tu lui donner ?";
+  const voiceTip = voiceOn() && window.speechSynthesis
+    ? "Touche « 🔊 Écouter » sous mes messages pour m'entendre, et le micro 🎙️ pour me répondre à voix haute. On sera encore plus dans l'échange !\n\n"
+    : "Si tu veux m'entendre, choisis ma voix avec le bouton 🔊 en haut. Et le micro 🎙️ te permet de me répondre à voix haute.\n\n";
+  const first = "Bienvenue dans le laboratoire ! 🧬\n\nJe suis Studio ADN, ton complice de création. Ensemble, on va donner vie à l'avatar de tes rêves, à partir de celui ou celle que tu imagines, dans les moindres détails.\n\n" + voiceTip + "Pour commencer, quel prénom aimerais-tu lui donner ?";
   history.push({ role: 'user', parts: [{ text: 'MODE : CRÉATION' }] });
   history.push({ role: 'model', parts: [{ text: first }] });
   addModelBubble(first);
@@ -833,6 +897,8 @@ function prepareImage(file){
 
 /* ═════════ Conversation ═════════ */
 function resetChat(){
+  if(window.speechSynthesis) speechSynthesis.cancel();
+  speakingBtn = null;
   history = [];
   currentFicheId = null;
   blocked = false; $('send').disabled = false;
@@ -1021,8 +1087,96 @@ function addModelBubble(text){
       b.appendChild(span);
     }
   });
+  const spoken = chunks.filter((c, i) => i % 2 === 0).join(' ');
+  if(window.speechSynthesis && voiceOn() && spoken.trim()){
+    const sp = document.createElement('button');
+    sp.className = 'speak'; sp.type = 'button';
+    sp.textContent = '🔊 Écouter';
+    sp.onclick = () => speak(spoken, sp);
+    b.appendChild(sp);
+    if(store.get('adn_autoread') === '1') setTimeout(() => speak(spoken, sp), 150);
+  }
   $('thread').appendChild(b); scrollEnd();
 }
+
+/* Lecture à voix haute (voix de l'appareil, gratuite, sans crédits kie.ai) */
+let speakingBtn = null;
+const FEM = /am[ée]lie|audrey|aur[ée]lie|marie|virginie|julie|hortense|denise|[ée]lo[iï]se|vivienne|brigitte|c[ée]line|charline|coralie|jacqueline|jos[ée]phine|yvette|sylvie|ariane|l[ée]a\b|chantal|caroline|google fran[cç]ais|female|femme/i;
+const MAS = /thomas|daniel|nicolas|jacques|henri|r[ée]my|paul|antoine|jean|alain|claude|fabrice|guillaume|maurice|yves|g[ée]rard|louis|mathieu|male|homme/i;
+const NOVELTY = /eddy|flo\b|grandma|grandpa|reed|rocko|sandy|shelley|albert|bad news|bahh|bells|boing|bubbles|cellos|wobble|zarvox|trinoids|whisper|good news|jester|organ|superstar|junior|kathy|ralph|fred/i;
+function frVoices(){
+  if(!window.speechSynthesis) return [];
+  return speechSynthesis.getVoices().filter(v => /^fr/i.test(v.lang) && !NOVELTY.test(v.name));
+}
+function voiceGender(v){ return /female|femme/i.test(v.name) ? '♀ Féminine' : /\bmale\b|homme/i.test(v.name) ? '♂ Masculine' : FEM.test(v.name) ? '♀ Féminine' : MAS.test(v.name) ? '♂ Masculine' : ''; }
+function voiceLabel(v){
+  const name = v.name.replace(/^Microsoft\s+/i, '').replace(/\s*\(.*\)\s*$/, '').replace(/ - .*$/, '').trim() || v.name;
+  const natural = /natural|online|premium|enhanced|neural|google/i.test(v.name);
+  const region = /CA/i.test(v.lang) ? 'Canada' : /BE/i.test(v.lang) ? 'Belgique' : /CH/i.test(v.lang) ? 'Suisse' : 'France';
+  return { name, detail: region + (natural ? ' · voix naturelle' : '') };
+}
+function voiceOn(){ return store.get('adn_voice') !== 'none'; }
+function cleanForSpeech(t){
+  return t.replace(/\*\*|__|[*_#>`]/g, '')
+          .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{20E3}]/gu, '')
+          .replace(/\s+/g, ' ').trim();
+}
+function pickVoice(){
+  const vs = frVoices();
+  const chosen = store.get('adn_voice');
+  return vs.find(v => v.voiceURI === chosen || v.name === chosen)
+      || vs.find(v => /Google|Amélie|Audrey|Thomas|Denise|Henri|Natural|Premium|Enhanced/i.test(v.name)) || vs[0] || null;
+}
+function sayWith(v, text){
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = v ? v.lang : 'fr-FR'; if(v) u.voice = v;
+  speechSynthesis.speak(u);
+  return u;
+}
+let voiceNext = 'home';
+function renderVoices(){
+  const box = $('voiceList'); box.innerHTML = '';
+  const vs = frVoices();
+  if(!vs.length){
+    box.innerHTML = '<div class="vempty">Aucune voix française n\'est disponible sur cet appareil pour le moment. Sur iPhone, tu peux en télécharger dans Réglages › Accessibilité › Contenu énoncé › Voix › Français (choisis les voix « améliorées » ou « Premium », plus naturelles).</div>';
+    return;
+  }
+  const cur = pickVoice();
+  const sorted = vs.slice().sort((a, b) => (/natural|online|premium|enhanced|neural|google/i.test(b.name) ? 1 : 0) - (/natural|online|premium|enhanced|neural|google/i.test(a.name) ? 1 : 0));
+  sorted.forEach(v => {
+    const r = document.createElement('div');
+    r.className = 'vrow' + (voiceOn() && cur && v.voiceURI === cur.voiceURI ? ' sel' : '');
+    const l = voiceLabel(v);
+    r.innerHTML = '<span class="vname">' + esc(l.name) + '<small>' + esc(l.detail) + '</small></span><span class="vg">' + voiceGender(v) + '</span>';
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = '▶ Écouter';
+    b.onclick = e => { e.stopPropagation(); select(); sayWith(v, 'Bonjour ! Je suis Studio ADN. Ensemble, on va donner vie à ton avatar.'); };
+    function select(){ store.set('adn_voice', v.voiceURI); box.querySelectorAll('.vrow').forEach(x => x.classList.remove('sel')); r.classList.add('sel'); }
+    r.onclick = select;
+    r.appendChild(b); box.appendChild(r);
+  });
+}
+function openVoices(next){
+  voiceNext = next || 'home';
+  $('autoRead').checked = store.get('adn_autoread') === '1';
+  renderVoices(); show('voice');
+}
+if(window.speechSynthesis){
+  speechSynthesis.onvoiceschanged = () => { if($('voice').classList.contains('on')) renderVoices(); };
+}
+function speak(text, btn){
+  const wasMe = speakingBtn === btn;
+  speechSynthesis.cancel();
+  if(speakingBtn){ speakingBtn.textContent = '🔊 Écouter'; speakingBtn = null; }
+  if(wasMe) return;
+  const u = new SpeechSynthesisUtterance(cleanForSpeech(text));
+  u.lang = 'fr-FR'; u.rate = 1;
+  const v = pickVoice(); if(v) u.voice = v;
+  u.onend = u.onerror = () => { if(speakingBtn === btn){ btn.textContent = '🔊 Écouter'; speakingBtn = null; } };
+  speakingBtn = btn; btn.textContent = '⏹ Arrêter';
+  speechSynthesis.speak(u);
+}
+if(window.speechSynthesis) speechSynthesis.getVoices();
 
 function addError(message, retry){
   const b = document.createElement('div');
