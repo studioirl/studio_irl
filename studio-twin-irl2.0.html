@@ -800,6 +800,9 @@ setTimeout(function(){L.classList.add('tw-gone');try{if(window.twStop)window.twS
         </div>
         <div class="action-right">
           <button class="gen-btn disabled" id="genBtn" onclick="startGeneration()">GENERER MON DOUBLE</button>
+          <button type="button" id="importBtn" onclick="document.getElementById('importInput').click()" style="margin-top:12px;padding:12px 24px;border-radius:999px;border:1px solid rgba(201,209,226,.5);background:transparent;color:#F5F5FA;font:inherit;font-size:11px;font-weight:800;letter-spacing:.15em;text-transform:uppercase;cursor:pointer;">Importer mes images</button>
+          <input type="file" id="importInput" accept="image/*" multiple style="display:none" onchange="importImages(this)">
+          <div id="importInfo" style="display:none;margin-top:10px;font-size:12px;opacity:.85;"></div>
           <div id="errorBox" class="error-box"></div>
         </div>
       </div>
@@ -1215,6 +1218,32 @@ async function retryMissing() {
     if (results.length) saveLast();
     if (errs.length) showErrors(errs);
   } finally { stopLoading(); }
+}
+
+// Import : charge des images DEJA produites (aucun appel API). Marquees comme importees.
+function normName(x) { return x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z]/g,''); }
+async function importImages(input) {
+  var files = Array.prototype.slice.call(input.files || []);
+  input.value = '';
+  if (!files.length) return;
+  var found = [];
+  files.forEach(function(f) {
+    var n = normName(f.name);
+    var v = VIEWS.filter(function(x){ return x.id !== undefined && n.indexOf(normName(x.id)) !== -1; })
+      .sort(function(a,b){ return normName(b.id).length - normName(a.id).length; })[0];
+    if (v && !found.some(function(r){ return r.view === v.id; })) found.push({ view: v.id, blob: f });
+  });
+  if (!found.length) { alert('Noms de fichiers non reconnus. Les fichiers doivent contenir Face, Buste face, Dos, Profil gauche ou Profil droit.'); return; }
+  results = [];
+  for (var i = 0; i < found.length; i++) {
+    var blob = found[i].blob;
+    results.push({ view: found[i].view, blob: blob, blobUrl: URL.createObjectURL(blob), b64: await blobToB64(blob) });
+  }
+  sortResults();
+  var info = document.getElementById('importInfo');
+  info.textContent = 'Images importees (non generees, aucun credit utilise) : ' + results.length + ' / ' + VIEWS.length;
+  info.style.display = 'block';
+  showResults();
 }
 
 // Relance UNE image (1 generation). Le profil droit se recalcule seul.
