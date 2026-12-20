@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" translate="no">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#080808">
+<meta name="google" content="notranslate">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -65,6 +66,7 @@ body { min-height: 100vh; }
 .header-badge svg { width: 12px; height: 12px; fill: var(--amber); }
 .error-box { width: 100%; max-width: 1024px; background: var(--red); border: 1px solid var(--red2); color: #fca5a5; padding: 16px 24px; border-radius: 24px; margin-bottom: 40px; display: flex; align-items: center; gap: 16px; animation: slideDown 0.3s ease; }
 .error-box svg { width: 20px; height: 20px; color: #ef4444; flex-shrink: 0; }
+.err-retry { margin-left: auto; flex-shrink: 0; background: #fff; color: #080808; border: 0; border-radius: 999px; padding: 10px 18px; font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; }
 .error-box p { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; line-height: 1.5; }
 .app-main { width: 100%; max-width: 1024px; display: flex; flex-direction: column; gap: 40px; }
 .step-container { animation: fadeZoom 0.5s ease both; }
@@ -390,35 +392,23 @@ img { max-width: 100%; }
 
 <script>
 // ==================== CONSTANTS ====================
-const MODEL = 'gemini-3.1-flash-image';
-
 const MORPH_STYLES = [
-  { id: 'TONIC_NATURAL', label: 'Equilibre Naturel', description: 'Une silhouette souple et harmonieuse, parfaitement integree a votre morphologie.', prompt: 'natural soft gluteal shape: organic curvature, lifelike skin tension, realistic clothing adaptation' },
-  { id: 'ATHLETIC_CURVE', label: 'Galbe Actif', description: 'Un profil tonifie et dynamique, ideal pour visualiser le tombe de vetements de sport.', prompt: 'active athletic curve: toned but organic appearance, realistic muscle flow under skin' },
-  { id: 'SOFT_VOLUME', label: 'Volume Soyeux', description: 'Un galbe genereux et doux, mettant en valeur les textures des vetements fluides.', prompt: 'silk volume: generous organic volume, soft natural curves, realistic fabric stretching' },
-  { id: 'SCULPTED_SPORT', label: 'Silhouette Sculptee', description: 'Une definition elegante et ferme pour une allure sophistiquee en toute tenue.', prompt: 'sculpted lifestyle silhouette: firm natural contours, realistic depth and shadows' },
-  { id: 'FIRM_HARMONY', label: 'Harmonie Pure', description: 'Le parfait compromis entre tonicite et naturel pour un rendu photographique.', prompt: 'pure harmony: balance between volume and organic firmness, realistic lifestyle pose' },
+  { id: 'TONIC_NATURAL', label: 'Equilibre Naturel', description: 'Une silhouette souple et harmonieuse, parfaitement integree a votre morphologie.' },
+  { id: 'ATHLETIC_CURVE', label: 'Galbe Actif', description: 'Un profil tonifie et dynamique, ideal pour visualiser le tombe de vetements de sport.' },
+  { id: 'SOFT_VOLUME', label: 'Volume Soyeux', description: 'Un galbe genereux et doux, mettant en valeur les textures des vetements fluides.' },
+  { id: 'SCULPTED_SPORT', label: 'Silhouette Sculptee', description: 'Une definition elegante et ferme pour une allure sophistiquee en toute tenue.' },
+  { id: 'FIRM_HARMONY', label: 'Harmonie Pure', description: 'Le parfait compromis entre tonicite et naturel pour un rendu photographique.' },
 ];
 
 const CAMERA_ANGLES = [
-  { id: 'FACE_BUST', label: 'Face (Buste)', description: 'Vue frontale standard centree sur le buste et les hanches.', prompt: 'front view, medium shot, bust up framing, centered composition' },
-  { id: 'LEFT_PROFILE_BUST', label: 'Profil Gauche (Buste)', description: 'Vue laterale gauche centree sur le profil moyen.', prompt: 'left profile view, 90 degree rotation, medium shot, bust up' },
-  { id: 'RIGHT_PROFILE_BUST', label: 'Profil Droit (Buste)', description: 'Vue laterale droite centree sur le profil moyen.', prompt: 'right profile view, 90 degree rotation, medium shot, bust up' },
-  { id: 'FACE_FULL_BODY', label: 'Face - Tete aux pieds', description: 'Vue frontale complete du corps, de la tete aux pieds.', prompt: 'full body front view, head to feet visible, grounded standing pose, no cropping' },
-  { id: 'LEFT_PROFILE_FULL_BODY', label: 'Profil Gauche - Tete aux pieds', description: 'Vue laterale complete du corps.', prompt: 'full body left profile view, 90 degree rotation, head to feet visible, grounded standing pose, no cropping' },
-  { id: 'RIGHT_PROFILE_FULL_BODY', label: 'Profil Droit - Tete aux pieds', description: 'Vue laterale droite complete du corps.', prompt: 'full body right profile view, 90 degree rotation, head to feet visible, grounded standing pose, no cropping' },
-  { id: 'BACK_FULL_BODY', label: 'Dos - Tete aux pieds', description: 'Vue arriere complete du corps, de la tete aux pieds.', prompt: 'full body back view, 180 degree rotation from front, head to feet visible, grounded standing pose, no cropping' },
+  { id: 'FACE_BUST', label: 'Face (Buste)', description: 'Vue frontale standard centree sur le buste et les hanches.' },
+  { id: 'LEFT_PROFILE_BUST', label: 'Profil Gauche (Buste)', description: 'Vue laterale gauche centree sur le profil moyen.' },
+  { id: 'RIGHT_PROFILE_BUST', label: 'Profil Droit (Buste)', description: 'Vue laterale droite centree sur le profil moyen.' },
+  { id: 'FACE_FULL_BODY', label: 'Face - Tete aux pieds', description: 'Vue frontale complete du corps, de la tete aux pieds.' },
+  { id: 'LEFT_PROFILE_FULL_BODY', label: 'Profil Gauche - Tete aux pieds', description: 'Vue laterale complete du corps.' },
+  { id: 'RIGHT_PROFILE_FULL_BODY', label: 'Profil Droit - Tete aux pieds', description: 'Vue laterale droite complete du corps.' },
+  { id: 'BACK_FULL_BODY', label: 'Dos - Tete aux pieds', description: 'Vue arriere complete du corps, de la tete aux pieds.' },
 ];
-
-const SYSTEM_PROMPT = `You are a world-class realistic photography AI specialized in authentic human morphology.
-STRICT RULES:
-1. RAW RENDERING: Real human photographic rendering. No beauty retouching, no skin smoothing.
-2. AUTHENTIC TEXTURE: Natural skin texture with real imperfections, visible pores, organic micro-variations. No plastic look.
-3. ORGANIC REALISM: The posterior must appear soft, lifelike, follow gravity. Avoid rigid symmetry.
-4. FABRIC TENSION: Clothing must stretch and curve naturally with realistic wrinkles.
-5. IDENTITY LOCK: Maintain the original face, identity, hair, and skin tone 100% exactly.
-6. CAMERA SETUP: Simulate a 50mm-65mm professional DSLR. Natural focus falloff, slight optical softness.
-FRAMING: Full-body shots must show everything from head to feet. No cropping at joints. Feet must be grounded.`;
 
 // ==================== STATE ====================
 let API_KEY = '';
@@ -527,10 +517,12 @@ function paintEngineBadge() {
 document.getElementById('apiKeyInput').addEventListener('keydown', function(e) { if (e.key === 'Enter') enterApp(); });
 
 // ==================== ERROR ====================
-function showError(msg) {
+function showError(msg, retry) {
   document.getElementById('errorContainer').innerHTML =
-    '<div class="error-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg><p>' + msg + '</p></div>';
+    '<div class="error-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg><p>' + msg + '</p>' +
+    (retry ? '<button type="button" class="err-retry" onclick="retryProcess()">Réessayer</button>' : '') + '</div>';
 }
+function retryProcess() { clearError(); handleProcess(); }
 function clearError() { document.getElementById('errorContainer').innerHTML = ''; }
 
 // ==================== RENDER ====================
@@ -686,14 +678,6 @@ function setAR(r) { aspectRatio = r; render(); }
 function toggleDimples() { preserveDimples = !preserveDimples; render(); }
 
 var VOLUME_LABELS = ['Auto (sans réglage)', 'Léger', 'Modéré', 'Marqué', 'Fort', 'Maximum'];
-var VOLUME_PROMPTS = [
-  '',
-  'slightly more posterior volume',
-  'noticeably more posterior volume',
-  'clearly pronounced posterior volume',
-  'strongly pronounced posterior volume',
-  'maximum posterior volume'
-];
 function setVolume(v) {
   volumeLevel = parseInt(v, 10) || 0;
   var el = document.getElementById('volumeValue');
@@ -705,10 +689,6 @@ function volumeCard() {
     '<span class="volume-value" id="volumeValue">' + VOLUME_LABELS[volumeLevel] + '</span></div>' +
     '<input type="range" class="volume-slider" min="0" max="5" step="1" value="' + volumeLevel + '" oninput="setVolume(this.value)">' +
     '<div class="volume-scale"><span>Auto</span><span>Léger</span><span>Modéré</span><span>Marqué</span><span>Fort</span><span>Max</span></div></div>';
-}
-function volumeInstr(hasRef) {
-  if (!volumeLevel) return '';
-  return '\nVOLUME INTENSITY (' + volumeLevel + '/5): ' + VOLUME_PROMPTS[volumeLevel] + (hasRef ? ' than the reference shape' : '') + ', while keeping a realistic, organic result.';
 }
 function selectAngle(id) { selectedAngle = id; goStep('SELECT_MODE'); }
 function selectStyle(id) { selectedStyle = id; render(); }
@@ -793,76 +773,74 @@ async function handleProcess() {
   } catch(err) {
     var backStep = referenceImage ? 'REFERENCE_UPLOAD' : (selectedStyle ? 'STYLE_SELECTION' : 'SELECT_MODE');
     goStep(backStep);
-    showError(String(err.message || err));
+    showError(String(err.message || err), true);
   }
 }
 
-// ==================== GOOGLE AI STUDIO ====================
-async function callAIStudioAPI() {
-  var angleInfo = CAMERA_ANGLES.find(function(a) { return a.id === selectedAngle; });
-  var styleInfo = MORPH_STYLES.find(function(s) { return s.id === selectedStyle; });
-  var dimpleCtx = preserveDimples ? 'DIMPLE PRESERVATION ON: Identify facial dimples and lock them exactly.' : '';
+// ==================== RELAIS PROTÉGÉ (Cloudflare) ====================
+// Le prompt du studio reste côté serveur : la page n'envoie que les réglages choisis.
+const RELAY_URL = 'https://studio-popotin-relais.lamarie69400.workers.dev';
+const STUDIO_ID = 'studio-popotin';
+const KIE_CREATE_TIMEOUT = 45000;
+const GOOGLE_TIMEOUT = 125000;
 
-  var taskInstr = '';
-  if (referenceImage) {
-    taskInstr = 'Shot framing: ' + (angleInfo ? angleInfo.prompt : 'standard shot') + '.\n' + dimpleCtx + '\nTASK: The IMAGE LABELED "REFERENCE" above shows the exact target buttock/hip morphology: volume, curve angle, projection, and proportions relative to the waist and thighs. Measure and replicate THAT SPECIFIC shape onto the person in the IMAGE LABELED "PERSON". Do NOT default to a generic, average, or "natural-looking" curve — the output must visibly match the reference\'s specific volume and curvature, even if it is larger, smaller, rounder, or flatter than what would look "balanced". If the reference shows a pronounced or exaggerated shape, replicate it as pronounced/exaggerated, do not soften it.\nNATURAL INTEGRATION: Absolute photographic realism, correct shadows and fabric tension for that exact shape. IDENTITY LOCK: Face, hair, and skin tone from the PERSON image remain 100% identical.';
-  } else {
-    taskInstr = 'Shot framing: ' + (angleInfo ? angleInfo.prompt : 'standard shot') + '.\n' + dimpleCtx + '\nTASK: Adjust the posterior silhouette to match this lifestyle style: "' + (styleInfo ? styleInfo.prompt : '') + '".\nRAW REALISM: Real human skin and fabric textures. SOFT CURVES: Organic, non-plastic look.';
-  }
-
-  taskInstr += volumeInstr(!!referenceImage);
-
-  var parts = [];
-  if (referenceImage) {
-    parts.push({ text: 'REFERENCE IMAGE (target morphology to measure and replicate exactly):' });
-    parts.push({ inlineData: { data: referenceImage.split(',')[1], mimeType: 'image/jpeg' } });
-    parts.push({ text: 'PERSON IMAGE (identity to preserve — apply the reference morphology above onto this person):' });
-    parts.push({ inlineData: { data: avatarImage.split(',')[1], mimeType: 'image/jpeg' } });
-  } else {
-    parts.push({ inlineData: { data: avatarImage.split(',')[1], mimeType: 'image/jpeg' } });
-  }
-  parts.push({ text: SYSTEM_PROMPT + '\n\n' + taskInstr });
-
-  var apiAR = aspectRatio === '4:5' ? '3:4' : aspectRatio;
-  var endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' + MODEL + ':generateContent?key=' + encodeURIComponent(API_KEY);
-  var body = {
-    contents: [{ role: 'user', parts: parts }],
-    generationConfig: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: apiAR } }
+function relayMessage(code, fallback) {
+  var m = {
+    key: 'Clé API refusée. Vérifie ta clé dans le moteur choisi.',
+    credits: 'Crédits ou quota insuffisants sur ton compte. Recharge-le puis réessaie.',
+    rate: 'Trop de demandes en même temps. Attends un instant puis réessaie.',
+    timeout: 'Le serveur met trop de temps à répondre. Réessaie.',
+    blocked: 'La demande a été refusée ou bloquée par le moteur.',
+    empty: 'Le moteur n\'a renvoyé aucune image. Réessaie.',
+    config: 'Le studio est momentanément indisponible. Réessaie dans un instant.'
   };
+  return m[code] || fallback || 'Une erreur est survenue. Réessaie.';
+}
+async function relayPost(path, payload, timeoutMs) {
+  var ctrl = new AbortController();
+  var tid = setTimeout(function() { ctrl.abort(); }, timeoutMs);
+  var res;
+  try {
+    res = await fetch(RELAY_URL + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Api-Key': API_KEY },
+      body: JSON.stringify(payload),
+      signal: ctrl.signal
+    });
+  } catch(e) {
+    var er = new Error(e.name === 'AbortError' ? relayMessage('timeout') : 'Pas de connexion au serveur. Vérifie ta connexion internet puis réessaie.');
+    er.code = e.name === 'AbortError' ? 'timeout' : 'network';
+    throw er;
+  } finally { clearTimeout(tid); }
+  var data = {};
+  try { data = await res.json(); } catch(_) {}
+  if (!res.ok || data.error) {
+    var err = new Error(relayMessage(data.code, data.error));
+    err.code = data.code || ('http' + res.status);
+    throw err;
+  }
+  return data;
+}
+function jobPayload() {
+  return {
+    studio: STUDIO_ID, angle: selectedAngle, style: referenceImage ? undefined : selectedStyle,
+    ratio: aspectRatio, hasRef: !!referenceImage, dimples: !!preserveDimples, volume: volumeLevel | 0
+  };
+}
 
-  // Retry logic
-  var waitTimes = [5000, 10000, 20000, 40000];
+// ==================== GOOGLE AI STUDIO (via le relais) ====================
+async function callAIStudioAPI() {
+  var images = referenceImage ? [avatarImage, referenceImage] : [avatarImage];
+  var waitTimes = [5000, 10000, 20000];
   var lastErr;
   for (var attempt = 0; attempt <= waitTimes.length; attempt++) {
     try {
       updateProcMsg(attempt === 0 ? 'Envoi vers ' + engineName() + '...' : 'Nouvelle tentative ' + (attempt + 1) + '/' + (waitTimes.length + 1) + '...');
-      var res = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      var data = {};
-      try { data = await res.json(); } catch(_) {}
-      if (!res.ok) {
-        var msg = (data && data.error && data.error.message) || ('Erreur HTTP ' + res.status);
-        if (res.status === 400) throw new Error('ERREUR 400: ' + msg + '');
-        if (res.status === 401 || (selectedEngine === 'aistudio' && res.status === 400 && /api key/i.test(msg))) throw new Error('Cle API invalide. Verifiez votre cle ' + engineName() + '.');
-        if (res.status === 403) throw new Error('ERREUR 403: Acces refuse. Verifiez votre cle Google AI Studio et ses restrictions.');
-        if (res.status === 404) throw new Error('ERREUR 404: Modele introuvable.');
-        if (res.status === 429) throw new Error('429 RESOURCE_EXHAUSTED: ' + msg);
-        throw new Error('Erreur ' + res.status + ': ' + msg);
-      }
-      var candidate = data && data.candidates && data.candidates[0];
-      if (!candidate) throw new Error('Aucune reponse du modele' + ((data && data.promptFeedback && data.promptFeedback.blockReason) ? ' (blocage : ' + data.promptFeedback.blockReason + ')' : '') + '.');
-      if (candidate.finishReason === 'SAFETY') throw new Error('Generation bloquee par les filtres de securite. Reformulez votre demande.');
-      var cparts = (candidate.content && candidate.content.parts) || [];
-      for (var i = 0; i < cparts.length; i++) {
-        if (cparts[i].inlineData && cparts[i].inlineData.data) return 'data:image/png;base64,' + cparts[i].inlineData.data;
-      }
-      var why = candidate.finishReason || 'inconnue';
-      var said = cparts.filter(function(p) { return p.text; }).map(function(p) { return p.text; }).join(' ').replace(/[<>&]/g, ' ').trim();
-      throw new Error('Image non trouvee dans la reponse Google AI Studio (raison : ' + why + ')' + (said ? ' - reponse du modele : ' + said.slice(0, 300) : '') + '.');
+      var d = await relayPost('/generate-google', Object.assign(jobPayload(), { images: images }), GOOGLE_TIMEOUT);
+      return 'data:' + (d.mimeType || 'image/png') + ';base64,' + d.data;
     } catch(err) {
       lastErr = err;
-      var emsg = String(err.message || '').toLowerCase();
-      var retryable = emsg.indexOf('429') !== -1 || emsg.indexOf('resource_exhausted') !== -1 || emsg.indexOf('502') !== -1 || emsg.indexOf('503') !== -1 || emsg.indexOf('504') !== -1 || emsg.indexOf('overloaded') !== -1;
-      if (retryable && attempt < waitTimes.length) {
+      if ((err.code === 'rate' || err.code === 'network') && attempt < waitTimes.length) {
         updateProcMsg('Google AI Studio sature. Attente ' + Math.round(waitTimes[attempt] / 1000) + 's...');
         await sleep(waitTimes[attempt]);
         continue;
@@ -882,83 +860,48 @@ async function uploadImageToKie(base64DataUri) {
   });
   var data = {};
   try { data = await res.json(); } catch(_) {}
+  if (res.status === 401) { var e1 = new Error(relayMessage('key')); e1.code = 'key'; throw e1; }
   if (!res.ok || !(data.data && data.data.downloadUrl)) throw new Error('Erreur upload image kie.ai: ' + (data.msg || res.status));
   return data.data.downloadUrl;
 }
 
 async function callKieAPI() {
-  var angleInfo = CAMERA_ANGLES.find(function(a) { return a.id === selectedAngle; });
-  var styleInfo = MORPH_STYLES.find(function(s) { return s.id === selectedStyle; });
-  var dimpleCtx = preserveDimples ? 'DIMPLE PRESERVATION ON: Identify facial dimples and lock them exactly.' : '';
-
-  var prompt = '';
-  if (referenceImage) {
-    prompt = SYSTEM_PROMPT + '\nInput image order: image 1 = PERSON (identity to preserve), image 2 = REFERENCE (target morphology to measure and replicate exactly).\nShot framing: ' + (angleInfo ? angleInfo.prompt : 'standard shot') + '.\n' + dimpleCtx + '\nTASK: Measure the exact buttock/hip volume, curve angle, and proportions shown in the REFERENCE image (image 2). Replicate THAT SPECIFIC shape onto the PERSON in image 1. Do NOT default to a generic or "balanced" curve — match the reference\'s specific volume, even if pronounced or exaggerated. IDENTITY LOCK: face, hair, skin tone from image 1 stay identical.\nNATURAL INTEGRATION: Absolute photographic realism. Photo 4K.';
-  } else {
-    prompt = SYSTEM_PROMPT + '\nShot framing: ' + (angleInfo ? angleInfo.prompt : 'standard shot') + '.\n' + dimpleCtx + '\nTASK: Adjust the posterior silhouette to match: "' + (styleInfo ? styleInfo.prompt : '') + '".\nRAW REALISM: Real skin textures. SOFT CURVES: Organic, non-plastic look. Photo 4K.';
-  }
-
-  prompt += volumeInstr(!!referenceImage);
-
   updateProcMsg('Upload image vers kie.ai...');
-  var imageUrls = [];
-  try {
-    var avatarUrl = await uploadImageToKie(avatarImage);
-    imageUrls.push(avatarUrl);
-    if (referenceImage) {
-      var refUrl = await uploadImageToKie(referenceImage);
-      imageUrls.push(refUrl);
-    }
-  } catch(e) { console.warn('Upload image echoue:', e.message); }
+  var imageUrls = [await uploadImageToKie(avatarImage)];
+  if (referenceImage) imageUrls.push(await uploadImageToKie(referenceImage));
 
   updateProcMsg('Envoi vers kie.ai / Nano Banana...');
-  var taskBody = {
-    model: 'nano-banana-2',
-    input: { prompt: prompt, aspect_ratio: aspectRatio, resolution: '4K', output_format: 'png', image_input: imageUrls }
-  };
+  var created = await relayPost('/generate', Object.assign(jobPayload(), { image_urls: imageUrls }), KIE_CREATE_TIMEOUT);
+  var taskId = created.taskId;
+  if (!taskId) throw new Error(relayMessage('empty'));
 
-  var createRes = await fetch('https://api.kie.ai/api/v1/jobs/createTask', {
-    method: 'POST',
-    headers: { 'Authorization': 'Bearer ' + API_KEY, 'Content-Type': 'application/json' },
-    body: JSON.stringify(taskBody)
-  });
-  var createData = {};
-  try { createData = await createRes.json(); } catch(_) {}
-
-  if (!createRes.ok || createData.code !== 200) {
-    var kmsg = (createData && (createData.msg || createData.message)) || ('Erreur HTTP ' + createRes.status);
-    if (createRes.status === 401 || createData.code === 401) throw new Error('Cle kie.ai invalide. Verifiez sur kie.ai/api-key');
-    if (createRes.status === 403 || createData.code === 403) throw new Error('Acces refuse kie.ai. Verifiez vos credits.');
-    if (createRes.status === 429 || createData.code === 429) throw new Error('Trop de requetes kie.ai. Attendez quelques secondes.');
-    throw new Error('Erreur kie.ai: ' + kmsg);
-  }
-
-  var taskId = createData && createData.data && createData.data.taskId;
-  if (!taskId) throw new Error('Aucun taskId retourne par kie.ai. Reponse: ' + JSON.stringify(createData));
-
-  // Poll until done (max 5 min)
+  // Interrogation directe de kie.ai (max 5 min)
   updateProcMsg('Nano Banana genere votre image 4K...');
-  var lastStatusData = {};
+  var netFails = 0;
   for (var i = 0; i < 60; i++) {
     await sleep(5000);
     updateProcMsg('Nano Banana en cours... (' + ((i + 1) * 5) + 's)');
     var statusData = {};
     try {
-      var statusRes = await fetch('https://api.kie.ai/api/v1/jobs/recordInfo?taskId=' + taskId, {
+      var statusRes = await fetch('https://api.kie.ai/api/v1/jobs/recordInfo?taskId=' + encodeURIComponent(taskId), {
         headers: { 'Authorization': 'Bearer ' + API_KEY }
       });
       statusData = await statusRes.json();
-    } catch(e) { lastStatusData = { fetchError: e.message }; continue; }
-    lastStatusData = statusData;
+      netFails = 0;
+    } catch(e) {
+      netFails++;
+      if (netFails >= 6) throw new Error('Pas de connexion à kie.ai. Vérifie ta connexion internet puis réessaie.');
+      continue;
+    }
     var state = statusData && statusData.data && statusData.data.state;
-    if (state === 'fail') throw new Error('kie.ai a echoue: ' + (statusData.data.failMsg || 'raison inconnue'));
+    if (state === 'fail') throw new Error('kie.ai a echoue: ' + ((statusData.data && statusData.data.failMsg) || 'raison inconnue'));
     if (state === 'success') {
       var imageUrl = null;
       try {
         var r = JSON.parse((statusData.data && statusData.data.resultJson) || '{}');
         imageUrl = (r.resultUrls && r.resultUrls[0]) || (r.images && r.images[0] && r.images[0].url) || r.url;
       } catch(_) {}
-      if (!imageUrl) throw new Error('Success mais pas d\'URL image. resultJson: ' + (statusData.data && statusData.data.resultJson));
+      if (!imageUrl) throw new Error(relayMessage('empty'));
       updateProcMsg('Recuperation de l\'image 4K...');
       var imgRes = await fetch(imageUrl);
       var blob = await imgRes.blob();
@@ -970,9 +913,8 @@ async function callKieAPI() {
       });
     }
   }
-  throw new Error('Timeout kie.ai (5min). Derniere reponse: ' + JSON.stringify(lastStatusData).slice(0, 300));
+  throw new Error(relayMessage('timeout'));
 }
-
 
 // ==================== APPLICATION TELEPHONE (service worker) ====================
 if ('serviceWorker' in navigator) {
