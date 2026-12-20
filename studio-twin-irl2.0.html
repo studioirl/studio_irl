@@ -1226,24 +1226,31 @@ async function importImages(input) {
   var files = Array.prototype.slice.call(input.files || []);
   input.value = '';
   if (!files.length) return;
-  var found = [];
-  files.forEach(function(f) {
-    var n = normName(f.name);
-    var v = VIEWS.filter(function(x){ return x.id !== undefined && n.indexOf(normName(x.id)) !== -1; })
-      .sort(function(a,b){ return normName(b.id).length - normName(a.id).length; })[0];
-    if (v && !found.some(function(r){ return r.view === v.id; })) found.push({ view: v.id, blob: f });
-  });
-  if (!found.length) { alert('Noms de fichiers non reconnus. Les fichiers doivent contenir Face, Buste face, Dos, Profil gauche ou Profil droit.'); return; }
-  results = [];
-  for (var i = 0; i < found.length; i++) {
-    var blob = found[i].blob;
-    results.push({ view: found[i].view, blob: blob, blobUrl: URL.createObjectURL(blob), b64: await blobToB64(blob) });
+  // Ajoute aux images deja importees (ne remplace pas). Nom reconnu -> sa vue ; sinon -> premiere vue libre.
+  var taken = results.map(function(r){ return r.view; });
+  var unnamed = [];
+  for (var i = 0; i < files.length; i++) {
+    var f = files[i], n = normName(f.name), hit = null;
+    VIEWS.forEach(function(x){ if (!hit && x.id !== 'Profil droit' && n.indexOf(normName(x.id)) !== -1) hit = x; });
+    if (!hit && n.indexOf('droit') !== -1) hit = VIEWS[4];
+    if (!hit && n.indexOf('gauche') !== -1) hit = VIEWS[3];
+    if (hit) {
+      taken = taken.filter(function(v){ return v !== hit.id; });
+      results = results.filter(function(r){ return r.view !== hit.id; });
+      results.push({ view: hit.id, blob: f, blobUrl: URL.createObjectURL(f), b64: await blobToB64(f) });
+    } else unnamed.push(f);
+  }
+  for (var j = 0; j < unnamed.length; j++) {
+    var free = VIEWS.filter(function(x){ return !results.some(function(r){ return r.view === x.id; }); })[0];
+    if (!free) break;
+    results.push({ view: free.id, blob: unnamed[j], blobUrl: URL.createObjectURL(unnamed[j]), b64: await blobToB64(unnamed[j]) });
   }
   sortResults();
   var info = document.getElementById('importInfo');
-  info.textContent = 'Images importees (non generees, aucun credit utilise) : ' + results.length + ' / ' + VIEWS.length;
+  info.textContent = 'Images importees (non generees, aucun credit utilise) : ' + results.length + ' / ' + VIEWS.length + (results.length < VIEWS.length ? ' — tu peux en ajouter d\'autres' : '');
   info.style.display = 'block';
-  showResults();
+  showResults(true);
+  var sec = document.getElementById('resultsSection'); if (sec) sec.style.display = 'block';
 }
 
 // Relance UNE image (1 generation). Le profil droit se recalcule seul.
