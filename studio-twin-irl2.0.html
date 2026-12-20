@@ -1192,13 +1192,21 @@ async function createTaskViaRelay(task, imageUrls) {
   return data.taskId;
 }
 
-function viewTask(view) { return '\nTASK: Generate the "' + view.id + '" view. ' + view.prompt + ' Photo ultra-realiste 4K.'; }
+function viewTask(view, keys) {
+  var names = { face: 'front face', full_front: 'full body front', full_back: 'full body back', profile_left: 'left profile', profile_right: 'right profile' };
+  var ref = '';
+  if (keys && keys.length) {
+    ref = ' Reference photos, in order: ' + keys.map(function(k, i) { return (i + 1) + ' = ' + names[k]; }).join(', ') + '. The pose and camera direction come only from the requested view description, never from a reference photo. Left profile and right profile must be mirror images of each other.';
+  }
+  return '\nTASK: Generate the "' + view.id + '" view. ' + view.prompt + ref + ' Photo ultra-realiste 4K.';
+}
 
 // ===== GOOGLE AI STUDIO (via le relais : cle de l'eleve, prompt cache) =====
 async function callGoogleAPI(view) {
   var images = [];
-  Object.keys(photosB64).forEach(function(k) { if (photosB64[k]) images.push({ mime: photosMime[k] || 'image/jpeg', data: photosB64[k] }); });
-  var data = await relayPost('/generate-google', { studio: 'studio-twin', task: viewTask(view), aspect_ratio: selectedRatio, images: images }, 170000);
+  var keys = [];
+  Object.keys(photosB64).forEach(function(k) { if (photosB64[k]) { images.push({ mime: photosMime[k] || 'image/jpeg', data: photosB64[k] }); keys.push(k); } });
+  var data = await relayPost('/generate-google', { studio: 'studio-twin', task: viewTask(view, keys), aspect_ratio: selectedRatio, images: images }, 170000);
   if (!data.image) throw new Error(t('er_empty'));
   var bytes = Uint8Array.from(atob(data.image), function(c){ return c.charCodeAt(0); });
   var blob = new Blob([bytes], { type: data.mime || 'image/png' });
@@ -1220,11 +1228,12 @@ async function uploadImageToKie(b64, mime) {
 
 async function callKieAPI(view) {
   var imageUrls = [];
+  var usedKeys = [];
   var refKeys = Object.keys(photosB64).filter(function(k){ return !!photosB64[k]; });
   for (var i = 0; i < refKeys.length; i++) {
-    try { imageUrls.push(await uploadImageToKie(photosB64[refKeys[i]], photosMime[refKeys[i]])); } catch(e) { console.warn('Upload echoue:', e.message); }
+    try { imageUrls.push(await uploadImageToKie(photosB64[refKeys[i]], photosMime[refKeys[i]])); usedKeys.push(refKeys[i]); } catch(e) { console.warn('Upload echoue:', e.message); }
   }
-  var taskId = await createTaskViaRelay(viewTask(view), imageUrls);
+  var taskId = await createTaskViaRelay(viewTask(view, usedKeys), imageUrls);
   for (var poll = 0; poll < 60; poll++) {
     await sleep(5000);
     var statusData = {};
@@ -1294,8 +1303,46 @@ function downloadResult(viewId) {
   document.body.appendChild(a); a.click(); document.body.removeChild(a);
 }
 
-function exportAll() {
-  results.forEach(function(r, i){ setTimeout(function(){ downloadResult(r.view); }, i * 300); });
+var CRC_T = null;
+function crc32(u8) {
+  if (!CRC_T) { CRC_T = []; for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); CRC_T[n] = c >>> 0; } }
+  var crc = 0xFFFFFFFF;
+  for (var i = 0; i < u8.length; i++) crc = CRC_T[(crc ^ u8[i]) & 0xFF] ^ (crc >>> 8);
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+function makeZip(files) {
+  var enc = new TextEncoder(), parts = [], central = [], offset = 0;
+  files.forEach(function(f) {
+    var nameB = enc.encode(f.name), crc = crc32(f.data), size = f.data.length;
+    var lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+    lh.setUint16(10, 0, true); lh.setUint16(12, 0x21, true); lh.setUint32(14, crc, true); lh.setUint32(18, size, true);
+    lh.setUint32(22, size, true); lh.setUint16(26, nameB.length, true); lh.setUint16(28, 0, true);
+    parts.push(new Uint8Array(lh.buffer), nameB, f.data);
+    var cd = new DataView(new ArrayBuffer(46));
+    cd.setUint32(0, 0x02014b50, true); cd.setUint16(4, 20, true); cd.setUint16(6, 20, true); cd.setUint16(8, 0x0800, true);
+    cd.setUint16(10, 0, true); cd.setUint16(12, 0, true); cd.setUint16(14, 0x21, true); cd.setUint32(16, crc, true);
+    cd.setUint32(20, size, true); cd.setUint32(24, size, true); cd.setUint16(28, nameB.length, true);
+    cd.setUint32(42, offset, true);
+    central.push(new Uint8Array(cd.buffer), nameB);
+    offset += 30 + nameB.length + size;
+  });
+  var cdSize = central.reduce(function(a, x) { return a + x.length; }, 0);
+  var end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+  end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+  return new Blob(parts.concat(central, [new Uint8Array(end.buffer)]), { type: 'application/zip' });
+}
+async function exportAll() {
+  var files = [];
+  for (var i = 0; i < results.length; i++) {
+    var buf = new Uint8Array(await results[i].blob.arrayBuffer());
+    files.push({ name: 'studio-twin-' + results[i].view + '.png', data: buf });
+  }
+  var url = URL.createObjectURL(makeZip(files));
+  var a = document.createElement('a'); a.href = url; a.download = 'studio-twin-pack-' + Date.now() + '.zip';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(function() { URL.revokeObjectURL(url); }, 60000);
 }
 
 function reset() {
