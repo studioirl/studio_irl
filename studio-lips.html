@@ -2109,6 +2109,7 @@ function ModeExtractor({ onFingerprintCreated, initialName, apiKey, onTranscript
    COMPOSANT: ModeSynthesizer
    ========================================================= */
 function ModeSynthesizer({ footprints, selectedId, onSelectId, persistedText, onTextChange, persistedPlan, onPlanChange, persistedCategory, onCategoryChange, persistedSub, onSubChange, persistedImpact, onImpactChange, onUpdateFootprint, mode, setMode, speakers, setSpeakers, onCreateVoiceFor, apiKey, identities = [] }) {
+  const persistedImpactOff = null; // impact et humeur retirés de l'écran : l'émotion passe par la description
   const [voiceChoice, setVoiceChoice] = useState('designed');
   const [isDesigning, setIsDesigning] = useState(false);
   const [isPlanning, setIsPlanning] = useState(false);
@@ -2260,7 +2261,7 @@ function ModeSynthesizer({ footprints, selectedId, onSelectId, persistedText, on
       let parsed;
       try { parsed = parsedDialogue(); } catch (err) { setError(err.message); setIsPlanning(false); return; }
       try {
-        onPlanChange(await planDialogue(parsed.segments, parsed.names, persistedImpact, persistedCategory, apiKey));
+        onPlanChange(await planDialogue(parsed.segments, parsed.names, persistedImpactOff, persistedCategory, apiKey));
       } catch (err) {
         setError(`Direction automatique indisponible (${err.message}). Tu peux régler chaque réplique à la main.`);
         onPlanChange(parsed.segments);
@@ -2269,10 +2270,9 @@ function ModeSynthesizer({ footprints, selectedId, onSelectId, persistedText, on
     }
     try {
       const ex = extractNotes(persistedText);
-      const result = await planSpeech(ex.text, persistedImpact, persistedCategory, apiKey, ex.notes);
+      const result = await planSpeech(ex.text, persistedImpactOff, persistedCategory, apiKey, ex.notes);
       if (result && result.speech_plan && result.speech_plan.length > 0) {
         onPlanChange(attachNotes(ex.text, ex.notes, result.speech_plan));
-        if (result.emotional_impact_target) onImpactChange(result.emotional_impact_target);
       } else { throw new Error("Planification vide."); }
     } catch (err) {
       setError(`Analyse du flow indisponible: ${err.message || 'Erreur directe'}`);
@@ -2296,7 +2296,7 @@ function ModeSynthesizer({ footprints, selectedId, onSelectId, persistedText, on
       setLoadingSegmentIdx(idx);
       setError(null);
       const vs = await resolveVoices();
-      const bytes = await synthesizeSpeech([segment], isDialogue ? vs[segment.speaker || 0] : vs[0], emo, persistedImpact, apiKey);
+      const bytes = await synthesizeSpeech([segment], isDialogue ? vs[segment.speaker || 0] : vs[0], emo, persistedImpactOff, apiKey);
       const url = URL.createObjectURL(createWavBlob(bytes, 24000));
       if (!segmentAudioRef.current) segmentAudioRef.current = new Audio();
       segmentAudioRef.current.src = url;
@@ -2312,7 +2312,7 @@ function ModeSynthesizer({ footprints, selectedId, onSelectId, persistedText, on
       setLoadingSegmentIdx(idx);
       setError(null);
       const vs = await resolveVoices();
-      const bytes = await synthesizeSpeech([segment], isDialogue ? vs[segment.speaker || 0] : vs[0], emo, persistedImpact, apiKey);
+      const bytes = await synthesizeSpeech([segment], isDialogue ? vs[segment.speaker || 0] : vs[0], emo, persistedImpactOff, apiKey);
       saveBlob(await pcmToMp3Blob(bytes), `SEGMENT_${idx + 1}_${safeName(takeName)}.mp3`);
     } catch (err) { console.error(err); setError(`Erreur téléchargement segment: ${err.message}`); }
     finally { setLoadingSegmentIdx(null); }
@@ -2336,9 +2336,9 @@ function ModeSynthesizer({ footprints, selectedId, onSelectId, persistedText, on
       setProgress('');
       if (isDialogue) {
         const plan = usePlan || parseDialogue(useText, speakers.map(s => s.name)).segments;
-        bytes = await synthesizeDialogue(plan, vs, emo, persistedImpact, apiKey, (i, n) => setProgress(`Réplique ${i} / ${n}`));
+        bytes = await synthesizeDialogue(plan, vs, emo, persistedImpactOff, apiKey, (i, n) => setProgress(`Réplique ${i} / ${n}`));
       } else {
-        bytes = await synthesizeSpeech(usePlan || useText, vs[0], emo, persistedImpact, apiKey);
+        bytes = await synthesizeSpeech(usePlan || useText, vs[0], emo, persistedImpactOff, apiKey);
       }
       const url = URL.createObjectURL(createWavBlob(bytes, 24000));
       setDownloadUrl(url);
@@ -2405,7 +2405,7 @@ function ModeSynthesizer({ footprints, selectedId, onSelectId, persistedText, on
             <label className="block text-[10px] font-black text-pink-400 uppercase tracking-widest">VOIX UTILISÉE</label>
             <select value={voiceChoice} onChange={(e) => setVoiceChoice(e.target.value)} className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-3 text-[11px] font-bold text-white outline-none cursor-pointer">
               <option value="designed" className="bg-[#0a0a0c]">
-                {selectedFootprint?.designedVoiceId ? `★ Ma voix sur mesure (${selectedFootprint?.name})` : `Voix la plus proche (${selectedFootprint?.voiceName || 'Zephyr'})`}
+                {selectedFootprint?.designedVoiceId ? `★ Ma voix sur mesure (${selectedFootprint?.name})` : `Signature importée (voix la plus proche : ${selectedFootprint?.voiceName || 'Zephyr'})`}
               </option>
               {Object.entries(PREBUILT_VOICES).map(([name, desc]) => <option key={name} value={name} className="bg-[#0a0a0c]">{name} • {desc}</option>)}
             </select>
@@ -2421,41 +2421,6 @@ function ModeSynthesizer({ footprints, selectedId, onSelectId, persistedText, on
               </button>
             )}
           </div>}
-
-          <div className="space-y-4">
-            <label className="block text-[10px] font-black text-pink-400 uppercase tracking-widest">IMPACT CIBLE (STRATÉGIQUE)</label>
-            <div className="grid grid-cols-2 gap-2">
-              {Object.entries(IMPACT_MAP).map(([key, info]) => (
-                <button key={key} onClick={() => onImpactChange(key)} title={info.description}
-                  className={`flex flex-col items-center justify-center p-3 rounded-xl transition-all border ${persistedImpact === key ? 'bg-pink-600 border-pink-500 text-white' : 'bg-white/5 border-white/5 text-gray-500 hover:border-white/20'}`}>
-                  <i className={`fas ${info.icon} mb-1 text-xs`}></i>
-                  <span className="text-[8px] font-black uppercase tracking-tighter text-center leading-none">{info.label}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="space-y-4 pt-4 border-t border-white/5">
-            <label className="block text-[10px] font-black text-gray-600 uppercase tracking-widest">HUMEUR</label>
-            <div className="grid grid-cols-2 gap-2">
-              {Object.keys(EMOTION_MAP).map(cat => (
-                <button key={cat} onClick={() => { onCategoryChange(cat); onSubChange(EMOTION_MAP[cat].sub[0]); }}
-                  className={`py-2 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all border ${persistedCategory === cat ? 'bg-white/10 border-white/20 text-white' : 'bg-white/5 border-white/5 text-gray-500'}`}>
-                  {EMOTION_MAP[cat].label}
-                </button>
-              ))}
-            </div>
-            {persistedCategory && EMOTION_MAP[persistedCategory] && (
-              <div className="flex flex-wrap gap-2">
-                {EMOTION_MAP[persistedCategory].sub.map(sub => (
-                  <button key={sub} onClick={() => onSubChange(sub)}
-                    className={`px-3 py-1.5 rounded-full text-[8px] font-black uppercase tracking-widest border transition-all ${persistedSub === sub ? 'bg-pink-600 border-pink-500 text-white' : 'bg-white/5 border-white/5 text-gray-500'}`}>
-                    {sub}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
 
           {history.length > 0 && (
             <div className="space-y-4 pt-4 border-t border-white/5">
@@ -2600,7 +2565,7 @@ function ModeSynthesizer({ footprints, selectedId, onSelectId, persistedText, on
                 </button>
                 <div className="flex-1">
                   <div className="text-[10px] font-black text-pink-400 uppercase tracking-widest mb-1 italic">AUDIO HD PRÊT</div>
-                  <div className="text-xs font-black text-white uppercase">{isDialogue ? `${speakers[0].name} & ${speakers[1].name}` : selectedFootprint?.name} • Impact: {persistedImpact}</div>
+                  <div className="text-xs font-black text-white uppercase">{isDialogue ? `${speakers[0].name} & ${speakers[1].name}` : selectedFootprint?.name}</div>
                 </div>
                 <div className="flex gap-3">
                   <button onClick={() => downloadMp3(lastPcm, takeName)} disabled={isEncoding} className="p-5 bg-pink-600 text-white rounded-3xl flex items-center gap-3 hover:scale-105 transition-all shadow-lg shadow-pink-600/20">
@@ -2800,7 +2765,7 @@ function IdentityCard({ idt, onUpdate, onDelete, onUseVoice, onRefreshDna }) {
       </div>
 
       <div className="p-5 rounded-2xl border border-pink-500/40 bg-pink-600/10">
-        <div className="text-[10px] font-black text-pink-300 uppercase tracking-widest mb-2"><i className="fas fa-film mr-2"></i>Prompt voix pour Seedance, Omni…</div>
+        <div className="text-[10px] font-black text-pink-300 uppercase tracking-widest mb-2"><i className="fas fa-film mr-2"></i>Prompt voix (vidéo IA)</div>
         <div className="flex gap-3 items-start">
           <p className="flex-1 text-sm text-white leading-snug select-text">{d.videoPrompt}</p>
           <CopyButton text={d.videoPrompt} />
@@ -3327,7 +3292,7 @@ function normalizeProfile(raw, fallbackStatus = 'indeterminable') {
 }
 function pickPrompts(raw) {
   const c = (s) => (s || '').replace(/[«»“”"]/g, '').replace(/[ \t]+/g, ' ').trim();
-  return { identite: c(raw.prompt_identite), interpretation: c(raw.prompt_interpretation), seedance: c(raw.prompt_seedance), omni: c(raw.prompt_omni) };
+  return { identite: c(raw.prompt_identite), interpretation: c(raw.prompt_interpretation) };
 }
 const PROFILE_PROPS = {
   traits: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
@@ -3336,9 +3301,9 @@ const PROFILE_PROPS = {
     preuve: { type: 'STRING' }, confiance: { type: 'STRING', enum: ['haute', 'moyenne', 'faible'] }
   }, required: ['cle', 'valeur', 'statut'] } },
   synthese: { type: 'STRING' }, signature: { type: 'STRING' },
-  prompt_identite: { type: 'STRING' }, prompt_interpretation: { type: 'STRING' }, prompt_seedance: { type: 'STRING' }, prompt_omni: { type: 'STRING' }
+  prompt_identite: { type: 'STRING' }, prompt_interpretation: { type: 'STRING' }
 };
-const PROMPT_KEYS = ['prompt_identite', 'prompt_interpretation', 'prompt_seedance', 'prompt_omni'];
+const PROMPT_KEYS = ['prompt_identite', 'prompt_interpretation'];
 const respText = (data) => (data.candidates?.[0]?.content?.parts || []).filter(p => p.text).map(p => p.text).join('').trim().replace(/^```[a-z]*\s*|```$/g, '').trim();
 
 // MODE A : écoute approfondie de l'enregistrement (audio seul)
@@ -3430,10 +3395,10 @@ function identityText(name, profile, measures, prompts) {
   if (prompts) {
     out.push('', L('PROMPT VIDÉO — PARTIE 1 (identité permanente)', 'VIDEO PROMPT — PART 1 (permanent identity)'), prompts.identite || '');
     out.push('', L('PROMPT VIDÉO — PARTIE 2 (interprétation)', 'VIDEO PROMPT — PART 2 (delivery)'), prompts.interpretation || '');
-    out.push('', 'SEEDANCE', prompts.seedance || '', '', 'OMNI', prompts.omni || '');
   }
   return out.join('\n');
 }
+// Le prompt vocal de référence : un seul texte, valable pour tous les générateurs vidéo
 const fullVideoPrompt = (p) => [p?.identite, p?.interpretation].filter(Boolean).join('\n\n');
 
 // Décode un audio enregistré (base64) pour refaire les mesures (cartes créées avant la refonte)
@@ -3714,42 +3679,27 @@ function PromptBlock({ title, sub, text, accent, copyLabel }) {
 }
 
 function PromptDeck({ prompts, onRegenerate, busy, err }) {
-  const [scene, setScene] = useState('');
-  const presets = [
-    [L('Confidence intime', 'Intimate confession'), 'intimate confession, close to the camera, almost whispering'],
-    [L('Récit drôle', 'Funny story'), 'telling a funny personal story to a friend, amused'],
-    [L('Désaccord', 'Disagreement'), 'calm but firm disagreement'],
-    [L('Bonne nouvelle', 'Good news'), 'excited, sharing great news'],
-    [L('Réconfort', 'Comfort'), 'comforting someone who is sad'],
-    [L('Explication', 'Explaining'), 'explaining something clearly to camera']
-  ];
   if (!prompts) return null;
+  const full = fullVideoPrompt(prompts);
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <PromptBlock title={L('Partie 1 · Identité vocale permanente', 'Part 1 · Permanent voice identity')} sub={L('Identique dans toutes les vidéos', 'Identical in every video')} text={prompts.identite} />
-        <PromptBlock title={prompts.scene ? L('Partie 2 · Interprétation pour la scène', 'Part 2 · Delivery for the scene') : L('Partie 2 · Interprétation et comportement', 'Part 2 · Delivery and behavior')} sub={prompts.scene ? `${L('Scène', 'Scene')} : ${prompts.scene}` : L('Change selon la scène', 'Changes with the scene')} text={prompts.interpretation} />
-      </div>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <PromptBlock accent title="Seedance" sub={L('Paragraphe prêt à coller', 'Ready-to-paste paragraph')} text={prompts.seedance} copyLabel={L('Copier Seedance', 'Copy Seedance')} />
-        <PromptBlock accent title="Omni" sub={L('À placer juste après le nom du personnage', 'Place right after the character name')} text={prompts.omni} copyLabel={L('Copier Omni', 'Copy Omni')} />
+      <div className="sl-prompt hot">
+        <div className="flex items-start justify-between gap-3 mb-3">
+          <div className="min-w-0">
+            <div className="sl-ch-inline">{L('Prompt vocal de référence', 'Reference voice prompt')}</div>
+            <div className="text-[10px] text-gray-500 mt-0.5">{L('Un seul prompt, valable pour tous les générateurs vidéo (Seedance, Kling Omni…)', 'One prompt, valid for every video generator (Seedance, Kling Omni…)')}</div>
+          </div>
+          <CopyButton text={full} small label={L('Copier', 'Copy')} />
+        </div>
+        <p className="text-[13px] text-gray-100 leading-relaxed whitespace-pre-wrap select-text">{full || '—'}</p>
+        {full && <div className="mt-3 sl-mono text-[9px] text-gray-600">{full.split(/\s+/).filter(Boolean).length} {L('mots', 'words')} · {full.length} {L('caractères', 'characters')}</div>}
       </div>
       {onRegenerate && (
-        <div className="sl-panel p-4 sm:p-5">
-          <ChannelTitle icon="fa-clapperboard">{L('Adapter à une scène', 'Adapt to a scene')}</ChannelTitle>
-          <p className="text-[11px] text-gray-400 mb-3">{L("La partie 1 ne bouge pas. Seule l'interprétation s'adapte à l'intention de la scène, avec les vraies habitudes de la voix.", 'Part 1 stays the same. Only the delivery adapts to the scene, with the voice’s real habits.')}</p>
-          <div className="flex flex-wrap gap-2 mb-3">
-            {presets.map(([lab, val]) => <button key={lab} onClick={() => setScene(val)} className={`sl-chip ${scene === val ? 'on' : ''}`}>{lab}</button>)}
-          </div>
-          <div className="flex flex-col sm:flex-row gap-2">
-            <input value={scene} onChange={(e) => setScene(e.target.value)} placeholder={L('Ex : elle avoue un secret à sa meilleure amie, gênée mais soulagée', 'E.g. she confesses a secret to her best friend, embarrassed but relieved')} className="flex-1 bg-black/30 border border-white/10 rounded-xl px-4 py-3 text-sm text-white outline-none focus:border-pink-500" />
-            <button onClick={() => onRegenerate(scene)} disabled={busy} className="sl-btn-primary px-5 py-3 disabled:opacity-40">
-              {busy ? <><i className="fas fa-circle-notch fa-spin mr-2"></i>{L('Écriture...', 'Writing...')}</> : <><i className="fas fa-wand-magic-sparkles mr-2"></i>{scene.trim() ? L('Adapter', 'Adapt') : L('Régénérer', 'Regenerate')}</>}
-            </button>
-          </div>
-          {err && <p className="text-[11px] text-red-400 mt-2">{err}</p>}
+        <div className="flex justify-end">
+          <button onClick={() => onRegenerate('')} disabled={busy} className="sl-btn-ghost px-5 py-3 disabled:opacity-40">{busy ? <><i className="fas fa-circle-notch fa-spin mr-2"></i>{L('Écriture...', 'Writing...')}</> : <><i className="fas fa-rotate-right mr-2"></i>{L('Régénérer', 'Regenerate')}</>}</button>
         </div>
       )}
+      {err && <p className="text-[11px] text-red-400">{err}</p>}
     </div>
   );
 }
@@ -4498,8 +4448,7 @@ function IdentityStudio({ apiKey, onSave, onTranscript }) {
           </div>
           <div className="sl-actions">
             <CopyButton text={profile ? identityText(firstName.trim() || L('Sans prénom', 'Unnamed'), profile, media?.measures, prompts) : ''} label={L("Copier l'identité vocale", 'Copy voice identity')} />
-            <CopyButton text={prompts?.seedance || ''} label={L('Copier le prompt Seedance', 'Copy Seedance prompt')} />
-            <CopyButton text={prompts?.omni || ''} label={L('Copier le prompt Omni', 'Copy Omni prompt')} />
+            <CopyButton text={fullVideoPrompt(prompts)} label={L('Copier le prompt vocal', 'Copy the voice prompt')} />
             <button onClick={downloadFiche} disabled={!profile} className="sl-btn-ghost px-4 py-3 text-[10px]"><i className="fas fa-download mr-2"></i>{L('Télécharger la fiche', 'Download profile')}</button>
             <button onClick={() => { setStep('fiche'); setTab('fiche'); setEditing(true); }} className="sl-btn-ghost px-4 py-3 text-[10px]"><i className="fas fa-sliders mr-2"></i>{L('Modifier des paramètres', 'Edit parameters')}</button>
           </div>
@@ -4604,9 +4553,7 @@ function IdentityDossier({ idt, apiKey, onUpdate, onDelete, onDuplicate, onUseVo
 
           <div className="sl-actions">
             <CopyButton text={text} label={L("Copier l'identité vocale", 'Copy voice identity')} />
-            <CopyButton text={idt.prompts?.seedance || ''} label={L('Copier le prompt Seedance', 'Copy Seedance prompt')} />
-            <CopyButton text={idt.prompts?.omni || ''} label={L('Copier le prompt Omni', 'Copy Omni prompt')} />
-            <CopyButton text={fullVideoPrompt(idt.prompts)} label={L('Copier le prompt complet', 'Copy full prompt')} />
+            <CopyButton text={fullVideoPrompt(idt.prompts)} label={L('Copier le prompt vocal', 'Copy the voice prompt')} />
           </div>
 
           <div className="flex flex-col md:flex-row md:items-center gap-3 justify-between">
@@ -4654,7 +4601,7 @@ function IdentityDossier({ idt, apiKey, onUpdate, onDelete, onDuplicate, onUseVo
             ))}
           </div>
           {d.signature && <p className="text-sm text-pink-100/90 italic leading-snug select-text"><i className="fas fa-fingerprint mr-2 text-pink-400"></i>{d.signature}</p>}
-          <PromptBlock accent title={L('Prompt voix pour Seedance, Omni…', 'Voice prompt for Seedance, Omni…')} text={d.videoPrompt} />
+          <PromptBlock accent title={L('Prompt voix (vidéo IA)', 'Voice prompt (video AI)')} text={d.videoPrompt} />
           <div className="sl-actions"><CopyButton text={dnaText(idt)} label={L('Copier la fiche', 'Copy the profile')} /><button onClick={refresh} disabled={busy} className="sl-btn-ghost px-4 py-3 text-[10px]"><i className="fas fa-sync-alt mr-2"></i>{L("Refaire l'ADN", 'Redo the DNA')}</button></div>
         </>
       )}
@@ -4752,7 +4699,7 @@ function ModeIdentityV2({ identities, footprints, draftFpId, setDraftFpId, onCre
                 </div>
                 {idt.measures?.peaks?.length > 0 && <div className="mt-3 pointer-events-none"><WaveformPlayer peaks={idt.measures.peaks} duration={idt.measures.duration} height={26} showRuler={false} /></div>}
                 <p className="text-[12px] text-gray-400 mt-3 line-clamp-2">{idt.profile?.signature || idt.dna?.signature || idt.dna?.timbre || ''}</p>
-                {idt.prompts?.seedance && <div className="mt-3 flex gap-2" onClick={(e) => e.stopPropagation()}><CopyButton text={idt.prompts.seedance} small label="Seedance" /><CopyButton text={idt.prompts.omni || ''} small label="Omni" /></div>}
+                {idt.prompts && <div className="mt-3 flex gap-2" onClick={(e) => e.stopPropagation()}><CopyButton text={fullVideoPrompt(idt.prompts)} small label={L('Prompt vocal', 'Voice prompt')} /></div>}
               </div>
             ))}
           </div>
