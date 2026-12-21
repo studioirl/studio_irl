@@ -1130,7 +1130,7 @@ function stpPrev(){ if (curStp>1) goStp(curStp-1); }
 function physDefault(){
   return {
     freckles:{ on:false, zones:['visage','nez et joues'], other:'', density:'modérée', size:'fines', color:'brun clair', spread:'irrégulière' },
-    vitiligo:{ on:false, zones:['mains','bras'], shape:'plaques irrégulières', size:'moyennes', spread:'localisée', contrast:'marqué', count:3 },
+    vitiligo:{ on:false, zones:['mains','bras'], other:'', shape:'plaques irrégulières', size:'moyennes', spread:'localisée', contrast:'marqué', count:3 },
     moles:[],
     birthmarks:{ on:false, zones:['jambes'], color:'café au lait', size:'moyenne' },
     dimples:{ cheeks:false, chin:false, lumbar:false },
@@ -1143,7 +1143,7 @@ const PH = {
   frZones:['visage','nez et joues','épaules','poitrine','bras','dos'],
   frDensity:['rare','légère','modérée','dense'], frSize:['très fines','fines','moyennes','larges'],
   frColor:['beige clair','brun clair','brun roux','brun foncé'], frSpread:['concentrées au centre du visage','régulière','irrégulière','par amas','voile diffus'],
-  viZones:['visage','cou','mains','bras','poitrine','ventre','dos','jambes','pieds'],
+  viZones:['visage','cou','mains','main gauche','main droite','bras','poitrine','ventre','dos','jambes','jambe gauche','jambe droite','pieds'],
   viShape:['plaques arrondies','plaques irrégulières','taches ponctuelles','bandes allongées'], viSize:['petites','moyennes','grandes'],
   viSpread:['localisée','symétrique','asymétrique','étendue'], viContrast:['léger','marqué','très marqué'],
   moLoc:['joue gauche','joue droite','au-dessus de la lèvre','sous l\'œil gauche','sous l\'œil droit','front','menton','cou','clavicule gauche','clavicule droite','poitrine','ventre','dos','épaule gauche','épaule droite','bras gauche','bras droit','cuisse gauche','cuisse droite','mollet gauche','mollet droit'],
@@ -1187,6 +1187,7 @@ function renderPhys(){
   // B. Vitiligo
   o+=phBlock('vitiligo','Vitiligo',vi.on,
     phZones('vitiligo.zones',PH.viZones,vi.zones,'Zones du corps concernées')
+    +`<span class="ph-lab">Autre zone (à décrire, optionnel)</span><input class="ph-in" data-phin="vitiligo.other" value="${escH(vi.other||'')}" placeholder="Ex : avant-bras gauche">`
     +phChips('vitiligo.shape',PH.viShape,vi.shape,'Forme des zones')+phChips('vitiligo.size',PH.viSize,vi.size,'Taille')
     +phChips('vitiligo.spread',PH.viSpread,vi.spread,'Répartition')+phChips('vitiligo.contrast',PH.viContrast,vi.contrast,'Contraste avec la carnation')
     +`<span class="ph-lab">Nombre de zones : ${vi.count}</span><input type="range" min="1" max="12" value="${vi.count}" data-phrange="vitiligo.count" style="width:100%">`);
@@ -1267,7 +1268,7 @@ function physLines(p){
   const h=physFix(p); if(!h) return [];
   const L=[], j=a=>a.join(', ');
   const fr=h.freckles; if (fr.on){ const z=fr.zones.concat((fr.other||'').trim()?[fr.other.trim()]:[]); L.push(`- Taches de rousseur (éphélides) sur : ${j(z)||'le visage'}. Densité ${fr.density}, taille ${fr.size}, couleur ${fr.color}, répartition ${fr.spread}. Naturelles, non symétriques.`); }
-  const vi=h.vitiligo; if (vi.on) L.push(`- Vitiligo : ${vi.count} zone${vi.count>1?'s':''} dépigmentée${vi.count>1?'s':''} (${vi.shape}, taille ${vi.size}, répartition ${vi.spread}) sur : ${j(vi.zones)||'les zones visibles du corps'}. Contraste avec la carnation : ${vi.contrast}. Aspect naturel, contours nets, emplacements strictement respectés ; le reste de la peau garde sa carnation.`);
+  const vi=h.vitiligo; if (vi.on) L.push(`- Vitiligo : ${vi.count} zone${vi.count>1?'s':''} dépigmentée${vi.count>1?'s':''} (${vi.shape}, taille ${vi.size}, répartition ${vi.spread}) sur : ${j(vi.zones.concat((vi.other||'').trim()?[vi.other.trim()]:[]))||'les zones visibles du corps'}. Uniquement sur ces zones, nulle part ailleurs. Contraste avec la carnation : ${vi.contrast}. Aspect naturel, contours nets, emplacements strictement respectés ; le reste de la peau garde sa carnation.`);
   if (h.moles.length) L.push(`- Grains de beauté (${h.moles.length} au total), chacun EXACTEMENT à son emplacement et nulle part ailleurs :\n`+h.moles.map((m,i)=>`   ${i+1}. ${m.loc} : taille ${m.size}, forme ${m.shape}, couleur ${m.color}, intensité ${m.intensity}, ${m.relief}.`).join('\n'));
   const bm=h.birthmarks; if (bm.on) L.push(`- Tache de naissance ${bm.size}, couleur ${bm.color}, sur : ${j(bm.zones)||'le corps'}. Contours irréguliers, teinte naturelle.`);
   const di=h.dimples, dl=[]; if(di.cheeks) dl.push('fossettes aux joues'); if(di.chin) dl.push('fossette au menton'); if(di.lumbar) dl.push('fossettes lombaires (bas du dos, de part et d\'autre de la colonne)');
@@ -2193,6 +2194,11 @@ function stretchPrompt(p=params) {
 }
 
 function glutealDesc(p=params) {
+  const base = glutealDescBase(p);
+  if (p.popo && p.popo.ref) return base+" Photo de galbe fournie en référence : reprendre uniquement la forme des fesses. Ne jamais reprendre ses vêtements, sa tenue, ses couleurs, son fond ni la personne ; la tenue reste celle indiquée dans TENUE.";
+  return base;
+}
+function glutealDescBase(p=params) {
   const v=p.glutealVolume;
   if (isHeavy(p)) {
     const lvl = v>=80?'très volumineuse': v>=60?'volumineuse': v>=40?'ample':'modérée';
