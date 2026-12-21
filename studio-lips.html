@@ -556,15 +556,17 @@ function blobToBase64(blob) {
    ========================================================= */
 const IDB_NAME = 'studiolips_db';
 const IDB_STORE = 'footprints';
+const IDB_DRAFT_STORE = 'drafts'; // brouillon en cours (chaque étape est gardée, même si on change d'onglet)
 const IDB_ID_STORE = 'identities'; // cartes d'identité vocale : jamais effacées par la limite de la bibliothèque
 
 function openIDB() {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(IDB_NAME, 2);
+    const req = indexedDB.open(IDB_NAME, 3);
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE, { keyPath: 'id' });
       if (!db.objectStoreNames.contains(IDB_ID_STORE)) db.createObjectStore(IDB_ID_STORE, { keyPath: 'id' });
+      if (!db.objectStoreNames.contains(IDB_DRAFT_STORE)) db.createObjectStore(IDB_DRAFT_STORE, { keyPath: 'id' });
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -597,6 +599,17 @@ async function idbDelete(id, store = IDB_STORE) {
     tx.onerror = () => reject(tx.error);
   });
 }
+async function draftGet() {
+  const db = await openIDB();
+  return new Promise((resolve, reject) => {
+    const req = db.transaction(IDB_DRAFT_STORE, 'readonly').objectStore(IDB_DRAFT_STORE).get('current');
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function draftPut(d) { await idbPut({ ...d, id: 'current' }, IDB_DRAFT_STORE); }
+async function draftDelete() { await idbDelete('current', IDB_DRAFT_STORE); }
+
 async function idbClear() {
   // n'efface que la bibliothèque de voix : les cartes d'identité restent
   const db = await openIDB();
@@ -3569,16 +3582,20 @@ function LiveMeter({ level }) {
   );
 }
 
-function StepRail({ steps, current }) {
+function StepRail({ steps, current, onPick, reach }) {
   const idx = steps.findIndex(s => s.id === current);
   return (
     <div className="sl-rail">
-      {steps.map((s, i) => (
-        <div key={s.id} className={`sl-rail-step ${i < idx ? 'done' : ''} ${i === idx ? 'now' : ''}`}>
-          <span className="sl-rail-dot">{i < idx ? <i className="fas fa-check text-[9px]"></i> : i + 1}</span>
-          <span className="sl-rail-label">{s.label}</span>
-        </div>
-      ))}
+      {steps.map((s, i) => {
+        const ok = !!onPick && !!reach && s.id !== current && reach(s.id);
+        return (
+          <button type="button" key={s.id} disabled={!ok} onClick={() => ok && onPick(s.id)} title={ok ? L('Revenir à cette étape', 'Go back to this step') : ''}
+            className={`sl-rail-step ${i < idx ? 'done' : ''} ${i === idx ? 'now' : ''} ${ok ? 'cursor-pointer hover:border-pink-500/40' : 'cursor-default'}`}>
+            <span className="sl-rail-dot">{i < idx ? <i className="fas fa-check text-[9px]"></i> : i + 1}</span>
+            <span className="sl-rail-label">{s.label}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -3891,6 +3908,63 @@ function IdentityStudio({ apiKey, onSave, onTranscript }) {
   const recRef = useRef(null);
   const previewRef = useRef(null);
   const busy = step === 'analyse';
+  const [picker, setPicker] = useState(true);
+  const [savedAt, setSavedAt] = useState(null);
+  const loadedRef = useRef(false);
+
+  // Au retour dans l'onglet (ou après un rechargement) : on reprend là où on était
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      let d = null;
+      try { d = await draftGet(); } catch (e) { console.warn('Brouillon illisible', e); }
+      if (alive && d) {
+        const m = d.media ? { ...d.media, src: `data:${d.media.mime};base64,${d.media.base64}` } : null;
+        setMode(d.mode || null); setPicker(d.picker ?? !d.mode);
+        setBuilder(d.builder || BUILDER_DEFAULT); setLang(d.lang || lang); setWithText(!!d.withText);
+        setTranscript(d.transcript || ''); setMedia(m);
+        setBasic(d.basic || null); setProfile(d.profile || null); setPrompts(d.prompts || null);
+        setDescription(d.description || ''); setDesigned(d.designed || null); setVideoPrompt(d.videoPrompt || '');
+        setFirstName(d.firstName || ''); setPhoto(d.photo || null); setTab(d.tab || 'fiche');
+        setStep(d.step && d.step !== 'analyse' ? d.step : (d.basic ? 'fiche' : 'source'));
+        setSavedAt(d.savedAt || null);
+      }
+      loadedRef.current = true;
+    })();
+    return () => { alive = false; };
+  }, []);
+
+  // Chaque changement important est sauvegardé (sans la copie d'affichage de l'audio)
+  useEffect(() => {
+    if (!loadedRef.current) return;
+    const t = setTimeout(() => {
+      const empty = !mode && !basic && !media && !firstName && !transcript && !designed;
+      if (empty) { draftDelete().catch(() => {}); setSavedAt(null); return; }
+      const now = Date.now();
+      draftPut({
+        mode, picker, step: step === 'analyse' ? (basic ? 'fiche' : 'source') : step, builder, lang, withText, transcript,
+        basic, profile, prompts, description, designed, videoPrompt, firstName, photo, tab,
+        media: media && { kind: media.kind, name: media.name, base64: media.base64, mime: media.mime, measures: media.measures },
+        savedAt: now
+      }).then(() => setSavedAt(now)).catch(() => setError(L("Sauvegarde impossible : le stockage du navigateur est plein. Termine ou supprime une identité.", 'Could not save: browser storage is full. Finish or delete an identity.')));
+    }, 350);
+    return () => clearTimeout(t);
+  }, [mode, picker, step, builder, lang, withText, transcript, basic, profile, prompts, description, designed, videoPrompt, firstName, photo, tab, media]);
+
+  // Choisir un mode : sans rien effacer si c'est le même, sinon on demande avant de remplacer
+  const chooseMode = (m) => {
+    if (m !== mode && (basic || media)) {
+      if (!confirm(L('Remplacer la création en cours ? Elle sera effacée.', 'Replace the current creation? It will be erased.'))) return;
+      reset();
+    }
+    setMode(m); setStep('source'); setPicker(false);
+  };
+  const clearAll = () => {
+    if (!confirm(L('Effacer toute cette création en cours ?', 'Erase this whole creation?'))) return;
+    if (recRef.current) recRef.current.stop(true);
+    setRecording(false); draftDelete().catch(() => {}); reset(); setPicker(true);
+  };
+  const reach = (id) => id === 'source' || (id !== 'analyse' && !!basic);
 
   useEffect(() => {
     if (!busy) { setElapsed(0); return; }
@@ -4173,7 +4247,7 @@ function IdentityStudio({ apiKey, onSave, onTranscript }) {
   );
 
   /* ===== Choix du mode ===== */
-  if (!mode) {
+  if (!mode || picker) {
     return (
       <div className="space-y-8">
         <div className="text-center max-w-2xl mx-auto">
@@ -4181,8 +4255,18 @@ function IdentityStudio({ apiKey, onSave, onTranscript }) {
           <h2 className="text-3xl sm:text-5xl font-black tracking-tight text-white leading-[1.05]">{L('Donne à ton avatar une voix ', 'Give your avatar a voice ')}<span className="sl-grad">{L('vraiment humaine', 'that feels human')}</span></h2>
           <p className="text-gray-400 mt-4 text-sm sm:text-base">{L('Timbre, rythme, respirations, petits rires, façon de finir les phrases : tout ce qui fait qu’une voix est reconnaissable, réuni dans une fiche réutilisable et des prompts prêts pour Seedance et Omni.', 'Timbre, rhythm, breaths, little laughs, the way sentences end: everything that makes a voice recognizable, in a reusable profile and prompts ready for Seedance and Omni.')}</p>
         </div>
+        {mode && (basic || media) && (
+          <button onClick={() => setPicker(false)} className="sl-panel hot w-full p-5 flex flex-col sm:flex-row sm:items-center gap-4 text-left">
+            <span className="sl-ch">{L('En cours', 'Ongoing')}</span>
+            <span className="flex-1 min-w-0">
+              <span className="block text-white font-black truncate">{firstName || media?.name || L('Voix de A à Z', 'Voice from scratch')}</span>
+              <span className="block text-[11px] text-gray-400">{mode === 'creation' ? L('Voix de A à Z', 'Voice from scratch') : L('À partir d’une voix', 'From a voice')} · {L('reprendre à l’étape', 'resume at step')} {({ source: L('Source', 'Source'), analyse: L('Analyse', 'Analysis'), fiche: L('Fiche', 'Profile'), voix: L('Voix', 'Voice'), final: L('Prompts', 'Prompts') })[step] || L('Fiche', 'Profile')}</span>
+            </span>
+            <span className="sl-btn-primary px-6 py-3">{L('Reprendre', 'Resume')} <i className="fas fa-arrow-right ml-2"></i></span>
+          </button>
+        )}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <button onClick={() => { setMode('voix'); setStep('source'); }} className="sl-mode text-left group">
+          <button onClick={() => chooseMode('voix')} className="sl-mode text-left group">
             <div className="flex items-center justify-between mb-6"><span className="sl-ch">A</span><EqBars n={7} /></div>
             <h3 className="text-2xl font-black text-white">{L('Créer à partir d’une voix', 'Create from a voice')}</h3>
             <p className="text-sm text-gray-400 mt-2">{L('Enregistre-toi ou importe un audio ou une vidéo. Le studio mesure la voix sur le signal, puis l’IA l’écoute en détail.', 'Record yourself or import an audio or video file. The studio measures the voice on the signal, then the AI listens in detail.')}</p>
@@ -4193,7 +4277,7 @@ function IdentityStudio({ apiKey, onSave, onTranscript }) {
             </ul>
             <div className="mt-6 sl-btn-primary inline-flex px-6 py-3">{L('Commencer', 'Start')} <i className="fas fa-arrow-right ml-2 group-hover:translate-x-1 transition-transform"></i></div>
           </button>
-          <button onClick={() => { setMode('creation'); setStep('source'); }} className="sl-mode text-left group">
+          <button onClick={() => chooseMode('creation')} className="sl-mode text-left group">
             <div className="flex items-center justify-between mb-6"><span className="sl-ch">B</span><i className="fas fa-sliders text-pink-400/70 text-xl"></i></div>
             <h3 className="text-2xl font-black text-white">{L('Créer une voix de A à Z', 'Create a voice from scratch')}</h3>
             <p className="text-sm text-gray-400 mt-2">{L('Règle la hauteur, le timbre, le grain, le débit, les réactions spontanées et la personnalité. Le studio compose une identité cohérente et fabrique la voix.', 'Set pitch, timbre, grain, pace, spontaneous reactions and personality. The studio composes a coherent identity and builds the voice.')}</p>
@@ -4212,8 +4296,12 @@ function IdentityStudio({ apiKey, onSave, onTranscript }) {
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center gap-4 justify-between">
-        <button onClick={() => { if (step === 'source' || confirm(L('Abandonner cette création ?', 'Abandon this creation?'))) { if (recRef.current) recRef.current.stop(true); setRecording(false); reset(); } }} disabled={busy} className="text-[10px] font-black uppercase tracking-widest text-gray-500 hover:text-white self-start disabled:opacity-30"><i className="fas fa-arrow-left mr-2"></i>{L('Changer de mode', 'Change mode')}</button>
-        <StepRail steps={steps} current={step} />
+        <div className="flex flex-wrap items-center gap-4 self-start">
+          <button onClick={() => { if (recRef.current) recRef.current.stop(true); setRecording(false); setPicker(true); }} disabled={busy} className="text-[10px] font-black uppercase tracking-widest text-gray-500 hover:text-white disabled:opacity-30"><i className="fas fa-arrow-left mr-2"></i>{L('Changer de mode', 'Change mode')}</button>
+          <button onClick={clearAll} disabled={busy} className="text-[10px] font-black uppercase tracking-widest text-gray-600 hover:text-red-400 disabled:opacity-30"><i className="fas fa-rotate-left mr-2"></i>{L('Recommencer', 'Start over')}</button>
+          {savedAt && <span className="sl-mono text-[10px] text-gray-500"><i className="fas fa-cloud-arrow-up mr-1 text-pink-500/70"></i>{L('Sauvegardé', 'Saved')} {new Date(savedAt).toLocaleTimeString(isEN() ? 'en-GB' : 'fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>}
+        </div>
+        <StepRail steps={steps} current={step} onPick={setStep} reach={reach} />
       </div>
       {errorBox}
 
