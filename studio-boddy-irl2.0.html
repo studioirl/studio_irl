@@ -966,6 +966,7 @@ button,.tog,.tr-chip,.thumb,label{touch-action:manipulation}
                 <div class="spin-ring"></div>
                 <p class="spin-msg">Génération 4K en cours…</p>
                 <p class="spin-sub" id="spin-sub"></p>
+                <button class="act-btn outline act-sm" onclick="stopGeneration()" style="margin-top:10px">■ Arrêter</button>
               </div>
               <img id="main-img" alt="">
             </div>
@@ -1610,6 +1611,9 @@ const clone = o => JSON.parse(JSON.stringify(o));
 
 // BLOB STORAGE — safe Safari (pas de data URLs en mémoire)
 const store = { front:null, profileLeft:null, profileRight:null, back:null, threeQuarterBack:null, tattooShot:null };
+let STOP = false; // arrêt demandé par l'utilisateur
+function stopGeneration() { STOP = true; set('spin-sub','Arrêt en cours…'); }
+function checkStop() { if (STOP) { const e=new Error('Arrêté.'); e.code='stopped'; throw e; } }
 
 function storeSave(view, dataUrl) {
   if (store[view]?.url) { try { URL.revokeObjectURL(store[view].url); } catch(_){} }
@@ -1643,7 +1647,7 @@ const DEFAULT_PARAMS = clone(params);
 function set(id,v){ const e=document.getElementById(id); if(e) e.textContent=v; }
 function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
 let retryFn = null;
-function showErr(msg, retry){ const b=$('err-bar'),m=$('err-msg'); m.textContent=msg; retryFn=retry||null; $('err-retry').classList.toggle('hidden',!retryFn); b.classList.remove('hidden'); }
+function showErr(msg, retry){ if (STOP) return; const b=$('err-bar'),m=$('err-msg'); m.textContent=msg; retryFn=retry||null; $('err-retry').classList.toggle('hidden',!retryFn); b.classList.remove('hidden'); }
 function hideErr(){ $('err-bar').classList.add('hidden'); retryFn=null; }
 function retryLast(){ const f=retryFn; if(!f) return; hideErr(); f(); }
 function showInfo(msg){ $('info-msg').textContent=msg; $('info-bar').classList.remove('hidden'); }
@@ -1773,6 +1777,7 @@ function selectEngine(e) {
   ENGINE = e;
   $('eng-aistudio').className='eng-btn'+(e==='aistudio'?' sel-aistudio':'');
   $('eng-kie').className   ='eng-btn'+(e==='kie'   ?' sel-kie'   :'');
+  try { $('api-key').value = localStorage.getItem('studio-body-key-'+e) || ''; } catch(err) {}
   if (e==='aistudio') {
     $('api-lbl').textContent  = 'Clé API Google AI Studio · Google AI Studio API key';
     $('api-note').textContent = '🔶 Clé dispo sur aistudio.google.com/apikey (commence par AQ…) · Key available at aistudio.google.com/apikey (starts with AQ…)';
@@ -1789,11 +1794,13 @@ function enterApp() {
   const errEl = $('sp-err');
   if (!k) { errEl.textContent='Veuillez entrer votre clé API. · Please enter your API key.'; errEl.style.display='block'; return; }
   API_KEY = k;
+  try { localStorage.setItem('studio-body-key-'+ENGINE, k); } catch(e) {}
   errEl.style.display='none';
   $('splash').style.display='none';
   $('genderSelect').classList.add('show');
 }
 $('api-key').addEventListener('keydown',e=>{ if(e.key==='Enter') enterApp(); });
+try { const sk=localStorage.getItem('studio-body-key-'+ENGINE); if(sk) $('api-key').value=sk; } catch(e) {}
 
 function paintHeader() {
   if (ENGINE==='aistudio') {
@@ -1995,7 +2002,6 @@ function particularitesBlock(p){
   const lines=[];
   if (p.eyeVair) lines.push(`- Yeux vairons (hétérochromie) : Œil droit (du sujet) ${p.eyeColor||'de la couleur de la photo source'}, Œil gauche (du sujet) ${p.eyeColor2||'de la couleur de la photo source'}. Les deux couleurs doivent être clairement visibles.`);
   else if (p.eyeColor) lines.push(`- Couleur des yeux : ${p.eyeColor} (seule la couleur des iris change par rapport à l'image source).`);
-  else lines.push(`- Couleur des yeux : identique à l'image source, couleur exacte conservée (ne jamais la changer).`);
   (p.traits||[]).forEach(t=>{
     const d=TRAITS.find(x=>x.k===t.k); if(!d) return;
     const z=(t.zones&&t.zones.length)? t.zones.join(', ') : 'les zones visibles du corps';
@@ -2308,6 +2314,7 @@ async function callGoogle(job, refs, onStatus) {
   const RETRIES = [5000, 10000, 20000];
   let lastErr = null;
   for (let attempt=0; attempt<=RETRIES.length; attempt++) {
+    checkStop();
     try {
       onStatus?.(attempt===0 ? 'Envoi vers Google AI Studio…' : `Tentative ${attempt+1}…`);
       const d = await relayPost('/generate-google', Object.assign(jobPayload(job), { images }), GOOGLE_TIMEOUT);
@@ -2342,6 +2349,7 @@ async function callKie(job, refs, onStatus) {
   let imageUrls=[];
   const list=(refs||[]).filter(Boolean);
   for (let i=0;i<list.length;i++) {
+    checkStop();
     onStatus?.(`Upload image de référence ${i+1}/${list.length} vers kie.ai…`);
     try { imageUrls.push(await uploadKie(list[i])); }
     catch(e){ if (e.code==='key') throw e; console.warn('Upload kie.ai:',e.message); }
@@ -2352,7 +2360,9 @@ async function callKie(job, refs, onStatus) {
 
   let netFails = 0;
   for (let i=0;i<KIE_POLL_TRIES;i++) {
+    checkStop();
     await sleep(KIE_POLL_EVERY);
+    checkStop();
     onStatus?.(`Nano Banana génère… (${(i+1)*5}s)`);
     let sd;
     try {
@@ -2401,6 +2411,7 @@ function setBtnFront(loading, label) {
 async function generateFront() {
   if (!basePhoto) { showErr("Charge d'abord une photo source (visage)."); return; }
   if (isLoading) return;
+  STOP = false;
   hideErr(); hideInfo();
   isLoading=true;
   resetAll();
@@ -2439,6 +2450,7 @@ async function generateFront() {
 async function generateRest(skip=[]) {
   if (!store.front) { showErr("Génère d'abord la vue de face."); return; }
   if (isLoading) return;
+  STOP = false;
   hideErr(); hideInfo();
   isLoading=true;
 
@@ -2450,7 +2462,8 @@ async function generateRest(skip=[]) {
   const p = snap.front ? clone(snap.front) : clone(params);
   if (JSON.stringify(p)!==JSON.stringify(params)) showInfo("Les vues 360° reprennent les réglages du rendu de face. Utilise « Affiner la vue affichée » pour appliquer tes changements.");
 
-  const views=VIEWS.slice(1);
+  // Une seule vue par clic : c'est toi qui lances chaque vue
+  const views=VIEWS.slice(1).filter(v=>!store[v] && !skip.includes(v)).slice(0,1);
 
   try {
     let frontRef;
@@ -2491,7 +2504,8 @@ async function generateRest(skip=[]) {
   } finally {
     isLoading=false;
     syncBtn.disabled=false;
-    syncBtn.textContent='Relancer 360°';
+    const restLeft=VIEWS.slice(1).filter(v=>!store[v]);
+    syncBtn.textContent = restLeft.length ? 'Générer la vue suivante' : 'Relancer 360°';
     set('spin-sub','');
     scheduleSave();
   }
@@ -2505,6 +2519,7 @@ async function refineCurrent() {
   if (!store[view]) { showErr("Génère d'abord cette vue."); return; }
   if (isLoading) return;
   if (!basePhoto) { showErr("La photo source est manquante."); return; }
+  STOP = false;
   hideErr(); hideInfo();
   const base = snap[view] || snap.front || clone(DEFAULT_PARAMS);
   const p = clone(params);
@@ -2616,16 +2631,19 @@ async function idbGet(k){ const db=await idb(); return new Promise((res,rej)=>{ 
 
 let saveTimer=null;
 function scheduleSave() {
-  if (!VIEWS.some(v=>store[v])) return; // on ne sauvegarde que s'il y a au moins un rendu
+  if (!basePhoto && !VIEWS.some(v=>store[v])) return; // rien à sauvegarder
   clearTimeout(saveTimer);
   saveTimer=setTimeout(async()=>{ try { await idbSet('last', await buildProfile()); } catch(_){} }, 1500);
 }
+
+document.addEventListener('input', ()=>scheduleSave(), true);
+document.addEventListener('change', ()=>scheduleSave(), true);
 
 let lastSession=null;
 (async()=>{
   try {
     const o = await idbGet('last');
-    if (o && o.app==='studio-body' && o.renders && Object.keys(o.renders).length) {
+    if (o && o.app==='studio-body' && (o.photo || (o.renders && Object.keys(o.renders).length))) {
       lastSession=o;
       const b=$('resume-btn');
       b.textContent='↺ Reprendre ma dernière session ('+(o.gender==='homme'?'Homme':'Femme')+')';
