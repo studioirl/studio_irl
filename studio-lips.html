@@ -908,6 +908,7 @@ function friendlyError(status, msg, code) {
   if (code === 'config') return "Le studio n'est pas encore prêt côté serveur (réglage manquant). Préviens Studio IRL, ce n'est pas ta faute.";
   if (code === 'key' && status === 401) return "Clé API manquante. Reviens à l'accueil, touche « Changer de clé » et colle ta clé Google.";
   if (code === 'key') return "Clé invalide ou refusée par Google. Vérifie la clé collée au démarrage (bouton « Changer de clé » sur l'accueil).";
+  if (/voice was not found|permission to access it/i.test(msg || '')) return "Ta voix sur mesure n'est plus accessible avec la clé actuelle : elle a été créée avec une autre clé Google. Dans Synthèse (mode Une voix), clique sur « Recréer la voix sur mesure » : elle sera refaite avec ta clé actuelle. En attendant, choisis une voix prédéfinie.";
   if (code === 'model') return "Ce modèle Google n'est plus disponible : " + msg;
   if (code === 'bad_request') return "Demande refusée par le relais : " + msg;
   if (status === 429) return "Quota gratuit du jour atteint (ou trop de demandes d'un coup). Réessaie dans quelques minutes ou demain.";
@@ -2465,9 +2466,9 @@ function ModeSynthesizer({ footprints, selectedId, onSelectId, persistedText, on
                 <div className="text-[9px] text-gray-400">{linkedLabels.length ? `Habitudes entendues appliquées : ${linkedLabels.join(', ')}` : 'Aucune habitude entendue à appliquer.'}</div>
               </div>
             )}
-            {selectedFootprint && !selectedFootprint.designedVoiceId && (
+            {selectedFootprint && (!selectedFootprint.designedVoiceId || /plus accessible avec la clé/.test(error || '')) && (
               <button onClick={designForFootprint} disabled={isDesigning} className="w-full py-3 rounded-xl text-[9px] font-black uppercase tracking-widest border border-pink-500/40 text-pink-300 hover:bg-pink-600/20 transition-all">
-                {isDesigning ? <><i className="fas fa-circle-notch fa-spin mr-2"></i>Création...</> : <><i className="fas fa-magic mr-2"></i>Créer la voix sur mesure</>}
+                {isDesigning ? <><i className="fas fa-circle-notch fa-spin mr-2"></i>Création...</> : <><i className="fas fa-magic mr-2"></i>{selectedFootprint.designedVoiceId ? 'Recréer la voix sur mesure' : 'Créer la voix sur mesure'}</>}
               </button>
             )}
           </div>}
@@ -4819,13 +4820,18 @@ function App() {
   const [selectedFootprintId, setSelectedFootprintId] = useState(null);
   const [playingOriginalId, setPlayingOriginalId] = useState(null);
 
-  const [synthText, setSynthText] = useState('');
+  const [synthText, setSynthText] = useState(() => { try { return JSON.parse(localStorage.getItem('studiolips_synth') || 'null')?.text || ''; } catch (e) { return ''; } });
   const [synthPlan, setSynthPlan] = useState(null);
-  const [synthCategory, setSynthCategory] = useState('neutre');
-  const [synthSub, setSynthSub] = useState('Professionnel');
+  // Réglages de la Synthèse gardés entre deux visites (mode, personnages, langues, émotion, texte)
+  const synthSaved = (() => { try { return JSON.parse(localStorage.getItem('studiolips_synth') || 'null') || {}; } catch (e) { return {}; } })();
+  const [synthCategory, setSynthCategory] = useState(synthSaved.category || 'neutre');
+  const [synthSub, setSynthSub] = useState(synthSaved.sub || 'Professionnel');
   const [synthImpact, setSynthImpact] = useState('confronter');
-  const [synthMode, setSynthMode] = useState('solo');
-  const [synthSpeakers, setSynthSpeakers] = useState([{ name: 'Personnage 1', voice: 'auto', lang: '' }, { name: 'Personnage 2', voice: 'Charon', lang: '' }]);
+  const [synthMode, setSynthMode] = useState(synthSaved.mode || 'solo');
+  const [synthSpeakers, setSynthSpeakers] = useState(synthSaved.speakers || [{ name: 'Personnage 1', voice: 'auto', lang: '' }, { name: 'Personnage 2', voice: 'Charon', lang: '' }]);
+  useEffect(() => {
+    try { localStorage.setItem('studiolips_synth', JSON.stringify({ mode: synthMode, speakers: synthSpeakers, category: synthCategory, sub: synthSub, text: synthText })); } catch (e) {}
+  }, [synthMode, synthSpeakers, synthCategory, synthSub, synthText]);
   const [pendingSlot, setPendingSlot] = useState(null);
   const [identities, setIdentities] = useState([]);
   const [draftFpId, setDraftFpId] = useState(null);
