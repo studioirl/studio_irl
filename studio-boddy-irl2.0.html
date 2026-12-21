@@ -935,9 +935,15 @@ button,.tog,.tr-chip,.thumb,label{touch-action:manipulation}
         <div id="btn-refine" class="hidden">
           <button class="act-btn body-look act-sm row-ctr" id="refine-inner" onclick="refineCurrent()" style="margin-bottom:10px">✨ Affiner la vue affichée</button>
         </div>
-        <button class="act-btn primary" id="btn-front" onclick="generateFinal()">Lancer la génération finale (5 vues)</button>
+        <button class="act-btn primary" id="btn-front" onclick="generateFinal()">Lancer le rendu (face)</button>
         <div id="btn-sync" class="hidden mt3">
           <button class="act-btn dark keep" id="btn-sync-inner" onclick="generateRest()">Synchroniser les vues (360°)</button>
+          <button class="act-btn outline act-sm row-ctr" id="btn-regen" onclick="regenCurrent()" style="margin-top:8px">↻ Régénérer cette vue seulement</button>
+          <button class="act-btn outline act-sm row-ctr" onclick="openImport()" style="margin-top:8px">⬆ Importer une image déjà générée</button>
+          <div id="import-box" class="hidden" style="margin-top:8px">
+            <select id="import-view" style="width:100%;margin-bottom:6px"></select>
+            <input type="file" id="import-file" accept="image/*" onchange="onImportFile(event)" style="width:100%">
+          </div>
         </div>
         <div id="btn-lock" class="hidden mt3">
           <button class="act-btn lock-off" id="lock-btn" onclick="toggleLock()">J'active Body Look (verrouillage)</button>
@@ -1581,8 +1587,8 @@ async function generateFinal(){
   if (_t.on && _t.ref && !(_t.zone||'').trim()){ goStp(2); showErr("Indique sur quelle partie du corps le tatouage importé doit apparaître (étape 2, Tatouages)."); return; }
   syncTattooView(tattooShotWanted(params));
   goStp(4); histNew();
-  const ok = await generateFront();
-  if (ok && !isLoading) await generateRest([]);
+  // Une seule étape par clic : la face. Les autres vues se lancent une par une, à ta demande.
+  await generateFront();
 }
 
 </script>
@@ -1612,7 +1618,16 @@ const clone = o => JSON.parse(JSON.stringify(o));
 // BLOB STORAGE — safe Safari (pas de data URLs en mémoire)
 const store = { front:null, profileLeft:null, profileRight:null, back:null, threeQuarterBack:null, tattooShot:null };
 let STOP = false; // arrêt demandé par l'utilisateur
-function stopGeneration() { STOP = true; set('spin-sub','Arrêt en cours…'); }
+let ACTIVE = null; // requête réseau en cours (annulable)
+function stopGeneration() {
+  STOP = true;
+  if (ACTIVE) { try { ACTIVE.abort(); } catch(e) {} }
+  const ms=$('main-spin'); if (ms) ms.style.display='none';
+  VIEWS.forEach(v=>{ const m=$('ts-'+v)?.querySelector('.th-msg'); if (m && m.textContent && m.textContent!=='') m.textContent=''; });
+  const sb=$('btn-sync-inner'); if (sb) { sb.disabled=false; sb.textContent='Générer la vue suivante'; }
+  set('spin-sub','');
+  showInfo('Génération arrêtée. Rien d\'autre ne se lancera tant que tu n\'as pas relancé.');
+}
 function checkStop() { if (STOP) { const e=new Error('Arrêté.'); e.code='stopped'; throw e; } }
 
 function storeSave(view, dataUrl) {
@@ -2277,7 +2292,7 @@ function relayMessage(code, fallback) {
   return m[code] || fallback || 'Erreur inconnue.';
 }
 async function relayPost(path, payload, timeoutMs) {
-  const ctrl = new AbortController();
+  const ctrl = new AbortController(); ACTIVE = ctrl;
   const tid = setTimeout(()=>ctrl.abort(), timeoutMs);
   let res;
   try {
@@ -2288,6 +2303,7 @@ async function relayPost(path, payload, timeoutMs) {
       signal:ctrl.signal
     });
   } catch(e) {
+    if (STOP) checkStop();
     const err = new Error(e.name==='AbortError' ? relayMessage('timeout') : 'Pas de connexion au serveur. Vérifie ta connexion internet puis réessaie.');
     err.code = e.name==='AbortError' ? 'timeout' : 'network';
     throw err;
@@ -2366,13 +2382,14 @@ async function callKie(job, refs, onStatus) {
     onStatus?.(`Nano Banana génère… (${(i+1)*5}s)`);
     let sd;
     try {
-      const ctrl = new AbortController(); const tid=setTimeout(()=>ctrl.abort(),20000);
+      const ctrl = new AbortController(); ACTIVE = ctrl; const tid=setTimeout(()=>ctrl.abort(),20000);
       try {
         const sr = await fetch(`https://api.kie.ai/api/v1/jobs/recordInfo?taskId=${encodeURIComponent(taskId)}`,{headers:{'Authorization':`Bearer ${API_KEY}`},signal:ctrl.signal});
         sd = await sr.json();
       } finally { clearTimeout(tid); }
       netFails = 0;
     } catch(e) {
+      if (STOP) checkStop();
       if (++netFails>=6) { const er=new Error('Connexion perdue pendant la génération. Vérifie ta connexion puis réessaie.'); er.code='network'; throw er; }
       continue;
     }
@@ -2402,19 +2419,56 @@ async function callEngine(job, refs, onStatus) {
 // ══════════════════════════════════════════════════════════════
 // GÉNÉRATION — FACE
 // ══════════════════════════════════════════════════════════════
+function updateSyncLabel() {
+  const left = VIEWS.slice(1).filter(v=>!store[v]);
+  const b = $('btn-sync-inner'); if (b) b.textContent = left.length ? 'Générer la vue suivante' : 'Relancer 360°';
+}
+// Régénérer seulement la vue affichée, sans toucher aux autres
+async function regenCurrent() {
+  const v = currentView;
+  if (isLoading) return;
+  if (v === 'front') { if (!store.front) { showErr("Génère d'abord la vue de face."); return; } await generateFront(true); return; }
+  if (!store.front) { showErr("Génère d'abord la vue de face."); return; }
+  await generateRest([], v);
+}
+// Importer une image déjà générée (elle sert de référence pour la suite)
+function openImport() {
+  const sel = $('import-view');
+  sel.innerHTML = VIEWS.map(v=>`<option value="${v}">${VIEW_LABELS[v]||v}</option>`).join('');
+  $('import-box').classList.toggle('hidden');
+}
+function onImportFile(e) {
+  const f = e.target.files?.[0]; e.target.value = '';
+  if (!f) return;
+  const v = $('import-view').value;
+  if (!v) { showErr('Clique sur « Importer une image » et choisis la vue.'); return; }
+  const r = new FileReader();
+  r.onload = () => {
+    const bu = storeSave(v, r.result);
+    snap[v] = clone(params);
+    putImage(v, bu);
+    if (v === 'front') { showArea(); showPostGen(); }
+    selectView(v);
+    $('import-box').classList.add('hidden');
+    updateSyncLabel();
+    scheduleSave();
+  };
+  r.readAsDataURL(f);
+}
+
 function setBtnFront(loading, label) {
   const b=$('btn-front');
   b.disabled=loading||isLocked;
-  b.textContent=label||(loading?'Calcul en cours…':'Lancer la génération finale (5 vues)');
+  b.textContent=label||(loading?'Calcul en cours…':'Lancer le rendu (face)');
 }
 
-async function generateFront() {
+async function generateFront(keep=false) {
   if (!basePhoto) { showErr("Charge d'abord une photo source (visage)."); return; }
   if (isLoading) return;
   STOP = false;
   hideErr(); hideInfo();
   isLoading=true;
-  resetAll();
+  if (!keep) resetAll();
   showArea();
   setBtnFront(true);
   set('spin-sub','Préparation…');
@@ -2447,7 +2501,7 @@ async function generateFront() {
 // ══════════════════════════════════════════════════════════════
 // GÉNÉRATION — 360° (séquentielle) : le rendu de face validé sert de référence du corps
 // ══════════════════════════════════════════════════════════════
-async function generateRest(skip=[]) {
+async function generateRest(skip=[], only=null) {
   if (!store.front) { showErr("Génère d'abord la vue de face."); return; }
   if (isLoading) return;
   STOP = false;
@@ -2463,7 +2517,7 @@ async function generateRest(skip=[]) {
   if (JSON.stringify(p)!==JSON.stringify(params)) showInfo("Les vues 360° reprennent les réglages du rendu de face. Utilise « Affiner la vue affichée » pour appliquer tes changements.");
 
   // Une seule vue par clic : c'est toi qui lances chaque vue
-  const views=VIEWS.slice(1).filter(v=>!store[v] && !skip.includes(v)).slice(0,1);
+  const views = only ? [only] : VIEWS.slice(1).filter(v=>!store[v] && !skip.includes(v)).slice(0,1);
 
   try {
     let frontRef;
@@ -2504,8 +2558,7 @@ async function generateRest(skip=[]) {
   } finally {
     isLoading=false;
     syncBtn.disabled=false;
-    const restLeft=VIEWS.slice(1).filter(v=>!store[v]);
-    syncBtn.textContent = restLeft.length ? 'Générer la vue suivante' : 'Relancer 360°';
+    updateSyncLabel();
     set('spin-sub','');
     scheduleSave();
   }
