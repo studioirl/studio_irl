@@ -1179,8 +1179,8 @@ async function generateVideoPrompt(fp, apiKey) {
   return cleanVideoPrompt(txt);
 }
 
-async function planSpeech(text, impactTarget, category, apiKey, notes = []) {
-  const consignes = notes.map(n => `- « ${n.note} » (vers : « ${text.slice(Math.max(0, n.offset - 40), n.offset).replace(/\n/g, ' ')} »)`).join('\n');
+async function planSpeech(text, impactTarget, category, apiKey, notes = [], globalDirection = '') {
+  const consignes = [globalDirection?.trim() ? `- « ${globalDirection.trim()} » (consigne pour tout le texte)` : '', ...notes.map(n => `- « ${n.note} » (vers : « ${text.slice(Math.max(0, n.offset - 40), n.offset).replace(/\n/g, ' ')} »)`)].filter(Boolean).join('\n');
   const body = {
     task: 'plan_voix',
     vars: { texte: text, impact: impactTarget || 'éveiller', humeur: category || 'neutre', consignes },
@@ -1646,11 +1646,12 @@ function parseDialogue(text, speakerNames) {
   return { segments, names };
 }
 
-async function planDialogue(segments, names, impactTarget, category, apiKey) {
+async function planDialogue(segments, names, impactTarget, category, apiKey, globalDirection = '') {
+  const consignes = globalDirection?.trim() ? `- « ${globalDirection.trim()} » (consigne pour tout le texte : à respecter dans la nuance de chaque réplique)` : '';
   const lines = segments.map((s, i) => `${i + 1}. [${names[s.speaker]}] ${s.text}${s.direction ? `   (consigne de l'autrice, à respecter : ${s.direction})` : ''}`).join('\n');
   const body = {
     task: 'plan_dialogue',
-    vars: { nom1: names[0], nom2: names[1], repliques: lines, impact: impactTarget || 'éveiller', humeur: category || 'neutre' },
+    vars: { nom1: names[0], nom2: names[1], repliques: lines, impact: impactTarget || 'éveiller', humeur: category || 'neutre', consignes },
     contents: [{ role: 'user', parts: [{ text: PROMPT }] }],
     generationConfig: {
       responseMimeType: "application/json",
@@ -2200,9 +2201,35 @@ function ModeSynthesizer({ footprints, selectedId, onSelectId, persistedText, on
   const [isTranslating, setIsTranslating] = useState(false);
   // Dernière traduction faite : évite de retraduire un texte déjà dans la bonne langue
   const translatedRef = useRef({ lang: null, text: null });
+  // Traduit chaque réplique dans la langue de son personnage (prénom : réplique), en gardant l'ordre et les annotations
+  const translateDialogueLines = async (text) => {
+    const lines = text.split('\n');
+    const names = speakers.map((sp, i) => (sp.name || `Personnage ${i + 1}`).trim().toLowerCase());
+    const groups = speakers.map(() => []);
+    lines.forEach((ln, li) => {
+      const m = ln.match(/^\s*([^:：]+?)\s*[:：]/);
+      if (!m) return;
+      const k = names.indexOf(m[1].trim().toLowerCase());
+      if (k >= 0) groups[k].push(li);
+    });
+    const out = [...lines];
+    for (let k = 0; k < speakers.length; k++) {
+      if (!groups[k].length) continue;
+      const target = speakers[k].lang || outLang;
+      const script = groups[k].map(li => lines[li]).join('\n');
+      const tr = (await translateScript(script, target, apiKey)).split('\n');
+      if (tr.length !== groups[k].length) { console.warn('Traduction désalignée, réplique gardée telle quelle', speakers[k].name); continue; }
+      groups[k].forEach((li, j) => { out[li] = tr[j]; });
+    }
+    return out.join('\n');
+  };
   const autoTranslate = async (lang, text) => {
     if (!text.trim()) return text;
-    if (isDialogue && speakers.some(s => s.lang)) return text; // chaque personnage a sa langue : pas de traduction globale
+    if (isDialogue && speakers.some(s => s.lang)) { // chaque personnage a sa langue : traduction réplique par réplique
+      const out = await translateDialogueLines(text);
+      if (out !== text) { onTextChange(out); onPlanChange(null); }
+      return out;
+    }
     if (translatedRef.current.lang === lang && translatedRef.current.text === text) return text;
     const out = await translateScript(text, lang, apiKey);
     translatedRef.current = { lang, text: out };
@@ -2283,7 +2310,7 @@ function ModeSynthesizer({ footprints, selectedId, onSelectId, persistedText, on
       let parsed;
       try { parsed = parsedDialogue(); } catch (err) { setError(err.message); setIsPlanning(false); return; }
       try {
-        onPlanChange(await planDialogue(parsed.segments, parsed.names, persistedImpactOff, persistedCategory, apiKey));
+        onPlanChange(await planDialogue(parsed.segments, parsed.names, persistedImpactOff, persistedCategory, apiKey, globalDirection));
       } catch (err) {
         setError(`Direction automatique indisponible (${err.message}). Tu peux régler chaque réplique à la main.`);
         onPlanChange(parsed.segments);
@@ -2292,7 +2319,7 @@ function ModeSynthesizer({ footprints, selectedId, onSelectId, persistedText, on
     }
     try {
       const ex = extractNotes(persistedText);
-      const result = await planSpeech(ex.text, persistedImpactOff, persistedCategory, apiKey, ex.notes);
+      const result = await planSpeech(ex.text, persistedImpactOff, persistedCategory, apiKey, ex.notes, globalDirection);
       if (result && result.speech_plan && result.speech_plan.length > 0) {
         onPlanChange(attachNotes(ex.text, ex.notes, result.speech_plan));
       } else { throw new Error("Planification vide."); }
@@ -2534,6 +2561,11 @@ function ModeSynthesizer({ footprints, selectedId, onSelectId, persistedText, on
                         </button>
                       );
                     })}
+                    {speakers.some(sp => sp.lang) && (
+                      <button type="button" onClick={translateText} disabled={isTranslating || !persistedText.trim()} className="px-4 py-2 rounded-xl text-[10px] font-black uppercase border border-white/20 text-white hover:bg-white/10 disabled:opacity-40">
+                        <i className="fas fa-language mr-2"></i>{isTranslating ? 'Traduction...' : 'Traduire chaque réplique'}
+                      </button>
+                    )}
                   </div>
                 </div>
               )}
