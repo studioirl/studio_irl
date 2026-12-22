@@ -996,6 +996,8 @@ function validateSetup(){
   if(!state.mainAvatar){err.textContent='Avatar principal obligatoire !';err.style.display='block';return;}
   err.style.display='none';
   showApp();
+  document.getElementById('app').classList.remove('visible');
+  if(window.sfhVisit)sfhVisit.open();
 }
 
 function showApp(){
@@ -4251,13 +4253,14 @@ function usingMarker(view){return !avViews[view];}
 function build(){
   if($('sfhVisit'))return;css();css2();
   var d=document.createElement('div');d.id='sfhVisit';
-  d.innerHTML='<div class="vz-top"><button id="vzClose">✕</button><button id="vzHomeBtn">🏠 Maison</button><button id="vzBack">↩</button><select id="vzRoom"></select><button id="vzEdit">✏️ Portes</button><button id="vzAv">🧍 Avatar</button></div>'+
+  d.innerHTML='<div class="vz-top"><button id="vzClose">✕</button><button id="vzSetupBtn">⚙ Clé &amp; habitants</button><button id="vzHomeBtn">🏠 Maison</button><button id="vzBack">↩</button><select id="vzRoom"></select><button id="vzEdit">✏️ Portes</button><button id="vzAv">🧍 Avatar</button></div>'+
   '<div class="vz-stage" id="vzStage"><div class="vz-frame" id="vzFrame"><img class="vz-img" id="vzImg" alt=""><div id="vzDoors"></div><img class="vz-avatar" id="vzAvatar" alt=""></div></div>'+
   '<div class="vz-bar" id="vzBar"></div>'+
   '<div id="vzHome"></div>'+
   '<div id="vzViews"></div>';
   document.body.appendChild(d);
-  $('vzClose').onclick=close;
+  $('vzClose').onclick=function(){if(view==='room'){view='home';render();}else{close();if(!$('app').classList.contains('visible'))goSetup();}};
+  $('vzSetupBtn').onclick=function(){close();goSetup();};
   $('vzHomeBtn').onclick=function(){view='home';render();};
   $('vzBack').onclick=function(){if(stack.length){cur=stack.pop();render();}};
   $('vzRoom').onchange=function(){stack.push(cur);cur=this.value;render();};
@@ -4374,6 +4377,16 @@ function renderBar(){
   }
   var hh=document.createElement('div');hh.className='vz-hint';hh.textContent=(doors[cur]&&doors[cur].length)?'Touche une porte pour passer dans l\'autre pièce.':'Aucune porte ici. Touche « ✏️ Portes » pour en relier une.';b.appendChild(hh);
   btn('🪪 Vues de l\'avatar',openViews);
+  btn('🎬 Créer une scène',toScene,'go');
+}
+function toScene(){
+  var key=cur,base=key,sub='';
+  try{if(CHAMBRE_SUBTYPE_LABELS[key]){base='chambre';sub=key;}}catch(e){}
+  try{selectRoom(base,labelOf(base));}catch(e){}
+  if(sub){try{state.roomSubtype=sub;var se=$('chambreSubtypeSelect');if(se){se.value=sub;se.dispatchEvent(new Event('change'));}}catch(e){}}
+  setTimeout(function(){try{if(!state.roomImg)state.roomImg=R[key];}catch(e){}},400);
+  close();
+  $('app').classList.add('visible');window.scrollTo(0,0);
 }
 function paintAvatar(){
   var a=$('vzAvatar'),fr=$('vzFrame');if(!a)return;
@@ -4491,6 +4504,7 @@ function setHomeView(h){
   if(b)b.style.display=h?'none':'';
   if(hm)hm.style.display=h?'block':'none';
   if(hb)hb.style.display=h?'none':'';
+  var sb=$('vzSetupBtn');if(sb)sb.style.display=h?'':'none';
   ['vzBack','vzRoom','vzEdit','vzAv'].forEach(function(i){var e=$(i);if(e)e.style.display=h?'none':'';});
 }
 function enterRoom(k){view='room';cur=k;stack=[];render(true);}
@@ -4537,7 +4551,7 @@ function renderHome(){
   w.appendChild(hsec('Moments de vie'));
   var g2=document.createElement('div');g2.className='vzh-grid';w.appendChild(g2);
   MODES_HOME.forEach(function(m){var k=m[0];g2.appendChild(tile({cls:'vzh-tile',label:m[1],img:MOM[k],slot:k,empty:'Ta photo ici',active:!!state[k],
-    onTap:function(){toggleMode(k);tst(state[k]?'Mode activé : complète-le dans le formulaire':'Mode désactivé');renderHome();}}));});
+    onTap:function(){toggleMode(k);renderHome();}}));});
   // 4. Ambiance : calme / chaos, emplacements photo
   w.appendChild(hsec('Ambiance'));
   var g3=document.createElement('div');g3.className='vzh-grid vzh-ambi';w.appendChild(g3);
