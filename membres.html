@@ -2548,10 +2548,10 @@ async function mountChat(key, host, scope) {
 
   /* zone d'écriture */
   const canWrite = !scope.readonly || state.admin;
-  let pending = null;
+  let pending = [];
   if (canWrite) {
     const input = el('input', { type: 'text', placeholder: scope.room ? 'Pose ta question ou partage ton avis sur ce studio…' : 'Écris un message… (@prénom pour mentionner)', maxlength: 1000, autocomplete: 'off' });
-    const file = el('input', { type: 'file', accept: 'image/*', hidden: true });
+    const file = el('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true });
     const cam = el('button', { type: 'button', class: 'btn2 cam', title: 'Ajouter une image' }, '📷');
     const chip = el('div', { class: 'attach', hidden: true });
     const sugg = el('div', { class: 'sugg', hidden: true });
@@ -2560,9 +2560,9 @@ async function mountChat(key, host, scope) {
     host.append(chip, sugg, form);
     cam.addEventListener('click', () => file.click());
     file.addEventListener('change', () => {
-      pending = file.files[0] || null; file.value = '';
-      chip.replaceChildren(); chip.hidden = !pending;
-      if (pending) chip.append('📷 ' + pending.name + ' ', el('button', { type: 'button', class: 'x', onclick: () => { pending = null; chip.hidden = true; } }, '✕'));
+      pending = [...file.files]; file.value = '';
+      chip.replaceChildren(); chip.hidden = !pending.length;
+      if (pending.length) chip.append('📷 ' + pending.length + ' image' + (pending.length > 1 ? 's' : '') + ' ', el('button', { type: 'button', class: 'x', onclick: () => { pending = []; chip.hidden = true; } }, '✕'));
     });
     input.addEventListener('input', () => {
       const m = input.value.match(/(?:^|\s)@([\p{L}\-']*)$/u);
@@ -2575,15 +2575,19 @@ async function mountChat(key, host, scope) {
     });
     form.addEventListener('submit', async ev => {
       ev.preventDefault();
-      const text = input.value.trim(); if (!text && !pending) return;
+      const text = input.value.trim(); if (!text && !pending.length) return;
       input.disabled = send.disabled = cam.disabled = true;
-      let path = null;
-      try { if (pending) path = await uploadImage(pending); }
+      const paths = [];
+      try { for (const f of pending) paths.push(await uploadImage(f)); }
       catch (er) { input.disabled = send.disabled = cam.disabled = false; toast('Image non envoyée : ' + frErr(er)); return; }
-      const r = await sb.from('messages').insert({ content: text, room: scope.room, salon_id: scope.salon, image_path: path, lang: langNow() }).select().single();
+      const items = paths.length
+        ? paths.map((p, i) => ({ content: i === 0 ? text : '', room: scope.room, salon_id: scope.salon, image_path: p, lang: langNow() }))
+        : [{ content: text, room: scope.room, salon_id: scope.salon, image_path: null, lang: langNow() }];
+      const r = await sb.from('messages').insert(items).select();
       input.disabled = send.disabled = cam.disabled = false; input.focus();
       if (r.error) { toast('Message non envoyé : ' + frErr(r.error)); return; }
-      input.value = ''; pending = null; chip.hidden = true; sugg.hidden = true; clearEmpty(); add(r.data, true);
+      input.value = ''; pending = []; chip.hidden = true; sugg.hidden = true; clearEmpty();
+      (r.data || []).forEach(m => add(m, true));
     });
   } else host.append(el('div', { class: 'ro' }, '📣 Seule Marie peut écrire ici. Tu peux réagir aux messages.'));
 
