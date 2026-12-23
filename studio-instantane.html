@@ -202,6 +202,13 @@
 
   <section id="step2" style="display:none;">
     <div class="step-label"><b>02</b> Catégorie</div>
+    <label style="display:flex;align-items:center;gap:10px;margin-bottom:14px;cursor:pointer;"><input type="checkbox" id="keepClothes" style="width:20px;height:20px;"> <span>Garder les vêtements tels quels</span></label>
+    <div class="cat-card" id="directOpen" style="cursor:pointer;margin-bottom:14px;"><h3>✎ Direction de scène</h3><p>Écris toi-même la scène que tu veux, avec tes mots.</p></div>
+    <div id="directBox" class="custom-box" style="display:none;">
+      <textarea id="directText" maxlength="600" placeholder="Ex : elle attend son café au comptoir d'une boulangerie, pressée, le sac à moitié ouvert..."></textarea>
+      <div class="hint">Décris ce qui se passe, le lieu et l'ambiance. Le rendu reste un instantané sur le vif.</div>
+      <div style="margin-top:12px;"><button class="btn small" id="directGen" type="button" disabled>Générer</button></div>
+    </div>
     <div class="cat-grid" id="catGrid"></div>
   </section>
 
@@ -314,6 +321,7 @@ let avatarMime = "image/jpeg";
 let partnerBase64 = null;
 let partnerMime = "image/jpeg";
 let currentCategory = null;
+const KEEP_CLOTHES = " Les vêtements de chaque personne restent exactement ceux de l'image de référence : mêmes pièces, mêmes couleurs, mêmes détails, sans aucun changement.";
 let selectedScenes = [];
 
 
@@ -456,6 +464,7 @@ function handleAvatarFile(file){
     avatarBase64 = dataUrl.split(",")[1];
     renderAvatarPreview(dataUrl);
     buildCategoryGrid();
+    updateDirectBtn();
     document.getElementById("step2").style.display = "block";
     document.getElementById("step2").scrollIntoView({behavior:"smooth", block:"start"});
   };
@@ -686,7 +695,8 @@ async function runScene(scene, card, cat){
   try{
     let fullPrompt = scene.prompt.replace("[AVATAR]", "la personne de gauche de l'image de référence fournie");
     if(cat.needsPartner) fullPrompt = fullPrompt.replace("[PARTNER]", "la personne de droite de l'image de référence fournie (l'image de référence montre les deux personnes côte à côte : ne pas reproduire cette mise en page)");
-    if(scene.id !== "custom") fullPrompt += spontaneNote();
+    if(document.getElementById("keepClothes").checked) fullPrompt += KEEP_CLOTHES;
+    if(scene.id !== "custom" && scene.id !== "direct") fullPrompt += spontaneNote();
     const refImages = cat.needsPartner
       ? [{data: avatarBase64, mime: avatarMime}, {data: partnerBase64, mime: partnerMime}]
       : [{data: avatarBase64, mime: avatarMime}];
@@ -707,6 +717,43 @@ async function runScene(scene, card, cat){
   }
 }
 
+
+/* ---------------------------------------------------------
+   Option 2 — Direction de scène (photo + texte, sans catégorie)
+--------------------------------------------------------- */
+const directOpen = document.getElementById("directOpen");
+const directBox = document.getElementById("directBox");
+const directText = document.getElementById("directText");
+const directGen = document.getElementById("directGen");
+function updateDirectBtn(){ directGen.disabled = !avatarBase64 || directText.value.trim().length < 5; }
+directOpen.addEventListener("click", ()=>{
+  directBox.style.display = "block";
+  updateDirectBtn();
+  directBox.scrollIntoView({behavior:"smooth", block:"start"});
+});
+directText.addEventListener("input", updateDirectBtn);
+directGen.addEventListener("click", async ()=>{
+  if(remaining() < 1){
+    alert("Tes 2 images offertes ont été utilisées.");
+    return;
+  }
+  const scene = {
+    id: "direct",
+    label: "Direction de scène",
+    prompt: "Photo volée de la scène suivante, décrite avec les mots de la personne : « " + directText.value.trim() + " ». [AVATAR] est la personne de la scène."
+  };
+  const grid = document.getElementById("resultsGrid");
+  grid.innerHTML = "";
+  const card = document.createElement("div");
+  card.className = "result-card";
+  card.innerHTML = `<div class="rc-status"><span class="loader"></span><div style="margin-top:10px;">${scene.label}</div></div>`;
+  grid.appendChild(card);
+  document.getElementById("step4").style.display = "block";
+  document.getElementById("step4").scrollIntoView({behavior:"smooth", block:"start"});
+  document.getElementById("progressLine").textContent = "0 / 1 générées";
+  await runScene(scene, card, {needsPartner:false});
+  document.getElementById("progressLine").textContent = "1 / 1 générées";
+});
 
 async function kieUpload(ref){
   const mime = ref.mime || "image/jpeg";
