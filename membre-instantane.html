@@ -550,6 +550,8 @@ body.free #nav, body.free #notifBar, body.free #annBanner{display:none!important
   <div id="iaReqs" style="color:#aa9eb0;">Chargement…</div>
   <h3 style="margin:18px 0 6px;font-size:1rem;color:#ffc93c;">Personnes ajoutées</h3>
   <div id="iaList" style="color:#aa9eb0;">Chargement…</div>
+  <h3 style="margin:18px 0 6px;font-size:1rem;color:#ffc93c;">Nouvelles inscriptions</h3>
+  <div id="iaSignups" style="color:#aa9eb0;">Chargement…</div>
 </div>
 <style>
 #iaBox .ia-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #382e44;}
@@ -599,7 +601,19 @@ body.free #nav, body.free #notifBar, body.free #annBanner{display:none!important
       });
     });
   }
-  function loadAll(){ loadReqs(); load(); }
+  function loadSignups(){
+    iaSb.rpc('instantane_signups').then(function(r){
+      var S = document.getElementById('iaSignups');
+      if(r.error){ S.textContent = 'Erreur : ' + r.error.message; return; }
+      var rows = r.data || [];
+      if(!rows.length){ S.textContent = 'Aucune inscription pour le moment.'; return; }
+      S.innerHTML = rows.map(function(x){
+        var d = new Date(x.created_at).toLocaleString('fr-FR');
+        return '<div class="ia-row"><span>' + esc(x.email) + '</span><small>' + esc(d) + '</small></div>';
+      }).join('');
+    });
+  }
+  function loadAll(){ loadReqs(); load(); loadSignups(); }
   function start(){
     box.hidden = false;
     document.getElementById('iaAdd').onclick = function(){
