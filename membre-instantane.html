@@ -445,6 +445,8 @@ body.free #nav, body.free #notifBar, body.free #annBanner{display:none!important
 .fr-cta h3{margin:0;font-size:1.2rem}
 .fr-cta p{margin:0;color:var(--mu);max-width:520px}
 .fr-cta small{color:var(--mu)}
+.ip-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:14px}
+.ip-grid img{width:100%;border-radius:12px;display:block}
 .fr-end{text-align:center;padding:10px 6px 30px}
 .fr-end p{max-width:620px;margin:0 auto 12px;color:var(--mu);line-height:1.6}
 .fr-end p b{color:var(--ink)}
@@ -639,6 +641,12 @@ body.free #nav, body.free #notifBar, body.free #annBanner{display:none!important
           <div class="fr-msgs" id="frMsgs"><div class="empty">Chargement…</div></div>
           <form class="fr-send" id="frSend"><textarea id="frTx" rows="2" maxlength="1000" placeholder="Écris ton message…"></textarea><button class="btn" type="submit">Envoyer</button></form>
         </div>
+      </section>
+      <section>
+        <h2 class="sec">🎞️ Salle de projection</h2>
+        <p class="fr-sub">Partage tes créations avec les autres membres.</p>
+        <label class="btn" style="display:inline-block;cursor:pointer;">Partager une image<input type="file" id="ipFile" accept="image/*" style="display:none"></label>
+        <div id="ipGrid" class="ip-grid"></div>
       </section>
       <section class="fr-method">
         <h2>Et si tu pouvais aller beaucoup plus loin ?</h2>
@@ -2570,6 +2578,45 @@ $('#clapSave').addEventListener('click', async () => {
 
 /* ---------- Espace gratuit « Studio Instantané » (page instantane.html) ---------- */
 const FR = { pl: null, lessons: [], cur: null, salon: null, msgs: [], ch: null };
+/* ---------- Salle de projection (espace gratuit) ---------- */
+async function ipCompress(file, max = 1600) {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+  cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+  return await new Promise((ok, ko) => cv.toBlob(b => b ? ok(b) : ko(new Error('Image illisible')), 'image/jpeg', 0.82));
+}
+async function ipLoad() {
+  const grid = document.getElementById('ipGrid'); if (!grid) return;
+  const { data, error } = await sb.from('instantane_shares').select('*').order('created_at', { ascending: false }).limit(200);
+  grid.replaceChildren();
+  if (error) { grid.append(el('div', { class: 'empty' }, 'Salle indisponible pour le moment.')); return; }
+  if (!data || !data.length) { grid.append(el('div', { class: 'empty' }, 'Aucune image partagée pour le moment.')); return; }
+  for (const row of data) {
+    const r = await sb.storage.from('instantane-projection').createSignedUrl(row.path, 3600);
+    if (r.data && r.data.signedUrl) grid.append(el('img', { src: r.data.signedUrl, alt: 'Image partagée', loading: 'lazy' }));
+  }
+}
+async function ipUpload(file) {
+  if (!/^image\//.test(file.type)) { toast('Ce fichier n’est pas une image.'); return; }
+  try {
+    const blob = await ipCompress(file);
+    const path = state.user.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.jpg';
+    const up = await sb.storage.from('instantane-projection').upload(path, blob, { contentType: 'image/jpeg' });
+    if (up.error) throw up.error;
+    const ins = await sb.from('instantane_shares').insert({ user_id: state.user.id, path });
+    if (ins.error) throw ins.error;
+    toast('Image partagée !');
+    ipLoad();
+  } catch (e) { toast('Envoi impossible : ' + (e && e.message ? e.message : e)); }
+}
+function ipWire() {
+  const f = document.getElementById('ipFile');
+  if (!f || f.dataset.w) return;
+  f.dataset.w = '1';
+  f.addEventListener('change', e => { if (e.target.files && e.target.files[0]) ipUpload(e.target.files[0]); e.target.value = ''; });
+}
+
 function freeBoot() {
   document.body.classList.add('free');
   $('#siteName').textContent = 'Studio Instantané';
@@ -2583,6 +2630,7 @@ function freeBoot() {
 async function enterFree() {
   $('#who').textContent = state.user.email;
   show('app'); go('free');
+  ipWire(); ipLoad();
   $('#frVip').hidden = !(state.vip || state.admin);
   const [pl, sa] = await Promise.all([
     sb.from('plateaux').select('*').eq('is_free', true).order('pos').limit(1),
