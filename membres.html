@@ -107,6 +107,8 @@ main{max-width:1180px;margin:0 auto;padding:22px 20px 60px}
 .m .t{white-space:pre-wrap;overflow-wrap:anywhere}
 .m .x{background:none;border:0;color:var(--mu);padding:0 4px;margin-left:auto}
 .m .x:hover{color:var(--err)}
+.m .x.big{font-size:.82rem;font-weight:700;color:var(--ink);background:var(--card2);border:1.5px solid var(--line);border-radius:999px;padding:2px 10px;margin-left:6px}
+.m .x.big:hover{border-color:var(--orange);color:var(--ink)}
 .chatbox{display:flex;flex-direction:column;flex:1;min-height:0}
 .chat.pc{height:calc(100vh - 290px);min-height:380px}
 .lessons.solo{grid-template-columns:1fr}.lessons.solo .side{display:none}
@@ -531,7 +533,7 @@ body.free #nav, body.free #notifBar, body.free #annBanner{display:none!important
     <nav class="nav" id="nav">
       <button data-v="home" class="on">🏠 Accueil</button>
       <button data-v="lessons">🎬 Plateaux</button>
-      <button data-v="chat">💬 Tchat</button>
+      <button data-v="chat">💬 Tchat<span class="badge" id="chatBadge" hidden>0</span></button>
       <button data-v="dm">🗂️ Bureau de production<span class="badge" id="dmBadge" hidden>0</span></button>
       <button data-v="challenges">🏆 Challenges</button>
       <button data-v="admin" id="navAdmin" hidden>⚙️ Admin</button>
@@ -623,6 +625,10 @@ body.free #nav, body.free #notifBar, body.free #annBanner{display:none!important
           <button class="hm-stat" id="hmDm"><b id="hmDmN">0</b><span id="hmDmL">Messages non lus</span><small id="hmDmS">Tu es à jour !</small></button>
           <button class="hm-stat" id="hmAnn"><b id="hmAnnN">0</b><span id="hmAnnL">Annonce récente</span><small id="hmAnnS">Tu es à jour !</small></button>
         </div>
+      </section>
+      <section id="hmShareSec" hidden>
+        <h2 class="sec">📸 Derniers partages</h2>
+        <div class="hm-recent" id="hmShare"></div>
       </section>
       <section id="hmChSec" hidden>
         <h2 class="sec">🏆 Le challenge du moment</h2>
@@ -1588,7 +1594,7 @@ function go(v) {
   if (v === 'lessons' && state.view === 'lessons' && state.pl != null) closePlateau();
   state.view = v;
   if (v === 'home') { renderHome(); loadHome(); }
-  if (v === 'chat') openSalons();
+  if (v === 'chat') { X.unseen = 0; setChatBadge(); openSalons(); }
   if (v === 'dm') openDm();
   if (v === 'challenges') openChallenges();
   if (v === 'admin') openAdmin();
@@ -1889,12 +1895,14 @@ async function initExtras() {
   await loadMembers();
   await Promise.all([loadBoard(), dmRefreshBadge()]);
   subscribeDm();
+  subscribeAdminMsgs();
   initAnnounce();
   startPresence();
   loadHome();
 }
 function resetExtras() {
-  if (sb) { if (X.dm.chan) sb.removeChannel(X.dm.chan); }
+  if (sb) { if (X.dm.chan) sb.removeChannel(X.dm.chan); if (X.admMsgs) sb.removeChannel(X.admMsgs); }
+  X.admMsgs = null; X.unseen = 0; setChatBadge();
   if (sb && X.pres) { sb.removeChannel(X.pres); } X.pres = null; X.online = new Set();
   X.dm = { msgs: [], with: null, chan: null, ready: false };
   X.members = new Map(); X.board = []; X.myPts = 0;
@@ -2521,11 +2529,12 @@ async function mountChat(key, host, scope) {
     const d = new Date(m.created_at), mine = m.user_id === state.user.id;
     const acts = el('span', { class: 'acts' });
     if (state.admin) acts.append(el('button', { class: 'x', title: 'Épingler / désépingler', onclick: () => togglePin(m) }, '📌'));
-    if (mine || state.admin) acts.append(el('button', { class: 'x', title: 'Supprimer', onclick: async () => {
+    if (mine) acts.append(el('button', { class: 'x big', title: 'Modifier', onclick: () => editMsg(m) }, '✏️ Modifier'));
+    if (mine || state.admin) acts.append(el('button', { class: mine ? 'x big' : 'x', title: 'Supprimer', onclick: async () => {
       if (!askc('Supprimer ce message ?')) return;
       const { error } = await sb.from('messages').delete().eq('id', m.id);
       if (error) toast('Erreur : ' + frErr(error)); else { removeMsg(m.id); refreshPins(); }
-    } }, '✕'));
+    } }, mine ? '🗑️ Supprimer' : '✕'));
     const bar = el('div', { class: 'rx' }); c.bars.set(m.id, bar);
     const n = el('div', { class: 'm' + (mine ? ' me' : '') + (m.pinned ? ' pinned' : '') + (!mine && mentionsMe(m.content) ? ' ment' : ''), style: '--c:' + hashColor(m.user_id || m.author), 'data-id': m.id },
       el('div', { class: 'h' }, el('b', {}, m.author), d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }), acts),
@@ -2533,6 +2542,24 @@ async function mountChat(key, host, scope) {
       m.image_path ? imgNode(m.image_path) : null, bar);
     renderReacts(m.id);
     return n;
+  };
+  const editMsg = m => {
+    const ta = el('textarea', { rows: 4, maxlength: 1000 }); ta.value = m.content || '';
+    const msg = el('div', { class: 'msg' });
+    const ok = el('button', { class: 'btn', type: 'button' }, 'Enregistrer');
+    ok.addEventListener('click', async () => {
+      const v = ta.value.trim();
+      if (!v && !m.image_path) { msg.className = 'msg err'; msg.textContent = 'Écris un message, ou supprime-le.'; return; }
+      ok.disabled = true;
+      const { error } = await sb.from('messages').update({ content: v }).eq('id', m.id);
+      ok.disabled = false;
+      if (error) { msg.className = 'msg err'; msg.textContent = 'Erreur : ' + frErr(error); return; }
+      m.content = v; closeModal();
+      const old = $('[data-id="' + m.id + '"]', list);
+      if (old) old.replaceWith(node(m));
+      toast('Message modifié ✓');
+    });
+    openModal(el('h3', {}, 'Modifier le message'), ta, msg, el('div', { class: 'row', style: 'margin-top:12px' }, ok, el('button', { class: 'btn2', type: 'button', onclick: closeModal }, 'Annuler')));
   };
   const add = (m, stick, live) => {
     if (c.ids.has(m.id)) return;
@@ -2849,12 +2876,14 @@ async function loadHome() {
   if (!state.user) return;
   try { const l = JSON.parse(localStorage.getItem(recentKey()) || '[]'); if (Array.isArray(l) && !H.recent.length) H.recent = l; } catch (_) {}
   const today = new Date().toISOString().slice(0, 10);
-  const [nw, st, ac, ch, en] = await Promise.all([
+  const [nw, st, ac, ch, en, sh, sl] = await Promise.all([
     sb.from('home_news').select('*').eq('active', true).order('pos').order('created_at', { ascending: false }).limit(6),
     sb.from('site_settings').select('value').eq('key', 'clap_du_jour').maybeSingle(),
     sb.from('activity_log').select('name,created_at').eq('user_id', state.user.id).eq('kind', 'plateau').order('created_at', { ascending: false }).limit(60),
     sb.from('challenges').select('id,title,description,emoji,points,ends_at,pos').eq('active', true).order('pos').order('id'),
-    sb.from('challenge_entries').select('challenge_id').eq('user_id', state.user.id)
+    sb.from('challenge_entries').select('challenge_id').eq('user_id', state.user.id),
+    sb.from('messages').select('*').not('image_path', 'is', null).order('created_at', { ascending: false }).limit(6),
+    sb.from('salons').select('id,name')
   ]);
   H.news = nw.error ? [] : (nw.data || []);
   H.clap = st.error || !st.data ? '' : (st.data.value || '');
@@ -2866,6 +2895,8 @@ async function loadHome() {
   const done = new Set((en.data || []).map(e => e.challenge_id));
   H.ch = (ch.data || []).find(c => (!c.ends_at || c.ends_at >= today) && !done.has(c.id)) || null;
   H.loaded = true;
+  H.share = sh.error ? [] : (sh.data || []);
+  H.salons = sl.error ? [] : (sl.data || []);
   renderHome();
 }
 function plateauByName(name) { if (!state.plRows) return null; const n = norm(name); return plateaux().find(p => norm(p.name) === n); }
@@ -2912,6 +2943,7 @@ function renderHome() {
       el('span', {}, el('b', {}, p.name), el('small', {}, ago(r.at))))));
     rb.append(g);
   } else rb.append(el('div', { class: 'hm-empty' }, el('span', {}, 'Tes studios apparaîtront ici dès que tu en auras ouvert un.'), el('button', { class: 'btn sm', onclick: () => go('lessons') }, 'Voir les studios')));
+  renderHomeShare();
   // Espace communautaire
   renderHomeCom();
   // Challenge du moment
@@ -2920,6 +2952,43 @@ function renderHome() {
     el('span', {}, el('h3', {}, c.title), c.description ? el('p', {}, c.description) : null,
       el('span', { class: 'rw' }, 'Récompense +' + (c.points || 0) + ' points'), el('span', { class: 'pr' }, 'Tes points : ' + X.myPts),
       el('span', { class: 'go2' }, 'Participer au challenge →')));
+}
+X.unseen = 0;
+function setChatBadge() { const b = $('#chatBadge'); if (!b) return; b.hidden = !X.unseen; b.textContent = X.unseen; }
+function subscribeAdminMsgs() {
+  if (!state.admin) return;
+  X.admMsgs = sb.channel('admin-msgs-' + state.user.id)
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, p => {
+      const m = p.new;
+      if (!m || m.user_id === state.user.id) return;
+      if (state.view === 'chat' && m.salon_id) return;
+      if (state.view === 'lessons' && state.pl && m.room === state.pl) return;
+      X.unseen++; setChatBadge();
+      const sal = (H.salons || []).find(s => s.id === m.salon_id);
+      const pl = (state.plRows || []).find(x => x.id === m.room);
+      const where = sal ? sal.name : (pl ? pl.name : 'le tchat');
+      toast('💬 ' + (m.author || 'Membre') + ' · ' + where + (m.image_path ? ' : image partagée' : ' : ' + String(m.content || '').slice(0, 60)));
+    })
+    .subscribe();
+}
+function renderHomeShare() {
+  const box = $('#hmShare'), sec = $('#hmShareSec'); if (!box || !sec) return;
+  const list = (H.share || []).slice(0, 6);
+  sec.hidden = !list.length; box.replaceChildren();
+  list.forEach(m => {
+    const s = (H.salons || []).find(x => x.id === m.salon_id);
+    const pl = m.room ? plateauByName(((state.plRows || []).find(x => x.id === m.room) || {}).name || '') : null;
+    const where = s ? s.name : (pl ? pl.name : 'un espace');
+    const img = el('img', { alt: '', loading: 'lazy' });
+    signedUrl(m.image_path).then(u => { if (u) img.src = u; });
+    const when = new Date(m.created_at).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    box.append(el('button', { class: 'hm-r', style: '--c:' + hashColor(m.user_id || m.author), onclick: () => {
+      if (m.salon_id) { X.salon = m.salon_id; go('chat'); }
+      else if (m.room) { go('lessons'); openPlateau(m.room); }
+    } },
+      el('span', { class: 'e' }, img),
+      el('span', {}, el('b', {}, (m.author || 'Membre') + ' a publié'), el('small', {}, where + ' · ' + when))));
+  });
 }
 $('#hmCh').addEventListener('click', () => go('challenges'));
 
