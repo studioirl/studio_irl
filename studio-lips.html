@@ -128,7 +128,7 @@
     "en haut à droite, puis « Installer l'application » ou « Ajouter à l'écran d'accueil ».": "at the top right, then « Install app » or « Add to Home screen ».",
     "L'icône Studio Lips apparaît ensuite sur ton téléphone, comme une vraie appli.": "The Studio Lips icon then appears on your phone, like a real app.",
     "Outil réservé aux membres de Studio IRL, pour un usage strictement personnel. Il est interdit de le partager, le revendre, le copier ou de donner accès à ta session. Les images sont générées avec ta propre clé API et ton propre compte : tu es seul(e) responsable des coûts, des contenus créés et de leur utilisation. N'utilise que des photos dont tu as les droits et, pour les personnes reconnaissables, leur accord. Ne divulgue jamais ta clé API. Studio IRL ne peut être tenu responsable de l'usage des images générées.": "Tool reserved for Studio IRL members, for strictly personal use. Sharing, reselling, copying it or giving access to your session is forbidden. The images are generated with your own API key and your own account: you alone are responsible for the costs, the content created and its use. Only use photos you have the rights to and, for recognizable people, their consent. Never disclose your API key. Studio IRL cannot be held responsible for the use of the generated images.",
-    "version du 21/12 (Cloudflare)": "version of 12/21 (Cloudflare)",
+    "version du 23/12 (accueil sans clé)": "version of 12/23 (home page without key)",
     // Capture
     "Copier": "Copy", "Copié": "Copied", "Voix pour vidéo IA": "Voice for AI video", "Génération...": "Generating...", "Générer la description": "Generate the description",
     "Ma voix": "My voice", "Extraction de la voix...": "Extracting the voice...",
@@ -207,8 +207,10 @@
     "Direction du dialogue": "Dialogue direction", "Enregistrement de la voix": "Recording the voice", "Création de la voix": "Creating the voice",
     "Ce studio doit être ouvert depuis son adresse officielle Studio IRL. Ouvre-le depuis ton espace membres.": "This studio must be opened from its official Studio IRL address. Open it from your members area.",
     "Le studio n'est pas encore prêt côté serveur (réglage manquant). Préviens Studio IRL, ce n'est pas ta faute.": "The studio isn't ready on the server yet (missing setting). Let Studio IRL know, it's not your fault.",
-    "Clé API manquante. Reviens à l'accueil, touche « Changer de clé » et colle ta clé Google.": "API key missing. Go back to the home page, tap « Change key » and paste your Google key.",
-    "Clé invalide ou refusée par Google. Vérifie la clé collée au démarrage (bouton « Changer de clé » sur l'accueil).": "Invalid key or refused by Google. Check the key you pasted at the start (« Change key » button on the home page).",
+    "Clé API manquante. Touche le bouton « Clé » en haut du studio et colle ta clé Google.": "API key missing. Tap the « Key » button at the top of the studio and paste your Google key.",
+    "Clé invalide. Vérifie ta clé (bouton « Clé » en haut du studio).": "Invalid key. Check your key (« Key » button at the top of the studio).",
+    "Clé refusée par Google. Vérifie ta clé (bouton « Clé » en haut du studio).": "Key refused by Google. Check your key (« Key » button at the top of the studio).",
+    "Clé invalide ou refusée par Google. Vérifie ta clé (bouton « Clé » en haut du studio).": "Invalid key or refused by Google. Check your key (« Key » button at the top of the studio).",
     "Quota gratuit du jour atteint (ou trop de demandes d'un coup). Réessaie dans quelques minutes ou demain.": "Free daily quota reached (or too many requests at once). Try again in a few minutes or tomorrow.",
     "Les serveurs de Google sont saturés en ce moment (ça ne vient pas de ton appli ni de ta clé). L'appli a déjà réessayé plusieurs fois. Patiente une ou deux minutes puis relance.": "Google's servers are overloaded right now (it's not your app or your key). The app has already retried several times. Wait a minute or two, then try again.",
     "Google n'a pas répondu à temps. Il est sans doute surchargé.": "Google didn't answer in time. It is probably overloaded.",
@@ -820,7 +822,7 @@ function countSpeakers(text) {
    elles sont rangées chez Cloudflare et ajoutées par le relais.
    La clé Google de l'élève part dans l'en-tête X-Api-Key, le relais ne la garde pas.
    ========================================================= */
-const APP_VERSION = 'version du 21/12 (identité vocale)';
+const APP_VERSION = 'version du 23/12 (accueil sans clé)';
 const RELAY_URL = 'https://studio-lips-relais.lamarie69400.workers.dev';
 const STUDIO_ID = 'studio-lips';
 const PROMPT = '{{PROMPT}}'; // repère remplacé par le relais par la consigne cachée
@@ -906,14 +908,14 @@ function askRetry(message) {
 function friendlyError(status, msg, code) {
   if (code === 'origin') return "Ce studio doit être ouvert depuis son adresse officielle Studio IRL. Ouvre-le depuis ton espace membres.";
   if (code === 'config') return "Le studio n'est pas encore prêt côté serveur (réglage manquant). Préviens Studio IRL, ce n'est pas ta faute.";
-  if (code === 'key' && status === 401) return "Clé API manquante. Reviens à l'accueil, touche « Changer de clé » et colle ta clé Google.";
-  if (code === 'key') return "Clé invalide ou refusée par Google. Vérifie la clé collée au démarrage (bouton « Changer de clé » sur l'accueil).";
+  if (code === 'key' && status === 401) return "Clé API manquante. Touche le bouton « Clé » en haut du studio et colle ta clé Google.";
+  if (code === 'key') return "Clé invalide ou refusée par Google. Vérifie ta clé (bouton « Clé » en haut du studio).";
   if (/voice was not found|permission to access it/i.test(msg || '')) return "Ta voix sur mesure n'est plus accessible avec la clé actuelle : elle a été créée avec une autre clé Google. Dans Synthèse (mode Une voix), clique sur « Recréer la voix sur mesure » : elle sera refaite avec ta clé actuelle. En attendant, choisis une voix prédéfinie.";
   if (code === 'model') return "Ce modèle Google n'est plus disponible : " + msg;
   if (code === 'bad_request') return "Demande refusée par le relais : " + msg;
   if (status === 429) return "Quota gratuit du jour atteint (ou trop de demandes d'un coup). Réessaie dans quelques minutes ou demain.";
-  if (status === 400 && /API key/i.test(msg)) return "Clé invalide. Vérifie la clé collée au démarrage (bouton « Changer de clé » sur l'accueil).";
-  if (status === 401) return "Clé refusée par Google. Vérifie la clé collée au démarrage (bouton « Changer de clé » sur l'accueil).";
+  if (status === 400 && /API key/i.test(msg)) return "Clé invalide. Vérifie ta clé (bouton « Clé » en haut du studio).";
+  if (status === 401) return "Clé refusée par Google. Vérifie ta clé (bouton « Clé » en haut du studio).";
   if (status === 403) return "Accès refusé par Google : " + msg;
   if (status === 404) return "Ce modèle Google n'est plus disponible : " + msg;
   if (BUSY_CODES.includes(status)) return "Les serveurs de Google sont saturés en ce moment (ça ne vient pas de ton appli ni de ta clé). L'appli a déjà réessayé plusieurs fois. Patiente une ou deux minutes puis relance.";
@@ -2386,6 +2388,13 @@ function ModeSynthesizer({ footprints, selectedId, onSelectId, persistedText, on
       setProgress('');
       if (isDialogue) {
         const plan = usePlan || parseDialogue(useText, speakers.map(s => s.name)).segments;
+        // « les deux rient en chœur » dans la consigne globale : on pose un rire sur la dernière réplique
+        if (/\b(rient|rire|rigol|laugh)/i.test(globalDirection || '') && plan.length) {
+          const last = plan[plan.length - 1];
+          if (!(last.cues || []).some(c => c.tag === '<laugh>' || c.tag === '<chuckle>')) {
+            plan[plan.length - 1] = { ...last, direction: `${last.direction ? last.direction + ' ; ' : ''}rire partagé`, cues: [...(last.cues || []), { offset: last.text.length, tag: '<laugh>' }] };
+          }
+        }
         bytes = await synthesizeDialogue(plan, vs, emo, persistedImpactOff, apiKey, (i, n) => setProgress(`Réplique ${i} / ${n}`));
       } else {
         bytes = await synthesizeSpeech(usePlan || useText, vs[0], emo, persistedImpactOff, apiKey);
@@ -4853,23 +4862,29 @@ function App() {
     })();
   }, []);
 
-  // Entrée dans le studio depuis l'accueil : enregistre la clé et la langue choisie
+  // Accueil : on choisit seulement la langue. Sans clé enregistrée, la deuxième page la demande.
   const enterStudio = (l) => {
+    window.slI18n.set(l);
+    if (apiKey) setView('app'); else openKeyPage();
+    window.scrollTo(0, 0);
+  };
+
+  // Deuxième page : la clé API
+  const openKeyPage = () => {
+    setKeyInput(apiKey);
+    setKeyMissing(false);
+    setView('setup');
+    window.scrollTo(0, 0);
+  };
+
+  const saveApiKey = () => {
     const k = keyInput.trim();
     if (!k) { setKeyMissing(true); return; }
     localStorage.setItem('studiolips_gemini_key', k);
     setApiKey(k);
     setKeyMissing(false);
-    window.slI18n.set(l);
     setView('app');
-  };
-
-  const saveApiKey = () => {
-    const k = keyInput.trim();
-    if (!k) return;
-    localStorage.setItem('studiolips_gemini_key', k);
-    setApiKey(keyInput.trim());
-    setView('landing');
+    window.scrollTo(0, 0);
   };
 
   const handleFingerprintCreated = async (fp) => {
@@ -5024,19 +5039,20 @@ function App() {
       <div className="min-h-screen flex flex-col items-center justify-center p-6 text-center bg-[#0a0a0c] relative overflow-hidden">
         <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-pink-600/10 rounded-full blur-[120px]"></div>
         <div className="max-w-lg z-10">
-          <LipsIllustration className="w-64 mx-auto mb-4" />
-          <h1 className="text-5xl md:text-6xl font-black tracking-tighter mb-3 bg-gradient-to-b from-white to-gray-500 bg-clip-text text-transparent uppercase italic pr-2">STUDIO LIPS <span className="text-pink-500">2.0</span></h1>
-          <p className="text-base text-gray-300 font-medium leading-relaxed mb-8">Crée une voix sur mesure inspirée de ton timbre et de tes caractéristiques vocales, pour donner à ton alter ego une voix qui lui ressemble et qui porte un peu de toi.</p>
+          <h1 data-notr className="text-4xl md:text-5xl font-black tracking-tighter mb-3 bg-gradient-to-b from-white to-gray-500 bg-clip-text text-transparent uppercase italic pr-2">{L('Ta clé API', 'Your API key')}</h1>
+          <p data-notr className="text-base text-gray-300 font-medium leading-relaxed mb-8">{L('Colle ta clé Google AI Studio pour entrer dans le studio.', 'Paste your Google AI Studio key to enter the studio.')}</p>
           <ol className="text-left text-sm text-gray-300 space-y-3 mb-8 glass rounded-3xl p-6">
             <li><span className="text-pink-400 font-black mr-2">1.</span>Ouvre <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" className="text-pink-400 underline">aistudio.google.com/apikey</a> et connecte-toi avec ton compte Google.</li>
             <li><span className="text-pink-400 font-black mr-2">2.</span>Clique sur <b>« Create API key »</b> (ou « Créer une clé API »). C'est gratuit, sans carte bancaire.</li>
             <li><span className="text-pink-400 font-black mr-2">3.</span>Clique sur la clé puis sur <b>« Copy key »</b> (elle commence par <b>AQ.</b>, ou <b>AIza</b> pour les anciennes) et colle-la ci-dessous.</li>
           </ol>
-          <input type="password" value={keyInput} onChange={(e) => setKeyInput(e.target.value)} placeholder="AQ...." className="bg-white/5 border border-white/10 rounded-2xl px-6 py-4 w-full text-white font-bold outline-none focus:border-pink-500 text-center mb-6" />
+          <input type="password" aria-label="Clé API Google AI Studio" value={keyInput} onChange={(e) => { setKeyInput(e.target.value); setKeyMissing(false); }} onKeyDown={(e) => { if (e.key === 'Enter') saveApiKey(); }} placeholder="AQ...." className="bg-white/5 border border-white/10 rounded-2xl px-6 py-4 w-full text-white font-bold outline-none focus:border-pink-500 text-center" />
+          <p data-notr className="text-[11px] text-red-400 font-bold mt-2 mb-4 min-h-[1rem]">{keyMissing ? L("Colle d'abord ta clé.", 'Paste your key first.') : ''}</p>
           <button onClick={saveApiKey} className="w-full py-4 bg-pink-600 text-white rounded-2xl font-black uppercase text-xs tracking-widest shadow-xl shadow-pink-600/30">
             VALIDER
           </button>
-          <p className="text-[10px] text-gray-600 mt-4">La clé reste uniquement dans ce navigateur.</p>
+          <p className="text-[11px] text-gray-500 mt-4">La clé reste uniquement dans ce navigateur.</p>
+          <button data-notr onClick={() => { setView(apiKey ? 'app' : 'landing'); window.scrollTo(0, 0); }} className="mt-5 text-xs text-gray-400 hover:text-pink-300 underline underline-offset-2">{apiKey ? L('Retour au studio', 'Back to the studio') : L("Retour à l'accueil", 'Back to the home page')}</button>
         </div>
         <StudioFooter />
       </div>
@@ -5056,16 +5072,6 @@ function App() {
           <h1 className="text-5xl sm:text-6xl md:text-8xl font-black tracking-tighter mb-4 bg-gradient-to-b from-white to-gray-500 bg-clip-text text-transparent uppercase italic pr-2">STUDIO LIPS <span className="text-pink-500">2.0</span></h1>
           <p className="text-lg md:text-xl text-gray-200 font-medium leading-relaxed max-w-2xl mx-auto mb-3">Enregistre ta voix, crée une voix inspirée de la tienne et donne vie à tes textes avec les émotions et les intonations d'une véritable actrice.</p>
           <p className="text-base md:text-lg text-gray-400 font-medium leading-relaxed max-w-2xl mx-auto mb-10">Record your voice, create a voice inspired by yours and bring your texts to life with the emotions and intonations of a real actress.</p>
-          <div className="glass rounded-3xl p-5 sm:p-6 max-w-md mx-auto text-left border border-pink-500/30">
-            <label className="block text-[10px] font-black text-pink-400 uppercase tracking-widest mb-3"><i className="fas fa-key mr-2"></i>Clé API Google AI Studio · Google AI Studio API key</label>
-            <input type="password" value={keyInput} onChange={(e) => { setKeyInput(e.target.value); setKeyMissing(false); }} placeholder="AQ...." className="bg-white/5 border border-white/10 rounded-2xl px-5 py-4 w-full text-white font-bold outline-none focus:border-pink-500" />
-            {keyMissing && <p className="text-[11px] text-red-400 font-bold mt-2">Colle d'abord ta clé · Paste your key first</p>}
-            <div className="mt-3 text-[10px] text-gray-500">
-              <button onClick={() => { window.slI18n.set('fr'); setView('setup'); }} className="hover:text-pink-300 underline underline-offset-2">Comment obtenir ma clé ?</button>
-              <span className="mx-2">·</span>
-              <button onClick={() => { window.slI18n.set('en'); setView('setup'); }} className="hover:text-pink-300 underline underline-offset-2">How do I get my key?</button>
-            </div>
-          </div>
           <div className="flex flex-col gap-4 max-w-md mx-auto mt-8">
             <button onClick={() => enterStudio('fr')} className="w-full py-5 font-bold text-white bg-pink-600 rounded-full shadow-2xl shadow-pink-600/40 hover:scale-[1.02] active:scale-95 transition-all text-sm tracking-wide">
               Entrer dans le studio ✦
@@ -5074,8 +5080,6 @@ function App() {
               Enter the studio ✦
             </button>
           </div>
-          <InstallButton />
-          <div className="mt-3 text-[9px] text-gray-700 font-bold uppercase tracking-widest">{APP_VERSION}</div>
         </div>
         <StudioFooter />
       </div>
@@ -5094,7 +5098,7 @@ function App() {
             <button key={id} onClick={() => setActiveMode(id)} className={`sl-nav-btn ${activeMode === id ? 'on' : ''}`}><i className={`fas ${ic} hidden sm:inline`}></i>{lab}{id === 'identity' && identities.length > 0 && <span className="sl-mono text-[9px] opacity-70">{identities.length}</span>}</button>
           ))}
         </nav>
-        <button onClick={() => setView('landing')} title="Changer de clé API (ton travail est conservé)" className="shrink-0 text-[10px] font-black text-gray-500 hover:text-pink-300 transition-colors uppercase tracking-widest"><i className="fas fa-key sm:mr-2"></i><span className="hidden sm:inline">Clé</span></button>
+        <button data-notr onClick={openKeyPage} aria-label={L('Clé API', 'API key')} title={L('Changer de clé API (ton travail est conservé)', 'Change API key (your work is kept)')} className="shrink-0 text-[10px] font-black text-gray-500 hover:text-pink-300 transition-colors uppercase tracking-widest"><i className="fas fa-key sm:mr-2"></i><span className="hidden sm:inline">{L('Clé', 'Key')}</span></button>
         <button onClick={clearAll} title="Réinitialiser" className="shrink-0 text-[10px] font-black text-gray-600 hover:text-red-500 transition-colors uppercase tracking-widest"><i className="fas fa-trash-alt sm:hidden text-sm"></i><span className="hidden sm:inline">Réinitialiser</span></button>
       </header>
 
@@ -5181,6 +5185,10 @@ function App() {
           </div>
         )}
       </main>
+      <div className="text-center px-4">
+        <InstallButton />
+        <div className="mt-3 text-[10px] text-gray-500 font-bold uppercase tracking-widest">{APP_VERSION}</div>
+      </div>
       <StudioFooter />
     </div>
   );
