@@ -18,6 +18,7 @@ button:disabled{opacity:.6}
 .row span{word-break:break-all}
 .m{color:#ff8a8d;min-height:1.2em;font-size:.92rem;margin:4px 0 8px}
 .s{color:#aa9eb0;font-size:.92rem;margin:8px 0}
+.h2{font-size:1rem;margin:22px 0 6px;color:#ffc93c}
 </style>
 </head>
 <body>
@@ -61,18 +62,42 @@ button:disabled{opacity:.6}
       +'<p class="s">Ajoute l’adresse email du compte. Cette personne pourra entrer dans le générateur, avec 2 images par compte.</p>'
       +'<input type="email" id="ne" placeholder="Email de la personne">'
       +'<button id="add" type="button">Ajouter</button>'
-      +'<div class="m" id="m"></div><div id="list"><p class="s">Chargement…</p></div>';
+      +'<div class="m" id="m"></div>'
+      +'<h2 class="h2">Demandes en attente</h2><div id="reqs"><p class="s">Chargement…</p></div>'
+      +'<h2 class="h2">Personnes ajoutées</h2><div id="list"><p class="s">Chargement…</p></div>';
     document.getElementById('add').onclick=function(){
       var v=document.getElementById('ne').value.trim();
       if(!v)return;
-      sb.rpc('instantane_add',{e:v}).then(function(r){
-        if(r.error){document.getElementById('m').textContent='Erreur : '+r.error.message;return}
-        document.getElementById('ne').value='';
-        document.getElementById('m').textContent='';
-        load();
-      });
+      addEmail(v);
     };
+    loadReqs();
     load();
+  }
+
+  function addEmail(v){
+    sb.rpc('instantane_add',{e:v}).then(function(r){
+      if(r.error){document.getElementById('m').textContent='Erreur : '+r.error.message;return}
+      document.getElementById('ne').value='';
+      document.getElementById('m').textContent='';
+      loadReqs();
+      load();
+    });
+  }
+
+  function loadReqs(){
+    sb.rpc('instantane_requests_list').then(function(r){
+      var R=document.getElementById('reqs');
+      if(r.error){R.innerHTML='<p class="m">Erreur : '+esc(r.error.message)+'</p>';return}
+      var rows=r.data||[];
+      if(!rows.length){R.innerHTML='<p class="s">Aucune demande en attente.</p>';return}
+      R.innerHTML=rows.map(function(x){
+        var d=new Date(x.requested_at).toLocaleDateString('fr-FR');
+        return '<div class="row"><span><b>Demande en attente freebie Instantané</b><br>'+esc(x.email)+'<br><small>'+esc(d)+'</small></span><button class="x" data-e="'+esc(x.email)+'" type="button">Accepter</button></div>';
+      }).join('');
+      Array.prototype.forEach.call(R.querySelectorAll('button.x'),function(btn){
+        btn.onclick=function(){addEmail(btn.getAttribute('data-e'))};
+      });
+    });
   }
 
   function load(){
