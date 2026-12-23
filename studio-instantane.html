@@ -2600,17 +2600,18 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') { navigator.
 </style>
 <script>
 (function(){
+  var iaSb = window.supabase.createClient('https://xhzcowaylsejztxfnfho.supabase.co','sb_publishable_bHuZIz4gwNrgFq8IPn0c9Q_9cHBXVRq',{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
   var box = document.getElementById('iaBox');
   function esc(t){ var d=document.createElement('div'); d.textContent = t==null ? '' : String(t); return d.innerHTML.replace(/"/g,'&quot;'); }
   function msg(t){ document.getElementById('iaMsg').textContent = t || ''; }
   function addEmail(v){
-    sb.rpc('instantane_add', { e: v }).then(function(r){
+    iaSb.rpc('instantane_add', { e: v }).then(function(r){
       if(r.error){ msg('Erreur : ' + r.error.message); return; }
       document.getElementById('iaNew').value = ''; msg(''); loadAll();
     });
   }
   function loadReqs(){
-    sb.rpc('instantane_requests_list').then(function(r){
+    iaSb.rpc('instantane_requests_list').then(function(r){
       var R = document.getElementById('iaReqs');
       if(r.error){ R.textContent = 'Erreur : ' + r.error.message; return; }
       var rows = r.data || [];
@@ -2625,7 +2626,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') { navigator.
     });
   }
   function load(){
-    sb.rpc('instantane_list').then(function(r){
+    iaSb.rpc('instantane_list').then(function(r){
       var L = document.getElementById('iaList');
       if(r.error){ L.textContent = 'Erreur : ' + r.error.message; return; }
       var rows = r.data || [];
@@ -2635,7 +2636,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') { navigator.
       }).join('');
       Array.prototype.forEach.call(L.querySelectorAll('button[data-rm]'), function(b){
         b.onclick = function(){
-          sb.rpc('instantane_remove', { e: b.getAttribute('data-rm') }).then(function(){ loadAll(); });
+          iaSb.rpc('instantane_remove', { e: b.getAttribute('data-rm') }).then(function(){ loadAll(); });
         };
       });
     });
@@ -2651,16 +2652,12 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') { navigator.
   }
   var tries = 0;
   function check(){
-    if(typeof sb === 'undefined' || !sb){
-      if(++tries < 60) setTimeout(check, 500);
-      return;
-    }
-    sb.auth.getSession().then(function(r){
+    iaSb.auth.getSession().then(function(r){
       if(!r.data || !r.data.session){ if(++tries < 60) setTimeout(check, 1000); return; }
-      sb.rpc('is_admin').then(function(a){ if(a.data === true) start(); });
+      iaSb.rpc('is_admin').then(function(a){ if(a.data === true) start(); });
     });
   }
-  setTimeout(check, 1500);
+  check();
 })();
 </script>
 </body>
