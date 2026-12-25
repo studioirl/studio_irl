@@ -30,6 +30,7 @@ h3{font-size:12px;margin:16px 0 8px;color:var(--mut);font-weight:600;text-transf
 .btn.sm{padding:7px 10px;font-size:12px}
 .btn:disabled{opacity:.45;cursor:default}
 textarea{width:100%;min-height:96px;background:#101013;color:var(--tx);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:16px;font-family:inherit;resize:vertical}
+select{background:#101013;color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px;max-width:220px}
 .hint{color:var(--mut);font-size:12px;margin:6px 0 0}
 .nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}
 .nav button{padding:11px 4px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--mut);font-size:13px;cursor:pointer}
@@ -48,6 +49,7 @@ textarea{width:100%;min-height:96px;background:#101013;color:var(--tx);border:1p
 .lchip{padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:#101013;color:var(--tx);font-size:13px;cursor:pointer;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lchip.on{border-color:var(--ac);background:#2a2320}
 .lchip.empty{opacity:.55;font-style:italic}
+.lchip.add{color:var(--ac);border-style:dashed}
 .fontgrid{display:flex;flex-wrap:wrap;gap:6px;max-height:210px;overflow:auto;padding:2px}
 .fchip{padding:8px 11px;border-radius:10px;border:1px solid var(--line);background:#101013;color:var(--tx);font-size:18px;cursor:pointer;line-height:1.1}
 .fchip.on{border-color:var(--ac);background:#2a2320}
@@ -121,7 +123,7 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:11px;font-size:13px
             <button class="btn" id="applyAll">Ce fond pour tous les visuels</button>
           </div>
           <div class="grid" id="mgrid"></div>
-          <p class="hint">Touche un média pour l'utiliser sur le visuel affiché (ou sur la zone active en mode haut / bas).</p>
+          <p class="hint">Touche un média pour l'utiliser sur le visuel affiché (ou sur la zone active en mode haut / bas). Les images ajoutées ici servent aussi pour les textes de type « Image » (captures, cartes…).</p>
           <h3>Cadrage</h3>
           <div id="fitCtl"></div>
         </div>
@@ -134,14 +136,14 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:11px;font-size:13px
       <!-- TEXTES -->
       <div class="panel" id="p-txt" hidden>
         <div class="card">
-          <h2>Textes du visuel</h2>
+          <h2>Éléments du visuel</h2>
           <div class="lchips" id="lchips"></div>
           <div id="layerEd"></div>
-          <p class="hint" id="noLayer" hidden>Aucun texte. Touche « + Texte » pour en ajouter, ou choisis un modèle.</p>
+          <p class="hint" id="noLayer" hidden>Rien sur ce visuel. Ajoute un texte, un trait, une image… ou choisis un modèle.</p>
         </div>
         <div class="card">
-          <h2>Pile de textes</h2>
-          <p class="hint" style="margin-top:0">Les textes « dans la pile » s'empilent automatiquement, quelle que soit leur longueur. Ici tu règles où se place tout le bloc.</p>
+          <h2>Piles d'éléments</h2>
+          <p class="hint" style="margin-top:0">Les éléments « Pile 1 » et « Pile 2 » s'empilent automatiquement, quelle que soit leur longueur. Ici tu règles où se place chaque pile (par exemple pile 1 en haut, pile 2 en bas).</p>
           <div id="stackCtl"></div>
         </div>
       </div>
@@ -168,35 +170,58 @@ const $=id=>document.getElementById(id);
 const W0=1080,H0=1920;
 
 /* ================= Polices ================= */
+/* [nom, graisses, catégorie, italique dispo] */
 const FONT_LIST=[
-  ['Anton',[400],'display'],['Bebas Neue',[400],'display'],['Oswald',[400,500,600,700],'display'],['Barlow Condensed',[400,500,600,700,800],'display'],
-  ['Playfair Display',[400,500,600,700],'serif'],['Cormorant Garamond',[400,500,600,700],'serif'],['Libre Baskerville',[400,700],'serif'],['DM Serif Display',[400],'serif'],['Bodoni Moda',[400,500,600,700],'serif'],['Abril Fatface',[400],'serif'],
-  ['Montserrat',[400,500,600,700,800],'sans'],['Poppins',[400,500,600,700],'sans'],['Inter',[400,500,600,700],'sans'],['Jost',[400,500,600,700],'sans'],
-  ['Great Vibes',[400],'script'],['Dancing Script',[400,500,600,700],'script'],['Allura',[400],'script'],['Parisienne',[400],'script'],['Caveat',[400,500,600,700],'script'],
-  ['Special Elite',[400],'mono']
+  ['Anton',[400],'display',0],['Bebas Neue',[400],'display',0],['Oswald',[400,500,600,700],'display',0],['Barlow Condensed',[400,500,600,700,800],'display',1],
+  ['Playfair Display',[400,500,600,700],'serif',1],['Cormorant Garamond',[400,500,600,700],'serif',1],['Libre Baskerville',[400,700],'serif',1],['DM Serif Display',[400],'serif',1],['Bodoni Moda',[400,500,600,700],'serif',1],['Abril Fatface',[400],'serif',0],
+  ['Lora',[400,500,600,700],'serif',1],['EB Garamond',[400,500,600,700],'serif',1],['Cinzel',[400,500,600,700],'serif',0],['Marcellus',[400],'serif',0],
+  ['Montserrat',[400,500,600,700,800],'sans',1],['Poppins',[400,500,600,700],'sans',1],['Inter',[400,500,600,700],'sans',1],['Jost',[400,500,600,700],'sans',1],
+  ['Great Vibes',[400],'script',0],['Dancing Script',[400,500,600,700],'script',0],['Allura',[400],'script',0],['Parisienne',[400],'script',0],['Pinyon Script',[400],'script',0],['Italianno',[400],'script',0],['Caveat',[400,500,600,700],'script',0],
+  ['Special Elite',[400],'mono',0]
 ];
 const FB={display:'Impact,sans-serif',serif:'Georgia,serif',sans:'Helvetica,Arial,sans-serif',script:'cursive',mono:'"Courier New",monospace'};
-const FINFO=Object.fromEntries(FONT_LIST.map(([f,w,c])=>[f,{w,c}]));
+const FINFO=Object.fromEntries(FONT_LIST.map(([f,w,c,i])=>[f,{w,c,i}]));
 const WLAB={400:'Normal',500:'Medium',600:'Semi-gras',700:'Gras',800:'Extra-gras'};
-FONT_LIST.forEach(([f,w])=>{
+FONT_LIST.forEach(([f,w,,it])=>{
+  let spec='';
+  if(it)spec=':ital,wght@'+[...w.map(x=>'0,'+x),...w.map(x=>'1,'+x)].join(';');
+  else if(w.length>1||w[0]!==400)spec=':wght@'+w.join(';');
   const l=document.createElement('link');l.rel='stylesheet';
-  l.href='https://fonts.googleapis.com/css2?family='+f.replace(/ /g,'+')+((w.length>1||w[0]!==400)?':wght@'+w.join(';'):'')+'&display=swap';
+  l.href='https://fonts.googleapis.com/css2?family='+f.replace(/ /g,'+')+spec+'&display=swap';
   document.head.appendChild(l);
 });
-const fontCss=(l,fs)=>`${l.italic?'italic ':''}${l.weight} ${fs}px "${l.font}", ${FB[FINFO[l.font].c]}`;
+const validW=(f,w)=>{const ws=FINFO[f].w;return ws.includes(w)?w:ws.reduce((a,x)=>Math.abs(x-w)<Math.abs(a-w)?x:a,ws[0])};
+const fnt=(font,weight,italic,size)=>`${italic?'italic ':''}${validW(font,weight)} ${size}px "${font}", ${FB[FINFO[font].c]}`;
+const fontCss=(l,fs)=>fnt(l.font,l.weight,l.italic,fs);
+const emCss=(l,fs)=>fnt(l.emFont||l.font,l.emWeight||l.weight,l.emItalic,fs*l.emSize/100);
 let dirty=true;
 function loadFont(l){
-  return document.fonts.load(fontCss(l,40)).then(()=>{dirty=true}).catch(()=>{});
+  const a=[document.fonts.load(fontCss(l,40))];
+  if(l.kind==='text')a.push(document.fonts.load(emCss(l,40)));
+  return Promise.all(a.map(p=>p.catch(()=>{}))).then(()=>{dirty=true});
 }
 
 /* ================= Modèles ================= */
-const LD={role:'body',text:'',font:'Montserrat',weight:500,size:50,color:'#ffffff',align:'center',x:50,y:50,w:84,flow:true,gap:24,lh:125,ls:0,upper:false,italic:false,opacity:100,shadow:0,rot:0,bg:'',bgOp:100,pad:24,radius:20};
+const LD={
+  kind:'text',role:'body',text:'',font:'Montserrat',weight:500,size:50,color:'#ffffff',align:'center',
+  x:50,y:50,w:84,pile:1,gap:24,lh:125,ls:0,upper:false,italic:false,opacity:100,shadow:0,rot:0,
+  bg:'',bgOp:100,pad:24,radius:20,bgShape:'rect',bc:'#ffffff',bw:0,
+  fill:'solid',color2:'#c8963e',
+  emColor:'#d9b97a',emItalic:true,emFont:'',emWeight:0,emSize:100,
+  bar:'',barW:4,sideLines:false,
+  len:14,thick:3,style:'trait',
+  mediaId:null,ar:0
+};
 const mkLayer=o=>({...LD,...o});
-const ROLE={eyebrow:'Petit titre',title:'Titre',body:'Texte',accent:'Accroche',button:'Bouton',script:'Script',note:'Note',sign:'Signature',quote:'Citation',texte:'Texte'};
+const ROLE={eyebrow:'Petit titre',title:'Titre',body:'Texte',accent:'Accroche',button:'Bouton',script:'Script',note:'Note',sign:'Signature',quote:'Citation',texte:'Texte',line:'Trait',image:'Image',cols:'Colonnes'};
+
+const GOLD='#c9a45c',PINK='#e7a5a0',CREAM='#f4ead8',BLUE='#5b9bd5';
+const SLIDE_DEF=()=>({dim:30,grad:{pos:'none',color:'#000000',h:60,str:80},tint:{color:'#000000',op:0},stack:{y:88,anchor:'bottom'},stack2:{y:94,anchor:'bottom'},frame:{on:false,m:5,r:30}});
+const NOGRAD={pos:'none',color:'#000000',h:60,str:80};
 
 const TEMPLATES={
   affiche:{name:'Affiche',
-    slide:{dim:12,grad:{pos:'bottom',color:'#2a0010',h:72,str:96},tint:{color:'#000000',op:0},stack:{y:88,anchor:'bottom'}},
+    slide:{dim:12,grad:{pos:'bottom',color:'#2a0010',h:72,str:96},stack:{y:88,anchor:'bottom'}},
     layers:[
       {role:'eyebrow',text:'Petit titre ici',weight:600,size:34,ls:14,upper:true,color:'#d9b97a',align:'left',gap:0},
       {role:'title',text:'Ton grand titre',font:'Anton',weight:400,size:190,lh:92,color:'#f6ead2',align:'left',gap:18},
@@ -205,7 +230,7 @@ const TEMPLATES={
       {role:'button',text:'Lien',font:'Poppins',weight:600,size:44,color:'#1d1d1d',align:'left',bg:'#ffffff',pad:30,radius:36,gap:44}
     ]},
   impact:{name:'Impact',
-    slide:{dim:18,grad:{pos:'bottom',color:'#000000',h:78,str:90},tint:{color:'#000000',op:0},stack:{y:93,anchor:'bottom'}},
+    slide:{dim:18,grad:{pos:'bottom',color:'#000000',h:78,str:90},stack:{y:93,anchor:'bottom'}},
     layers:[
       {role:'eyebrow',text:'Lien en bio',weight:700,size:36,ls:22,upper:true,color:'#e8c77d',align:'left',gap:0},
       {role:'title',text:'Essaie maintenant.',font:'Anton',weight:400,size:220,lh:90,upper:true,align:'left',gap:20},
@@ -214,39 +239,125 @@ const TEMPLATES={
       {role:'note',text:'Partenariat · petite mention',font:'Inter',weight:400,size:32,opacity:85,align:'left',gap:18},
       {role:'sign',text:'Ton nom · Ta ville',weight:500,size:34,ls:24,upper:true,align:'center',gap:26}
     ]},
+  preuve:{name:'Preuve',
+    slide:{dim:42,grad:{pos:'both',color:'#000000',h:38,str:60},stack:{y:6,anchor:'top'}},
+    layers:[
+      {role:'eyebrow',text:'et UNE de ces idées…',font:'Cormorant Garamond',weight:600,italic:true,size:64,color:PINK,gap:0},
+      {role:'title',text:'1,6 MILLION de vues',font:'Playfair Display',weight:700,size:112,lh:104,color:CREAM,gap:8,shadow:40},
+      {kind:'image',role:'image',w:90,ar:0,radius:30,gap:44,shadow:60},
+      {role:'body',text:'Trente secondes.\nUn déclic.\nUn rêve éveillé.',font:'Playfair Display',weight:700,size:66,lh:112,color:PINK,gap:44},
+      {role:'accent',text:'Sans caméra. Sans acteurs. Sans équipe.',font:'Cormorant Garamond',weight:600,italic:true,size:58,gap:20},
+      {role:'note',text:'Mon résultat. Les résultats varient.',font:'Cormorant Garamond',weight:500,italic:true,size:38,opacity:70,gap:14}
+    ]},
+  offre:{name:'Offre',
+    slide:{dim:38,grad:{pos:'bottom',color:'#000000',h:60,str:75},stack:{y:5,anchor:'top'},stack2:{y:94,anchor:'bottom'}},
+    layers:[
+      {role:'eyebrow',text:'Ce matin, j\'ai découvert ÇA…',font:'Cormorant Garamond',weight:600,italic:true,size:62,color:PINK,gap:0},
+      {role:'title',text:'Quelqu\'un a ouvert la boîte',font:'Playfair Display',weight:700,size:104,lh:104,color:CREAM,gap:8,shadow:40},
+      {kind:'image',role:'image',w:90,ar:0,radius:34,gap:30},
+      {role:'quote',text:'Ton projet te mène, ou tu le mènes ?',font:'Cormorant Garamond',weight:600,italic:true,size:60,pile:2,gap:0},
+      {role:'accent',text:'Mon outil le mène AVEC toi,\nde l\'idée à la publication',font:'Playfair Display',weight:700,size:60,color:PINK,pile:2,gap:20},
+      {role:'note',text:'Pour toujours savoir la suite.\nC\'est exactement ce que j\'utilise.',font:'Cormorant Garamond',weight:600,italic:true,size:52,pile:2,gap:20},
+      {role:'sign',text:'47 € jusqu\'au 31 décembre.\n77 € dès le 1er janvier.',font:'Playfair Display',weight:700,size:56,pile:2,gap:20}
+    ]},
+  pub:{name:'Pub colonnes',
+    slide:{dim:22,grad:{pos:'bottom',color:'#000000',h:62,str:88},stack:{y:95,anchor:'bottom'}},
+    layers:[
+      {role:'title',text:'CRÉE TA\nSÉRIE IA',font:'Anton',weight:400,size:210,lh:90,upper:true,fill:'or',shadow:30,gap:0},
+      {kind:'cols',role:'cols',text:'RÉALISATEUR|TOI\nACTEURS|IA\nCAMÉRA|IA\nVOIX|IA\nMUSIQUE|IA',font:'Barlow Condensed',weight:800,size:70,w:96,gap:34},
+      {role:'accent',text:'Nouvel épisode par semaine',font:'Playfair Display',weight:500,size:44,sideLines:true,w:92,color:CREAM,gap:26},
+      {role:'button',text:'Créer maintenant >',font:'Poppins',weight:700,size:46,color:'#1a1a1a',bg:CREAM,radius:60,pad:30,gap:28},
+      {role:'note',text:'Les résultats varient selon les efforts et l\'expérience. Mentions légales ici.',font:'Inter',weight:400,size:20,opacity:75,w:94,gap:26}
+    ]},
+  prestige:{name:'Prestige',
+    slide:{dim:55,grad:NOGRAD,stack:{y:7,anchor:'top'}},
+    layers:[
+      {role:'eyebrow',text:'Dans les coulisses',font:'Montserrat',weight:800,size:30,ls:4,upper:true,color:'#d9b97a',align:'left',w:86,gap:0},
+      {role:'title',text:'Deux créatrices.\nUne *vision.*',font:'Libre Baskerville',weight:400,size:92,lh:128,align:'left',color:'#f1ead8',emColor:GOLD,emItalic:true,emSize:130,w:86,gap:50},
+      {kind:'line',role:'line',len:14,thick:3,color:GOLD,align:'left',w:86,gap:40},
+      {role:'body',text:'Un texte qui présente ton projet, en quelques lignes.',font:'Cormorant Garamond',weight:500,size:66,lh:120,align:'left',w:58,gap:50},
+      {role:'accent',text:'Pas juste de jolies images. Tout un univers.',font:'Cormorant Garamond',weight:600,italic:true,size:60,lh:118,color:GOLD,align:'left',w:56,pile:0,x:35,y:88}
+    ]},
+  dore:{name:'Doré',
+    slide:{dim:28,grad:{pos:'both',color:'#000000',h:48,str:72},stack:{y:95,anchor:'bottom'}},
+    layers:[
+      {role:'eyebrow',text:'UN REGARD\nÀ L\'INTÉRIEUR',font:'Playfair Display',weight:700,italic:true,size:116,lh:92,upper:true,color:CREAM,align:'left',w:88,gap:0},
+      {role:'title',text:'NOM',font:'Playfair Display',weight:700,size:330,lh:85,fill:'or',align:'left',w:88,gap:0},
+      {role:'sign',text:'STUDIO IA',font:'Cinzel',weight:500,size:62,ls:30,align:'left',color:CREAM,w:88,gap:6},
+      {kind:'line',role:'line',style:'swoosh',len:70,thick:4,color:'#e3b65a',align:'left',w:88,gap:16},
+      {role:'body',text:'Un studio créatif propulsé par l\'IA, pensé pour *créer plus, dépenser moins* et te montrer autrement.',font:'Cormorant Garamond',weight:600,italic:true,size:72,lh:105,align:'left',w:68,bar:GOLD,barW:4,emColor:'#e3b65a',gap:30},
+      {role:'button',text:'Un petit aperçu de ce qu\'il y a dedans',font:'Cormorant Garamond',weight:600,italic:true,size:54,color:CREAM,bg:'#000000',bgOp:0,bc:GOLD,bw:3,bgShape:'losange',pad:28,sideLines:true,w:96,gap:44}
+    ]},
+  cursive:{name:'Script chic',
+    slide:{dim:52,grad:NOGRAD,stack:{y:7,anchor:'top'}},
+    layers:[
+      {role:'script',text:'C\'est pour ça que',font:'Allura',weight:400,size:210,lh:85,align:'left',w:92,gap:0},
+      {kind:'line',role:'line',style:'swoosh',len:38,thick:4,color:'#e8d9b5',align:'left',w:92,gap:0},
+      {role:'title',text:'Studio Nom',font:'Playfair Display',weight:400,size:150,lh:96,align:'left',w:62,gap:16},
+      {role:'body',text:'est une part importante de mon parcours créatif.',font:'Cormorant Garamond',weight:600,size:70,lh:108,align:'left',w:58,gap:28},
+      {kind:'line',role:'line',len:7,thick:3,color:GOLD,align:'left',w:92,gap:30},
+      {role:'note',text:'Nous avons créé un espace pour partager nos idées et nos méthodes.',font:'Cormorant Garamond',weight:600,size:66,lh:108,align:'left',w:58,gap:30},
+      {role:'accent',text:'Et si tu débutes, on est là pour t\'aider, une étape à la fois. 🖤',font:'Libre Baskerville',weight:400,size:50,lh:118,color:'#111111',bg:'#ffffff',radius:0,pad:26,align:'left',w:96,gap:56}
+    ]},
+  mixte:{name:'Mixte',
+    slide:{dim:25,grad:{pos:'both',color:'#000000',h:34,str:55},stack:{y:6,anchor:'top'},stack2:{y:95,anchor:'bottom'},frame:{on:true,m:5,r:0}},
+    layers:[
+      {role:'eyebrow',text:'NE LAISSE PAS',font:'Playfair Display',weight:400,size:92,upper:true,gap:0},
+      {role:'title',text:'LES CHIFFRES',font:'Playfair Display',weight:600,size:150,lh:92,upper:true,gap:4},
+      {role:'sign',text:'DICTER TA',font:'Playfair Display',weight:400,size:62,ls:18,upper:true,gap:8},
+      {role:'script',text:'Créativité.',font:'Pinyon Script',weight:400,size:260,lh:85,gap:0},
+      {kind:'line',role:'line',style:'swoosh',len:40,thick:3,color:BLUE,w:84,gap:0},
+      {role:'body',text:'Quand tu crées uniquement pour ce qui marche, tu risques de perdre ce qui rend ton contenu *TIEN*.',font:'Lora',weight:500,size:50,lh:118,w:80,emColor:'#ffffff',emWeight:700,pile:2,gap:0},
+      {kind:'line',role:'line',len:14,thick:3,color:BLUE,w:84,pile:2,gap:34},
+      {role:'note',text:'Peu de vues n\'invalide ni ton talent, ni ton imagination.',font:'Lora',weight:500,size:50,lh:118,w:80,pile:2,gap:34},
+      {kind:'line',role:'line',len:14,thick:3,color:BLUE,w:84,pile:2,gap:34},
+      {role:'accent',text:'Ta créativité mérite mieux que d\'être mesurée par un algorithme.',font:'Playfair Display',weight:500,italic:true,size:60,lh:115,w:84,bg:'#17406f',bgShape:'brush',pad:60,pile:2,gap:36}
+    ]},
+  manifeste:{name:'Manifeste',
+    slide:{dim:28,grad:{pos:'both',color:'#000000',h:34,str:55},stack:{y:5,anchor:'top'},stack2:{y:95,anchor:'bottom'},frame:{on:true,m:5,r:0}},
+    layers:[
+      {role:'title',text:'DONNE-TOI LA PERMISSION DE JUSTE *Créer.*',font:'Playfair Display',weight:500,size:96,lh:108,w:88,emFont:'Pinyon Script',emItalic:false,emSize:200,emColor:'#ffffff',gap:0},
+      {role:'body',text:'Suis l\'idée qui te passe par la tête.',font:'Playfair Display',weight:500,size:50,w:84,gap:30},
+      {kind:'line',role:'line',len:14,thick:3,color:BLUE,w:84,gap:24},
+      {role:'note',text:'Expérimente quelque chose de différent.',font:'Playfair Display',weight:500,size:50,w:84,gap:24},
+      {kind:'line',role:'line',len:14,thick:3,color:BLUE,w:84,gap:24},
+      {role:'quote',text:'Crée à partir de l\'émotion, de la curiosité et de l\'imagination.',font:'Playfair Display',weight:500,size:50,w:80,gap:24},
+      {role:'accent',text:'Fais quelque chose que TU trouves beau ou qui a du sens.',font:'Playfair Display',weight:500,italic:true,size:54,w:80,pile:2,gap:0},
+      {kind:'line',role:'line',len:14,thick:3,color:BLUE,w:84,pile:2,gap:30},
+      {role:'sign',text:'Car même si personne ne le voit, ta joie de créer a de la valeur.',font:'Playfair Display',weight:500,size:50,w:78,pile:2,gap:30},
+      {role:'button',text:'NE PERDS JAMAIS TON AMOUR DE CRÉER…',font:'Playfair Display',weight:500,italic:true,size:62,lh:112,w:86,bg:'#0f2a55',bgShape:'brush',pad:56,pile:2,gap:40}
+    ]},
   chic:{name:'Citation chic',
-    slide:{dim:45,grad:{pos:'none',color:'#000000',h:60,str:80},tint:{color:'#000000',op:0},stack:{y:50,anchor:'center'}},
+    slide:{dim:45,grad:NOGRAD,stack:{y:50,anchor:'center'}},
     layers:[
       {role:'quote',text:'Ton texte ici',font:'Playfair Display',weight:500,size:68,lh:128,shadow:40,gap:0},
       {role:'sign',text:'— Ton prénom',weight:500,size:30,ls:12,upper:true,opacity:80,gap:56}
     ]},
   soustitre:{name:'Sous-titre',
-    slide:{dim:28,grad:{pos:'none',color:'#000000',h:60,str:80},tint:{color:'#000000',op:0},stack:{y:62,anchor:'center'}},
+    slide:{dim:28,grad:NOGRAD,stack:{y:62,anchor:'center'}},
     layers:[
       {role:'body',text:'Ton sous-titre ici',weight:700,size:54,lh:112,shadow:60,gap:0}
     ]},
   bandeau:{name:'Bandeau',
-    slide:{dim:15,grad:{pos:'none',color:'#000000',h:60,str:80},tint:{color:'#000000',op:0},stack:{y:62,anchor:'center'}},
+    slide:{dim:15,grad:NOGRAD,stack:{y:62,anchor:'center'}},
     layers:[
       {role:'body',text:'Ton texte ici',font:'Poppins',weight:600,size:52,lh:130,bg:'#000000',bgOp:70,pad:28,radius:26,gap:0}
     ]},
   luxe:{name:'Luxe minimal',
-    slide:{dim:42,grad:{pos:'both',color:'#000000',h:45,str:55},tint:{color:'#000000',op:0},stack:{y:50,anchor:'center'}},
+    slide:{dim:42,grad:{pos:'both',color:'#000000',h:45,str:55},stack:{y:50,anchor:'center'}},
     layers:[
       {role:'eyebrow',text:'Petit titre',weight:500,size:30,ls:24,upper:true,gap:0},
       {role:'title',text:'Ton titre',font:'Cormorant Garamond',weight:600,size:150,lh:100,gap:20},
       {role:'body',text:'Une courte phrase en dessous.',weight:400,size:38,lh:140,opacity:90,gap:30}
     ]},
   magazine:{name:'Magazine',
-    slide:{dim:10,grad:{pos:'top',color:'#000000',h:55,str:80},tint:{color:'#000000',op:0},stack:{y:5,anchor:'top'}},
+    slide:{dim:10,grad:{pos:'top',color:'#000000',h:55,str:80},stack:{y:5,anchor:'top'}},
     layers:[
       {role:'eyebrow',text:'Petit titre',weight:600,size:32,ls:18,upper:true,gap:0},
       {role:'title',text:'Ton titre',font:'Abril Fatface',weight:400,size:200,lh:95,gap:14},
       {role:'body',text:'Une phrase d\'accroche.',font:'Poppins',weight:400,size:44,gap:20}
     ]},
-  vide:{name:'Vide',
-    slide:{dim:30,grad:{pos:'none',color:'#000000',h:60,str:80},tint:{color:'#000000',op:0},stack:{y:50,anchor:'center'}},
-    layers:[]}
+  vide:{name:'Vide',slide:{dim:30,grad:NOGRAD,stack:{y:50,anchor:'center'}},layers:[]}
 };
 
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -254,14 +365,15 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 function retext(newLayers,oldLayers){
   const old=oldLayers.slice();
   return newLayers.map(n=>{
-    const i=old.findIndex(o=>o.role===n.role&&o.text&&o.text.trim());
-    if(i>=0){n.text=old.splice(i,1)[0].text}
+    if(n.kind!=='text'&&n.kind!=='cols')return n;
+    const i=old.findIndex(o=>o.role===n.role&&(o.kind==='text'||o.kind==='cols')&&o.text&&o.text.trim());
+    if(i>=0)n.text=old.splice(i,1)[0].text;
     return n;
   });
 }
 function designFromTemplate(key,oldLayers){
   const t=TEMPLATES[key];
-  return {...clone(t.slide),layers:retext(t.layers.map(mkLayer),oldLayers||[])};
+  return {...SLIDE_DEF(),...clone(t.slide),layers:retext(t.layers.map(mkLayer),oldLayers||[])};
 }
 function newSlide(){
   const sl={layout:'single',mediaId:null,mediaId2:null,fit:[{z:100,fx:50,fy:50},{z:100,fx:50,fy:50}]};
@@ -298,21 +410,66 @@ function rr(ctx,x,y,w,h,r){
   ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);
   ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();
 }
+function brushPath(ctx,x,y,w,h,seed){
+  let r=(seed+7)*9301+49297;
+  const rnd=()=>{r=(r*9301+49297)%233280;return r/233280};
+  const n=Math.max(10,Math.round(w/26)),j=h*.09;
+  ctx.beginPath();
+  ctx.moveTo(x+w*.015,y+h*.2+rnd()*j);
+  for(let i=1;i<=n;i++)ctx.lineTo(x+w*i/n,y+(rnd()-.35)*j+(i===n?h*.12:0));
+  ctx.lineTo(x+w*1.012,y+h*.55);
+  for(let i=n;i>=0;i--)ctx.lineTo(x+w*i/n,y+h-(rnd()-.35)*j-(i===0?h*.12:0));
+  ctx.lineTo(x-w*.012,y+h*.5);
+  ctx.closePath();
+}
+function boxPath(ctx,l,x,y,w,h,s){
+  if(l.bgShape==='losange'){
+    const ph=Math.min(h*.4,w/4);
+    ctx.beginPath();ctx.moveTo(x+ph,y);ctx.lineTo(x+w-ph,y);ctx.lineTo(x+w,y+h/2);
+    ctx.lineTo(x+w-ph,y+h);ctx.lineTo(x+ph,y+h);ctx.lineTo(x,y+h/2);ctx.closePath();
+  }else if(l.bgShape==='brush')brushPath(ctx,x,y,w,h,(l.text||'').length);
+  else rr(ctx,x,y,w,h,l.radius*s);
+}
+const GRADS={or:['#fbeab0','#e3b65a','#a8741f','#f4d884'],argent:['#ffffff','#c7ccd4','#8d939e','#eceff3'],rose:['#ffe6df','#e9a99b','#b86f66','#f7cfc4']};
+function fillFor(ctx,l,top,h){
+  if(l.fill==='solid')return l.color;
+  const st=l.fill==='custom'?[l.color,l.color2]:GRADS[l.fill];
+  const g=ctx.createLinearGradient(0,top,0,top+h);
+  st.forEach((c,i)=>g.addColorStop(i/(st.length-1),c));
+  return g;
+}
+
+/* flou rapide et portable : on réduit puis on agrandit */
+const bdCv=document.createElement('canvas');
+function drawCover(ctx,el,sw,sh,x,y,w,h,f){
+  const r=Math.max(w/sw,h/sh)*f.z/100,dw=sw*r,dh=sh*r;
+  ctx.drawImage(el,x-(dw-w)*f.fx/100,y-(dh-h)*f.fy/100,dw,dh);
+}
+const dimsOf=z=>z.type==='video'?[z.el.videoWidth,z.el.videoHeight]:[z.el.naturalWidth,z.el.naturalHeight];
 
 function renderSlide(ctx,W,H,sl,pick,opt){
   opt=opt||{};
-  /* médias */
+  const s=W/W0;
   zonesOf(sl,pick).forEach(z=>{
     const y=H*z.y0,h=H*z.h;
     ctx.save();ctx.beginPath();ctx.rect(0,y,W,h);ctx.clip();
     ctx.fillStyle='#000';ctx.fillRect(0,y,W,h);
     let drawn=false;
     if(z.el){
-      const sw=z.type==='video'?z.el.videoWidth:z.el.naturalWidth;
-      const sh=z.type==='video'?z.el.videoHeight:z.el.naturalHeight;
+      const [sw,sh]=dimsOf(z);
       if(sw&&sh){
-        const f=z.fit,r=Math.max(W/sw,h/sh)*f.z/100,dw=sw*r,dh=sh*r;
-        ctx.drawImage(z.el,-(dw-W)*f.fx/100,y-(dh-h)*f.fy/100,dw,dh);
+        if(sl.frame.on){
+          bdCv.width=48;bdCv.height=Math.max(8,Math.round(48*h/W));
+          const b=bdCv.getContext('2d');
+          drawCover(b,z.el,sw,sh,0,0,bdCv.width,bdCv.height,{z:100,fx:50,fy:50});
+          ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+          ctx.drawImage(bdCv,0,y,W,h);
+          ctx.fillStyle='rgba(0,0,0,.25)';ctx.fillRect(0,y,W,h);
+          const m=W*sl.frame.m/100;
+          ctx.save();rr(ctx,m,y+m,W-2*m,h-2*m,sl.frame.r*s);ctx.clip();
+          drawCover(ctx,z.el,sw,sh,m,y+m,W-2*m,h-2*m,z.fit);
+          ctx.restore();
+        }else drawCover(ctx,z.el,sw,sh,0,y,W,h,z.fit);
         drawn=true;
       }
     }
@@ -320,7 +477,7 @@ function renderSlide(ctx,W,H,sl,pick,opt){
       const g=ctx.createLinearGradient(0,y,0,y+h);
       g.addColorStop(0,'#3a2a30');g.addColorStop(1,'#120f12');
       ctx.fillStyle=g;ctx.fillRect(0,y,W,h);
-      if(opt.preview&&!z.el){
+      if(opt.preview&&!opt.noHint&&!z.el){
         ctx.fillStyle='rgba(255,255,255,.35)';ctx.textAlign='center';ctx.textBaseline='middle';
         ctx.font=`${W*0.04}px -apple-system,sans-serif`;
         ctx.fillText('Ajoute une image ou une vidéo',W/2,y+h*0.1);
@@ -328,7 +485,6 @@ function renderSlide(ctx,W,H,sl,pick,opt){
     }
     ctx.restore();
   });
-  /* assombrissement, teinte, dégradé */
   if(sl.dim>0){ctx.fillStyle=`rgba(0,0,0,${sl.dim/100})`;ctx.fillRect(0,0,W,H)}
   if(sl.tint.op>0){ctx.globalAlpha=sl.tint.op/100;ctx.fillStyle=sl.tint.color;ctx.fillRect(0,0,W,H);ctx.globalAlpha=1}
   const g=sl.grad;
@@ -349,75 +505,240 @@ function renderSlide(ctx,W,H,sl,pick,opt){
   return drawLayers(ctx,W,H,sl,opt);
 }
 
-function layoutLayer(ctx,l,W){
+/* ---------- Texte (avec mots mis en valeur *comme ça*) ---------- */
+function parseRuns(par){
+  const words=[];let cur='',curEm=false,em=false;
+  const push=()=>{if(cur){words.push({t:cur,em:curEm});cur=''}};
+  for(const ch of par){
+    if(ch==='*'){push();em=!em;continue}
+    if(/\s/.test(ch)){push();continue}
+    if(!cur)curEm=em;
+    cur+=ch;
+  }
+  push();return words;
+}
+function layoutText(ctx,l,W){
   const s=W/W0,fs=l.size*s,ls=l.ls*s;
-  ctx.font=fontCss(l,fs);
-  const pad=(l.bg?l.pad:0)*s;
-  const boxW=W*l.w/100,inner=Math.max(fs,boxW-2*pad);
-  const mw=t=>{
-    const ch=Array.from(t);
-    if(!ls||ch.length<2)return ctx.measureText(t).width;
+  const boxOn=!!l.bg;
+  const pad=(boxOn?l.pad:0)*s;
+  const barPad=(l.bar&&l.align==='left')?(l.barW+24)*s:0;
+  const boxW=W*l.w/100,inner=Math.max(fs,boxW-2*pad-barPad);
+  const baseCss=fontCss(l,fs),emC=emCss(l,fs),emFs=fs*l.emSize/100;
+  const widthOf=tk=>{
+    ctx.font=tk.css;
+    const ch=Array.from(tk.t);
+    if(!ls||ch.length<2)return ctx.measureText(tk.t).width;
     let w=0;ch.forEach(c=>w+=ctx.measureText(c).width);
     return w+ls*(ch.length-1);
   };
+  ctx.font=baseCss;
+  const spaceW=ctx.measureText(' ').width+ls;
   const src=l.upper?l.text.toUpperCase():l.text;
   const items=[];
   src.split('\n').forEach(par=>{
-    if(!par.trim()){items.push({t:'',w:0,blank:true});return}
-    let cur='';
-    par.split(/\s+/).filter(Boolean).forEach(w=>{
-      const test=cur?cur+' '+w:w;
-      if(cur&&mw(test)>inner){items.push({t:cur,w:mw(cur)});cur=w}else cur=test;
+    if(!par.replace(/\*/g,'').trim()){items.push({blank:true,toks:[],w:0,maxFs:fs});return}
+    const toks=parseRuns(par).map(w=>{
+      const tk={t:w.t,em:w.em,css:w.em?emC:baseCss,fs:w.em?emFs:fs};
+      tk.w=widthOf(tk);return tk;
     });
-    if(cur)items.push({t:cur,w:mw(cur)});
+    let cur=[],cw=0;
+    const flush=()=>{items.push({toks:cur,w:cw,maxFs:Math.max(...cur.map(t=>t.fs))})};
+    toks.forEach(tk=>{
+      const add=(cur.length?spaceW:0)+tk.w;
+      if(cur.length&&cw+add>inner){flush();cur=[tk];cw=tk.w}else{cur.push(tk);cw+=add}
+    });
+    if(cur.length)flush();
   });
-  const lh=fs*l.lh/100;
-  const hs=items.map(i=>i.blank?lh*.55:lh);
+  const lhk=l.lh/100;
+  const hs=items.map(i=>i.blank?fs*lhk*.55:i.maxFs*lhk);
   const textH=hs.reduce((a,b)=>a+b,0);
   const cw=Math.max(0,...items.map(i=>i.w));
-  return {items,hs,lh,fs,ls,pad,boxW,cw,h:textH+2*pad};
+  return {kind:'text',items,hs,fs,ls,pad,barPad,boxW,cw,spaceW,boxOn,h:textH+2*pad};
 }
-
-function drawLayer(ctx,l,Ly,W,top){
-  const s=W/W0,cx=W*l.x/100,left=cx-Ly.boxW/2;
-  const bgW=Ly.cw+2*Ly.pad;
+function drawTextLayer(ctx,l,Ly,W,top){
+  const s=W/W0,cx=cxOf(l,W),left=cx-Ly.boxW/2;
+  const bgW=Ly.cw+2*Ly.pad+Ly.barPad;
   const bgLeft=l.align==='left'?left:l.align==='right'?left+Ly.boxW-bgW:cx-bgW/2;
   ctx.save();
   if(l.rot){const cy=top+Ly.h/2;ctx.translate(cx,cy);ctx.rotate(l.rot*Math.PI/180);ctx.translate(-cx,-cy)}
-  if(l.bg){
-    ctx.globalAlpha=l.opacity/100*l.bgOp/100;ctx.fillStyle=l.bg;
-    rr(ctx,bgLeft,top,bgW,Ly.h,l.radius*s);ctx.fill();
+  if(Ly.boxOn){
+    ctx.save();
+    if(l.bgOp>0){ctx.globalAlpha=l.opacity/100*l.bgOp/100;ctx.fillStyle=l.bg;boxPath(ctx,l,bgLeft,top,bgW,Ly.h,s);ctx.fill()}
+    if(l.bw>0){ctx.globalAlpha=l.opacity/100;ctx.strokeStyle=l.bc;ctx.lineWidth=l.bw*s;boxPath(ctx,l,bgLeft,top,bgW,Ly.h,s);ctx.stroke()}
+    ctx.restore();
   }
   ctx.globalAlpha=l.opacity/100;
-  ctx.font=fontCss(l,Ly.fs);ctx.textBaseline='alphabetic';ctx.textAlign='left';ctx.fillStyle=l.color;
+  ctx.textBaseline='alphabetic';ctx.textAlign='left';
+  const fillS=fillFor(ctx,l,top+Ly.pad,Math.max(1,Ly.h-2*Ly.pad));
   if(l.shadow>0){ctx.shadowColor=`rgba(0,0,0,${l.shadow/100})`;ctx.shadowBlur=26*s;ctx.shadowOffsetY=2*s}
-  let y=top+Ly.pad;
+  let y=top+Ly.pad,minX=Infinity;
+  const xs=[];
   Ly.items.forEach((it,i)=>{
+    const hh=Ly.hs[i];
     if(!it.blank){
-      const x0=l.align==='left'?bgLeft+Ly.pad:l.align==='right'?bgLeft+bgW-Ly.pad-it.w:cx-it.w/2;
-      const by=y+Ly.lh/2+Ly.fs*.33;
-      if(Ly.ls){let x=x0;for(const c of it.t){ctx.fillText(c,x,by);x+=ctx.measureText(c).width+Ly.ls}}
-      else ctx.fillText(it.t,x0,by);
+      const x0=l.align==='left'?bgLeft+Ly.pad+Ly.barPad:l.align==='right'?bgLeft+bgW-Ly.pad-it.w:cx-it.w/2;
+      minX=Math.min(minX,x0);
+      const by=y+hh/2+it.maxFs*.33;
+      let x=x0;
+      it.toks.forEach(tk=>{
+        ctx.font=tk.css;ctx.fillStyle=tk.em?l.emColor:fillS;
+        if(Ly.ls){let cx2=x;for(const c of tk.t){ctx.fillText(c,cx2,by);cx2+=ctx.measureText(c).width+Ly.ls}}
+        else ctx.fillText(tk.t,x,by);
+        x+=tk.w+Ly.spaceW;
+      });
+      /* traits de chaque côté du texte */
+      if(l.sideLines){
+        ctx.save();ctx.shadowColor='transparent';ctx.globalAlpha=l.opacity/100*.85;ctx.fillStyle=l.color;
+        const th=Math.max(1,2.4*s),yc=Ly.boxOn?top+Ly.h/2:by-it.maxFs*.33;
+        const lx=left+Ly.pad,rx=left+Ly.boxW-Ly.pad;
+        const eL=Ly.boxOn?bgLeft:x0-26*s,eR=Ly.boxOn?bgLeft+bgW:x0+it.w+26*s;
+        if(eL-lx>10*s)ctx.fillRect(lx,yc-th/2,eL-lx,th);
+        if(rx-eR>10*s)ctx.fillRect(eR,yc-th/2,rx-eR,th);
+        ctx.restore();
+        xs.push(0);
+      }
     }
-    y+=Ly.hs[i];
+    y+=hh;
   });
+  if(l.bar){
+    ctx.save();ctx.shadowColor='transparent';ctx.fillStyle=l.bar;
+    const bx=l.align==='left'?bgLeft+Ly.pad:(isFinite(minX)?minX:bgLeft)-(24+l.barW)*s;
+    ctx.fillRect(bx,top+Ly.pad,l.barW*s,Math.max(1,Ly.h-2*Ly.pad));
+    ctx.restore();
+  }
   ctx.restore();
   return {x:bgLeft,y:top,w:bgW,h:Ly.h};
 }
 
+/* ---------- Colonnes ---------- */
+function layoutCols(ctx,l,W){
+  const s=W/W0,fs=l.size*s,pad=(l.bg?l.pad:0)*s,boxW=W*l.w/100;
+  const rows=(l.upper?l.text.toUpperCase():l.text).split('\n').map(x=>x.trim()).filter(Boolean);
+  const cells=rows.map(r=>{const p=r.split('|');return p.length>1?{sm:p[0].trim(),big:p.slice(1).join('|').trim()}:{sm:'',big:p[0].trim()}});
+  const n=Math.max(1,cells.length),colW=(boxW-2*pad)/n;
+  const smS=fs*.42;let f=1;
+  ctx.font=fnt(l.font,l.weight,l.italic,fs);
+  cells.forEach(c=>{const w=ctx.measureText(c.big).width;if(w>colW*.88)f=Math.min(f,colW*.88/w)});
+  ctx.font=fnt(l.font,Math.max(400,l.weight-200),l.italic,smS);
+  cells.forEach(c=>{const w=ctx.measureText(c.sm).width;if(w>colW*.88)f=Math.min(f,colW*.88/w)});
+  const big=fs*f,sm=smS*f,hasSm=cells.some(c=>c.sm);
+  return {kind:'cols',cells,n,colW,big,sm,hasSm,boxW,pad,h:2*pad+(hasSm?sm*1.6:0)+big*l.lh/100};
+}
+function drawCols(ctx,l,Ly,W,top){
+  const s=W/W0,cx=cxOf(l,W),left=cx-Ly.boxW/2;
+  ctx.save();
+  if(l.rot){const cy=top+Ly.h/2;ctx.translate(cx,cy);ctx.rotate(l.rot*Math.PI/180);ctx.translate(-cx,-cy)}
+  ctx.globalAlpha=l.opacity/100;ctx.textAlign='center';ctx.textBaseline='alphabetic';
+  if(l.shadow>0){ctx.shadowColor=`rgba(0,0,0,${l.shadow/100})`;ctx.shadowBlur=26*s;ctx.shadowOffsetY=2*s}
+  const y0=top+Ly.pad;
+  Ly.cells.forEach((c,i)=>{
+    const x=left+Ly.pad+Ly.colW*(i+.5);
+    ctx.fillStyle=l.color;
+    if(c.sm){
+      ctx.globalAlpha=l.opacity/100*.85;
+      ctx.font=fnt(l.font,Math.max(400,l.weight-200),l.italic,Ly.sm);
+      ctx.fillText(c.sm,x,y0+Ly.sm*.95);
+      ctx.globalAlpha=l.opacity/100;
+    }
+    ctx.font=fnt(l.font,l.weight,l.italic,Ly.big);
+    const bh=Ly.big*l.lh/100;
+    ctx.fillText(c.big,x,y0+(Ly.hasSm?Ly.sm*1.6:0)+bh/2+Ly.big*.33);
+    if(i<Ly.n-1){
+      ctx.save();ctx.shadowColor='transparent';ctx.globalAlpha=l.opacity/100*.45;
+      ctx.fillRect(left+Ly.pad+Ly.colW*(i+1)-1*s,y0,2*s,Math.max(1,Ly.h-2*Ly.pad));
+      ctx.restore();
+    }
+  });
+  ctx.restore();
+  return {x:left,y:top,w:Ly.boxW,h:Ly.h};
+}
+
+/* ---------- Trait ---------- */
+function layoutLine(ctx,l,W){
+  const s=W/W0,t=Math.max(1,l.thick*s);
+  return {kind:'line',boxW:W*l.w/100,t,h:l.style==='swoosh'?t*5:t};
+}
+function drawLine(ctx,l,Ly,W,top){
+  const cx=cxOf(l,W),left=cx-Ly.boxW/2,len=Math.min(W*l.len/100,Ly.boxW);
+  const x0=l.align==='left'?left:l.align==='right'?left+Ly.boxW-len:cx-len/2;
+  ctx.save();
+  if(l.rot){const cy=top+Ly.h/2;ctx.translate(cx,cy);ctx.rotate(l.rot*Math.PI/180);ctx.translate(-cx,-cy)}
+  ctx.globalAlpha=l.opacity/100;ctx.fillStyle=l.color;
+  if(l.style==='swoosh'){
+    const t=Ly.t,y1=top+Ly.h*.8,xm=x0+len*.5;
+    ctx.beginPath();ctx.moveTo(x0,y1);
+    ctx.quadraticCurveTo(xm,y1-t*4.2,x0+len,y1-t*1.8);
+    ctx.quadraticCurveTo(xm,y1-t*2.4,x0,y1);
+    ctx.closePath();ctx.fill();
+  }else ctx.fillRect(x0,top,len,Ly.t);
+  ctx.restore();
+  return {x:x0,y:top,w:len,h:Ly.h};
+}
+
+/* ---------- Image incrustée ---------- */
+function layoutImage(ctx,l,W){
+  const m=getMedia(l.mediaId);
+  const boxW=W*l.w/100;
+  let ar=l.ar/100;
+  if(!ar&&m&&m.type==='image'&&m.el.naturalWidth)ar=m.el.naturalHeight/m.el.naturalWidth;
+  if(!ar)ar=.6;
+  return {kind:'image',m,boxW,h:boxW*ar};
+}
+function drawImageLayer(ctx,l,Ly,W,top,opt){
+  const s=W/W0,cx=cxOf(l,W),x=cx-Ly.boxW/2,w=Ly.boxW,h=Ly.h;
+  ctx.save();
+  if(l.rot){const cy=top+h/2;ctx.translate(cx,cy);ctx.rotate(l.rot*Math.PI/180);ctx.translate(-cx,-cy)}
+  ctx.globalAlpha=l.opacity/100;
+  if(l.shadow>0){
+    ctx.save();ctx.shadowColor=`rgba(0,0,0,${l.shadow/100})`;ctx.shadowBlur=44*s;ctx.shadowOffsetY=10*s;
+    ctx.fillStyle='#000';rr(ctx,x,top,w,h,l.radius*s);ctx.fill();ctx.restore();
+  }
+  ctx.save();rr(ctx,x,top,w,h,l.radius*s);ctx.clip();
+  const m=Ly.m;
+  if(m&&m.type==='image'&&m.el.naturalWidth){
+    drawCover(ctx,m.el,m.el.naturalWidth,m.el.naturalHeight,x,top,w,h,{z:100,fx:50,fy:50});
+  }else{
+    ctx.fillStyle='#26262c';ctx.fillRect(x,top,w,h);
+    ctx.fillStyle='rgba(255,255,255,.5)';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.font=`${Math.max(10,w*.07)}px -apple-system,sans-serif`;
+    ctx.fillText('Image à choisir',x+w/2,top+h/2);
+  }
+  ctx.restore();
+  if(l.bw>0){ctx.strokeStyle=l.bc;ctx.lineWidth=l.bw*s;rr(ctx,x,top,w,h,l.radius*s);ctx.stroke()}
+  ctx.restore();
+  return {x,y:top,w,h};
+}
+
+/* centre du bloc : un bloc aligné à gauche/droite en pile colle à la marge, même s'il est étroit */
+function cxOf(l,W){
+  if(l.pile>0&&l.w<100){
+    const m=W*.07,bw=W*l.w/100;
+    if(l.align==='left')return m+bw/2;
+    if(l.align==='right')return W-m-bw/2;
+  }
+  return W*l.x/100;
+}
+const LAYOUT={text:layoutText,cols:layoutCols,line:layoutLine,image:layoutImage};
+const DRAW={text:drawTextLayer,cols:drawCols,line:drawLine,image:drawImageLayer};
+
 function drawLayers(ctx,W,H,sl,opt){
   const s=W/W0,vis=[];
-  sl.layers.forEach((l,i)=>{if(l.text&&l.text.trim())vis.push({l,i,Ly:layoutLayer(ctx,l,W)})});
-  const st=vis.filter(v=>v.l.flow);
-  if(st.length){
+  sl.layers.forEach((l,i)=>{
+    if((l.kind==='text'||l.kind==='cols')&&!(l.text&&l.text.trim()))return;
+    if(l.kind==='image'&&!opt.preview&&!getMedia(l.mediaId))return;
+    vis.push({l,i,Ly:LAYOUT[l.kind](ctx,l,W)});
+  });
+  [[1,sl.stack],[2,sl.stack2]].forEach(([p,cfg])=>{
+    const st=vis.filter(v=>v.l.pile===p);
+    if(!st.length)return;
     let total=0;st.forEach((v,k)=>{total+=v.Ly.h+(k?v.l.gap*s:0)});
-    const a=sl.stack.anchor,y=H*sl.stack.y/100;
-    let cur=a==='top'?y:a==='center'?y-total/2:y-total;
+    const y=H*cfg.y/100;
+    let cur=cfg.anchor==='top'?y:cfg.anchor==='center'?y-total/2:y-total;
     st.forEach((v,k)=>{if(k)cur+=v.l.gap*s;v.top=cur;cur+=v.Ly.h});
-  }
-  vis.filter(v=>!v.l.flow).forEach(v=>{v.top=H*v.l.y/100-v.Ly.h/2});
+  });
+  vis.filter(v=>!v.l.pile).forEach(v=>{v.top=H*v.l.y/100-v.Ly.h/2});
   const out=[];
-  vis.forEach(v=>{out.push({i:v.i,...drawLayer(ctx,v.l,v.Ly,W,v.top)})});
+  vis.forEach(v=>{out.push({i:v.i,...DRAW[v.l.kind](ctx,v.l,v.Ly,W,v.top,opt)})});
   if(opt.outline&&opt.sel!=null){
     const b=out.find(o=>o.i===opt.sel);
     if(b){
@@ -462,8 +783,10 @@ function syncPlayback(){
 }
 
 /* ================= Fabrique de contrôles ================= */
-const ssync=[],lsync=[];
+const ssync=[],lsync=[],kinded=[];
+const K=(el,k,cond)=>{el.dataset.k=k;el._c=cond||null;kinded.push(el);return el};
 function mkRow(parent,cls,html){const d=document.createElement('div');d.className=cls;d.innerHTML=html;parent.appendChild(d);return d}
+function mkHead(parent,t){const h=document.createElement('h3');h.textContent=t;parent.appendChild(h);return h}
 function mkSlider(parent,label,min,max,get,set,unit,reg){
   const row=mkRow(parent,'ctl',`<span>${label}</span><input type="range" min="${min}" max="${max}"><span></span>`);
   const inp=row.children[1],val=row.children[2];
@@ -482,12 +805,12 @@ function mkSeg(parent,label,opts,get,set,reg,after){
   reg.push(sync);return row;
 }
 function mkChk(parent,label,get,set,reg,after){
-  const row=mkRow(parent,'','');row.className='';
+  const row=mkRow(parent,'','');
   const lab=document.createElement('label');lab.className='chk';
   lab.innerHTML=`<input type="checkbox"> ${label}`;
   const inp=lab.firstChild;
   inp.onchange=()=>{set(inp.checked);dirty=true;pulse();if(after)after()};
-  row.appendChild(lab);parent.appendChild(row);
+  row.appendChild(lab);
   reg.push(()=>{inp.checked=!!get()});return row;
 }
 function mkColor(parent,label,get,set,reg,swatches){
@@ -500,6 +823,14 @@ function mkColor(parent,label,get,set,reg,swatches){
     b.onclick=()=>{set(c);inp.value=c;dirty=true;pulse()};row.appendChild(b);
   });
   reg.push(()=>{inp.value=get()});return row;
+}
+function mkSelect(parent,label,opts,get,set,reg){
+  const row=mkRow(parent,'seg',`<span class="lbl">${label}</span>`);
+  const sel=document.createElement('select');
+  opts.forEach(o=>{const op=document.createElement('option');op.value=o.v;op.textContent=o.l;sel.appendChild(op)});
+  sel.onchange=()=>{set(sel.value);dirty=true;pulse()};
+  row.appendChild(sel);
+  reg.push(()=>{sel.value=get()});return row;
 }
 
 /* ================= Panneau Fond ================= */
@@ -518,77 +849,135 @@ function buildFondUI(){
   mkSlider(fx,'Intensité',0,100,()=>sl_().grad.str,v=>sl_().grad.str=v,'%',ssync);
   mkColor(fx,'Teinte du fond',()=>sl_().tint.color,v=>sl_().tint.color=v,ssync,SW);
   mkSlider(fx,'Force teinte',0,80,()=>sl_().tint.op,v=>sl_().tint.op=v,'%',ssync);
+  mkHead(fx,'Photo encadrée');
+  mkChk(fx,'Photo encadrée sur fond flou',()=>sl_().frame.on,v=>sl_().frame.on=v,ssync);
+  mkSlider(fx,'Marge',0,20,()=>sl_().frame.m,v=>sl_().frame.m=v,'%',ssync);
+  mkSlider(fx,'Arrondi',0,80,()=>sl_().frame.r,v=>sl_().frame.r=v,'px',ssync);
   const st=$('stackCtl');
+  mkHead(st,'Pile 1');
   mkSlider(st,'Position',0,100,()=>sl_().stack.y,v=>sl_().stack.y=v,'%',ssync);
   mkSeg(st,'Ancrage',[{v:'top',l:'Haut du bloc'},{v:'center',l:'Centre'},{v:'bottom',l:'Bas du bloc'}],()=>sl_().stack.anchor,v=>sl_().stack.anchor=v,ssync);
+  mkHead(st,'Pile 2');
+  mkSlider(st,'Position',0,100,()=>sl_().stack2.y,v=>sl_().stack2.y=v,'%',ssync);
+  mkSeg(st,'Ancrage',[{v:'top',l:'Haut du bloc'},{v:'center',l:'Centre'},{v:'bottom',l:'Bas du bloc'}],()=>sl_().stack2.anchor,v=>sl_().stack2.anchor=v,ssync);
 }
 
 /* ================= Panneau Textes ================= */
-let rowGap,rowX,rowY,bgRows=[];
+const NEW={
+  texte:()=>mkLayer({role:'texte',text:'Nouveau texte',weight:600,size:56}),
+  trait:()=>mkLayer({kind:'line',role:'line',len:14,thick:3,color:GOLD,align:'center',w:84,gap:30}),
+  image:()=>mkLayer({kind:'image',role:'image',w:88,ar:0,radius:28,gap:40}),
+  cols:()=>mkLayer({kind:'cols',role:'cols',text:'RÉALISATEUR|TOI\nACTEURS|IA\nCAMÉRA|IA',font:'Barlow Condensed',weight:800,size:70,w:94,gap:30})
+};
 function buildLayerUI(){
   const ed=$('layerEd');ed.innerHTML='';
-  const ta=document.createElement('textarea');ta.id='ltxt';ta.placeholder='Écris ton texte ici. Une ligne vide = un espace entre deux paragraphes.';
+  const T='text cols',ALL='text cols line image';
+
+  const ta=document.createElement('textarea');ta.id='ltxt';
+  ta.placeholder='Écris ton texte ici. Une ligne vide = un espace entre deux paragraphes.';
   ta.oninput=()=>{if(!L())return;L().text=ta.value;dirty=true;pulse();renderLayerChips()};
-  ed.appendChild(ta);
+  ed.appendChild(ta);K(ta,T);
+  let h=document.createElement('p');h.className='hint';
+  h.textContent='Entoure un mot avec des astérisques, comme *ça*, pour le mettre en valeur (couleur, italique, autre police, plus gros…) : réglages plus bas.';
+  ed.appendChild(h);K(h,'text');
+  h=document.createElement('p');h.className='hint';
+  h.textContent='Une colonne par ligne, au format : petit texte | GRAND TEXTE (exemple : ACTEURS|IA).';
+  ed.appendChild(h);K(h,'cols');
+
   const acts=mkRow(ed,'row','');acts.style.cssText='justify-content:flex-start;margin-top:10px';
   [['Dupliquer',dupLayer],['Supprimer',delLayer],['▲ Monter',()=>moveLayer(-1)],['▼ Descendre',()=>moveLayer(1)]].forEach(([t,f])=>{
     const b=document.createElement('button');b.className='btn sm';b.textContent=t;b.onclick=f;acts.appendChild(b);
   });
 
-  ed.insertAdjacentHTML('beforeend','<h3>Police</h3>');
-  const fg=document.createElement('div');fg.className='fontgrid';fg.id='fontgrid';ed.appendChild(fg);
-  const wr=document.createElement('div');wr.className='seg';wr.id='wrow';ed.appendChild(wr);
+  K(mkHead(ed,'Police'),T);
+  const fg=document.createElement('div');fg.className='fontgrid';fg.id='fontgrid';ed.appendChild(fg);K(fg,T);
+  const wr=document.createElement('div');wr.className='seg';wr.id='wrow';ed.appendChild(wr);K(wr,T);
 
-  ed.insertAdjacentHTML('beforeend','<h3>Mise en forme</h3>');
-  mkSlider(ed,'Taille',20,420,()=>L().size,v=>L().size=v,'px',lsync);
-  mkSlider(ed,'Interligne',70,200,()=>L().lh,v=>L().lh=v,'%',lsync);
-  mkSlider(ed,'Espace lettres',0,40,()=>L().ls,v=>L().ls=v,'px',lsync);
-  mkSeg(ed,'Alignement',[{v:'left',l:'Gauche'},{v:'center',l:'Centre'},{v:'right',l:'Droite'}],()=>L().align,v=>L().align=v,lsync);
-  mkColor(ed,'Couleur',()=>L().color,v=>L().color=v,lsync,['#ffffff','#000000','#f6ead2','#d9b97a','#f0a6c4','#e0562f']);
-  mkSlider(ed,'Opacité',10,100,()=>L().opacity,v=>L().opacity=v,'%',lsync);
-  mkChk(ed,'Tout en majuscules',()=>L().upper,v=>L().upper=v,lsync);
-  mkChk(ed,'Italique',()=>L().italic,v=>{L().italic=v;loadFont(L())},lsync);
-  mkSlider(ed,'Ombre',0,100,()=>L().shadow,v=>L().shadow=v,'%',lsync);
+  K(mkHead(ed,'Mise en forme'),ALL);
+  K(mkSlider(ed,'Taille',20,420,()=>L().size,v=>L().size=v,'px',lsync),T);
+  K(mkSlider(ed,'Interligne',70,200,()=>L().lh,v=>L().lh=v,'%',lsync),T);
+  K(mkSlider(ed,'Espace lettres',0,40,()=>L().ls,v=>L().ls=v,'px',lsync),'text');
+  K(mkSeg(ed,'Alignement',[{v:'left',l:'Gauche'},{v:'center',l:'Centre'},{v:'right',l:'Droite'}],()=>L().align,v=>L().align=v,lsync),'text line');
+  K(mkColor(ed,'Couleur',()=>L().color,v=>L().color=v,lsync,['#ffffff','#000000','#f6ead2','#d9b97a','#f0a6c4','#e0562f']),'text cols line');
+  K(mkSeg(ed,'Remplissage',[{v:'solid',l:'Uni'},{v:'or',l:'Or'},{v:'argent',l:'Argent'},{v:'rose',l:'Rosé'},{v:'custom',l:'2 couleurs'}],()=>L().fill,v=>L().fill=v,lsync,syncVis),'text');
+  K(mkColor(ed,'2e couleur',()=>L().color2,v=>L().color2=v,lsync),'text',l=>l.fill==='custom');
+  K(mkSlider(ed,'Opacité',10,100,()=>L().opacity,v=>L().opacity=v,'%',lsync),ALL);
+  K(mkChk(ed,'Tout en majuscules',()=>L().upper,v=>L().upper=v,lsync),T);
+  K(mkChk(ed,'Italique',()=>L().italic,v=>{L().italic=v;loadFont(L())},lsync),T);
+  K(mkSlider(ed,'Ombre',0,100,()=>L().shadow,v=>L().shadow=v,'%',lsync),'text cols image');
 
-  ed.insertAdjacentHTML('beforeend','<h3>Placement</h3>');
-  mkSeg(ed,'Position',[{v:true,l:'Dans la pile'},{v:false,l:'Libre'}],()=>L().flow,v=>L().flow=v,lsync,syncVis);
-  mkSlider(ed,'Largeur du bloc',20,100,()=>L().w,v=>L().w=v,'%',lsync);
-  rowGap=mkSlider(ed,'Espace avant',0,200,()=>L().gap,v=>L().gap=v,'px',lsync);
-  rowX=mkSlider(ed,'Horizontal',0,100,()=>L().x,v=>L().x=v,'%',lsync);
-  rowY=mkSlider(ed,'Vertical',0,100,()=>L().y,v=>L().y=v,'%',lsync);
-  mkSlider(ed,'Rotation',-25,25,()=>L().rot,v=>L().rot=v,'°',lsync);
-  rowX.querySelector('input').oninput=e=>{L().x=+e.target.value;rowX.children[2].textContent=e.target.value+'%';dirty=true;pulse()};
+  K(mkHead(ed,'Mots mis en valeur  (*comme ça*)'),'text');
+  K(mkColor(ed,'Couleur',()=>L().emColor,v=>L().emColor=v,lsync,['#ffffff',GOLD,'#e3b65a',PINK,'#f0a6c4',BLUE]),'text');
+  K(mkChk(ed,'En italique',()=>L().emItalic,v=>{L().emItalic=v;loadFont(L())},lsync),'text');
+  K(mkChk(ed,'En gras',()=>L().emWeight>=700,v=>{L().emWeight=v?700:0;loadFont(L())},lsync),'text');
+  K(mkSelect(ed,'Police',[{v:'',l:'Même police'},...FONT_LIST.map(f=>({v:f[0],l:f[0]}))],()=>L().emFont,v=>{L().emFont=v;loadFont(L())},lsync),'text');
+  K(mkSlider(ed,'Taille',60,300,()=>L().emSize,v=>L().emSize=v,'%',lsync),'text');
 
-  ed.insertAdjacentHTML('beforeend','<h3>Fond du texte (bandeau, bouton)</h3>');
-  mkChk(ed,'Activer un fond derrière le texte',()=>!!L().bg,v=>{L().bg=v?(L().bg||'#000000'):''},lsync,syncVis);
-  bgRows=[
-    mkColor(ed,'Couleur du fond',()=>L().bg||'#000000',v=>L().bg=v,lsync,['#000000','#ffffff','#d9b97a','#f0a6c4','#2a0010']),
-    mkSlider(ed,'Opacité du fond',10,100,()=>L().bgOp,v=>L().bgOp=v,'%',lsync),
-    mkSlider(ed,'Marge intérieure',0,100,()=>L().pad,v=>L().pad=v,'px',lsync),
-    mkSlider(ed,'Arrondi',0,100,()=>L().radius,v=>L().radius=v,'px',lsync)
-  ];
+  K(mkHead(ed,'Décorations'),'text');
+  K(mkChk(ed,'Barre verticale à gauche',()=>!!L().bar,v=>{L().bar=v?GOLD:''},lsync,syncVis),'text');
+  K(mkColor(ed,'Couleur barre',()=>L().bar||GOLD,v=>L().bar=v,lsync),'text',l=>!!l.bar);
+  K(mkSlider(ed,'Épaisseur barre',2,20,()=>L().barW,v=>L().barW=v,'px',lsync),'text',l=>!!l.bar);
+  K(mkChk(ed,'Traits de chaque côté du texte (— texte —)',()=>L().sideLines,v=>L().sideLines=v,lsync),'text');
+
+  K(mkHead(ed,'Trait'),'line');
+  K(mkSeg(ed,'Style',[{v:'trait',l:'Trait droit'},{v:'swoosh',l:'Courbe'}],()=>L().style,v=>L().style=v,lsync),'line');
+  K(mkSlider(ed,'Longueur',3,100,()=>L().len,v=>L().len=v,'%',lsync),'line');
+  K(mkSlider(ed,'Épaisseur',1,40,()=>L().thick,v=>L().thick=v,'px',lsync),'line');
+
+  K(mkHead(ed,'Image incrustée'),'image');
+  const lm=document.createElement('div');lm.className='grid';lm.id='lmedia';ed.appendChild(lm);K(lm,'image');
+  h=document.createElement('p');h.className='hint';
+  h.textContent='Choisis une image parmi celles ajoutées dans l\'onglet « Fond » (capture d\'écran, carte, preuve…).';
+  ed.appendChild(h);K(h,'image');
+  K(mkSlider(ed,'Hauteur (0 = auto)',0,200,()=>L().ar,v=>L().ar=v,'%',lsync),'image');
+  K(mkSlider(ed,'Arrondi',0,100,()=>L().radius,v=>L().radius=v,'px',lsync),'image');
+  K(mkColor(ed,'Contour',()=>L().bc,v=>L().bc=v,lsync,['#ffffff','#000000',GOLD]),'image');
+  K(mkSlider(ed,'Épaisseur contour',0,20,()=>L().bw,v=>L().bw=v,'px',lsync),'image');
+
+  K(mkHead(ed,'Placement'),ALL);
+  K(mkSeg(ed,'Position',[{v:1,l:'Pile 1'},{v:2,l:'Pile 2'},{v:0,l:'Libre'}],()=>L().pile,v=>L().pile=v,lsync,syncVis),ALL);
+  K(mkSlider(ed,'Largeur du bloc',20,100,()=>L().w,v=>L().w=v,'%',lsync),ALL);
+  K(mkSlider(ed,'Espace avant',0,200,()=>L().gap,v=>L().gap=v,'px',lsync),ALL,l=>l.pile>0);
+  K(mkSlider(ed,'Horizontal',0,100,()=>L().x,v=>L().x=v,'%',lsync),ALL,l=>l.pile===0);
+  K(mkSlider(ed,'Vertical',0,100,()=>L().y,v=>L().y=v,'%',lsync),ALL,l=>l.pile===0);
+  K(mkSlider(ed,'Rotation',-25,25,()=>L().rot,v=>L().rot=v,'°',lsync),ALL);
+
+  K(mkHead(ed,'Fond du texte (bandeau, bouton, pinceau)'),'text');
+  K(mkChk(ed,'Activer un fond derrière le texte',()=>!!L().bg,v=>{L().bg=v?(L().bg||'#000000'):''},lsync,syncVis),'text');
+  const onBg=l=>!!l.bg;
+  K(mkSeg(ed,'Forme',[{v:'rect',l:'Rectangle'},{v:'brush',l:'Pinceau'},{v:'losange',l:'Losange'}],()=>L().bgShape,v=>L().bgShape=v,lsync),'text',onBg);
+  K(mkSeg(ed,'Type',[{v:'fill',l:'Plein'},{v:'outline',l:'Contour'}],()=>(L().bgOp===0?'outline':'fill'),v=>{
+    if(v==='outline'){L().bgOp=0;if(!L().bw)L().bw=3}else{L().bgOp=100;L().bw=0}
+  },lsync,()=>{lsync.forEach(f=>f())}),'text',onBg);
+  K(mkColor(ed,'Couleur du fond',()=>L().bg||'#000000',v=>L().bg=v,lsync,['#000000','#ffffff','#d9b97a','#f0a6c4','#2a0010','#17406f']),'text',onBg);
+  K(mkSlider(ed,'Opacité du fond',0,100,()=>L().bgOp,v=>L().bgOp=v,'%',lsync),'text',onBg);
+  K(mkSlider(ed,'Marge intérieure',0,120,()=>L().pad,v=>L().pad=v,'px',lsync),'text',onBg);
+  K(mkSlider(ed,'Arrondi',0,100,()=>L().radius,v=>L().radius=v,'px',lsync),'text',onBg);
+  K(mkColor(ed,'Couleur contour',()=>L().bc,v=>L().bc=v,lsync,['#ffffff','#000000',GOLD]),'text',onBg);
+  K(mkSlider(ed,'Épaisseur contour',0,20,()=>L().bw,v=>L().bw=v,'px',lsync),'text',onBg);
 }
 function syncVis(){
   const l=L();if(!l)return;
-  rowGap.hidden=!l.flow;rowX.hidden=l.flow;rowY.hidden=l.flow;
-  bgRows.forEach(r=>r.hidden=!l.bg);
+  kinded.forEach(el=>{
+    const ok=el.dataset.k.split(' ').includes(l.kind)&&(!el._c||el._c(l));
+    el.hidden=!ok;
+  });
 }
 function renderFonts(){
-  const g=$('fontgrid'),l=L();g.innerHTML='';if(!l)return;
+  const g=$('fontgrid'),l=L();g.innerHTML='';if(!l||!(l.kind==='text'||l.kind==='cols'))return;
   FONT_LIST.forEach(([f,ws,c])=>{
     const b=document.createElement('button');
     b.className='fchip'+(l.font===f?' on':'');b.textContent=f;
     b.style.fontFamily=`"${f}",${FB[c]}`;
     b.onclick=()=>{
-      l.font=f;
-      if(!ws.includes(l.weight))l.weight=ws.reduce((a,w)=>Math.abs(w-l.weight)<Math.abs(a-l.weight)?w:a,ws[0]);
+      l.font=f;l.weight=validW(f,l.weight);
       loadFont(l);renderFonts();renderWeights();dirty=true;pulse();
     };
     g.appendChild(b);
   });
 }
 function renderWeights(){
-  const w=$('wrow'),l=L();w.innerHTML='';if(!l)return;
+  const w=$('wrow'),l=L();w.innerHTML='';if(!l||!(l.kind==='text'||l.kind==='cols'))return;
   const ws=FINFO[l.font].w;
   w.innerHTML='<span class="lbl">Graisse</span>';
   if(ws.length<2){w.insertAdjacentHTML('beforeend','<span class="hint" style="margin:0">Cette police n\'a qu\'une graisse.</span>');return}
@@ -597,22 +986,42 @@ function renderWeights(){
     b.onclick=()=>{l.weight=x;loadFont(l);renderWeights();dirty=true;pulse()};w.appendChild(b);
   });
 }
+function renderLayerMedia(){
+  const g=$('lmedia'),l=L();g.innerHTML='';
+  if(!l||l.kind!=='image')return;
+  const imgs=S.media.filter(m=>m.type==='image');
+  if(!imgs.length){g.innerHTML='<p class="hint">Aucune image pour l\'instant. Ajoute-en dans l\'onglet « Fond ».</p>';return}
+  imgs.forEach(m=>{
+    const d=document.createElement('div');d.className='th'+(l.mediaId===m.id?' on':'');
+    d.innerHTML=`<img src="${m.url}" alt="">`;
+    d.onclick=()=>{l.mediaId=m.id;renderLayerMedia();dirty=true;pulse()};
+    g.appendChild(d);
+  });
+}
+function chipLabel(l){
+  if(l.kind==='line')return '— Trait';
+  if(l.kind==='image')return '🖼 Image';
+  const has=l.text&&l.text.trim();
+  return has?l.text.replace(/[*\n|]+/g,' ').replace(/\s+/g,' ').trim().slice(0,18):(ROLE[l.role]||'Texte');
+}
 function renderLayerChips(){
   const c=$('lchips');c.innerHTML='';
   curSlide().layers.forEach((l,i)=>{
     const b=document.createElement('button');
-    const has=l.text&&l.text.trim();
+    const has=l.kind==='line'||l.kind==='image'||(l.text&&l.text.trim());
     b.className='lchip'+(i===S.sel?' on':'')+(has?'':' empty');
-    b.textContent=has?l.text.replace(/\s+/g,' ').slice(0,18):(ROLE[l.role]||'Texte');
+    b.textContent=chipLabel(l);
     b.onclick=()=>{S.sel=i;syncLayerUI();pulse()};
     c.appendChild(b);
   });
-  const a=document.createElement('button');a.className='lchip';a.style.color='var(--ac)';a.textContent='+ Texte';
-  a.onclick=()=>{
-    curSlide().layers.push(mkLayer({role:'texte',text:'Nouveau texte',weight:600,size:56}));
-    S.sel=curSlide().layers.length-1;syncLayerUI();pulse();
-  };
-  c.appendChild(a);
+  [['texte','+ Texte'],['trait','+ Trait'],['image','+ Image'],['cols','+ Colonnes']].forEach(([k,t])=>{
+    const a=document.createElement('button');a.className='lchip add';a.textContent=t;
+    a.onclick=()=>{
+      curSlide().layers.push(NEW[k]());
+      S.sel=curSlide().layers.length-1;syncLayerUI();pulse();
+    };
+    c.appendChild(a);
+  });
 }
 function syncLayerUI(){
   renderLayerChips();
@@ -621,8 +1030,8 @@ function syncLayerUI(){
   if(!l)return;
   $('ltxt').value=l.text;
   lsync.forEach(f=>f());
-  renderFonts();renderWeights();syncVis();
-  loadFont(l);
+  renderFonts();renderWeights();renderLayerMedia();syncVis();
+  if(l.kind==='text'||l.kind==='cols')loadFont(l);
 }
 function dupLayer(){
   if(!L())return;
@@ -648,6 +1057,7 @@ function buildTplUI(){
     d.onclick=()=>{
       Object.assign(curSlide(),designFromTemplate(k,curSlide().layers));
       S.sel=0;syncAllUI();dirty=true;
+      curSlide().layers.forEach(l=>{if(l.kind==='text'||l.kind==='cols')loadFont(l)});
     };
     g.appendChild(d);
   });
@@ -656,14 +1066,14 @@ function renderTplThumbs(){
   const sl=curSlide();
   document.querySelectorAll('#tplgrid canvas').forEach(c=>{
     const tmp={layout:sl.layout,mediaId:sl.mediaId,mediaId2:sl.mediaId2,fit:sl.fit,...designFromTemplate(c.dataset.k,[])};
-    renderSlide(c.getContext('2d'),108,192,tmp,null,{});
+    renderSlide(c.getContext('2d'),108,192,tmp,null,{preview:true,noHint:true});
   });
 }
 $('designAll').onclick=()=>{
   const src=curSlide();
   S.slides.forEach(d=>{
     if(d===src)return;
-    Object.assign(d,{dim:src.dim,grad:clone(src.grad),tint:clone(src.tint),stack:clone(src.stack),
+    Object.assign(d,{dim:src.dim,grad:clone(src.grad),tint:clone(src.tint),stack:clone(src.stack),stack2:clone(src.stack2),frame:clone(src.frame),
       layers:retext(clone(src.layers),d.layers)});
   });
 };
@@ -674,6 +1084,7 @@ function setPanel(p){
   ['tpl','fond','txt','gen'].forEach(k=>$('p-'+k).hidden=k!==p);
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
   if(p==='tpl')renderTplThumbs();
+  if(p==='txt')renderLayerMedia();
   dirty=true;
 }
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>setPanel(b.dataset.p));
@@ -710,7 +1121,7 @@ function renderMedia(){
     const x=document.createElement('div');x.className='x';x.textContent='×';
     x.onclick=ev=>{ev.stopPropagation();removeMedia(m.id)};
     d.appendChild(x);
-    d.onclick=()=>{curSlide()[mediaKey()]=m.id;renderMedia();syncPlayback();dirty=true};
+    d.onclick=()=>{curSlide()[mediaKey()]=m.id;renderMedia();syncPlayback();dirty=true;if(S.panel==='tpl')renderTplThumbs()};
     g.appendChild(d);
   });
 }
@@ -718,8 +1129,12 @@ function removeMedia(id){
   const m=getMedia(id);
   if(m&&m.type==='video')m.el.pause();
   S.media=S.media.filter(x=>x.id!==id);
-  S.slides.forEach(s=>{if(s.mediaId===id)s.mediaId=null;if(s.mediaId2===id)s.mediaId2=null});
-  renderMedia();dirty=true;
+  S.slides.forEach(s=>{
+    if(s.mediaId===id)s.mediaId=null;
+    if(s.mediaId2===id)s.mediaId2=null;
+    s.layers.forEach(l=>{if(l.mediaId===id)l.mediaId=null});
+  });
+  renderMedia();renderLayerMedia();dirty=true;
 }
 $('applyAll').onclick=()=>{
   const k=mediaKey(),id=curSlide()[k];
@@ -755,7 +1170,7 @@ function syncAllUI(){
 function selectSlide(i){S.cur=i;S.sel=0;syncAllUI()}
 function addSlide(){
   const c=curSlide(),n=clone(c);
-  n.layers.forEach(l=>l.text='');
+  n.layers.forEach(l=>{if(l.kind==='text'||l.kind==='cols')l.text=''});
   S.slides.push(n);selectSlide(S.slides.length-1);
 }
 $('dup').onclick=()=>{S.slides.splice(S.cur+1,0,clone(curSlide()));selectSlide(S.cur+1)};
@@ -776,13 +1191,14 @@ const isMobile=/iPhone|iPad|Android/i.test(navigator.userAgent)||(navigator.maxT
 
 async function exportSlide(i){
   const sl=S.slides[i];
-  await Promise.all(sl.layers.map(l=>document.fonts.load(fontCss(l,40)).catch(()=>{})));
+  await Promise.all(sl.layers.filter(l=>l.kind==='text'||l.kind==='cols').map(l=>loadFont(l)));
   const c=document.createElement('canvas');c.width=W0;c.height=H0;
   const ctx=c.getContext('2d');
   const zs=zonesOf(sl);
   if(zs.some(z=>z.type==='video'))return exportVideo(c,ctx,sl);
-  for(const z of zs){
-    if(z.type==='image'&&!z.el.complete)await new Promise(r=>{z.el.onload=r});
+  const imgs=[...zs.map(z=>z.m),...sl.layers.filter(l=>l.kind==='image').map(l=>getMedia(l.mediaId))];
+  for(const m of imgs){
+    if(m&&m.type==='image'&&!m.el.complete)await new Promise(r=>{m.el.onload=r});
   }
   renderSlide(ctx,W0,H0,sl,null,{});
   const blob=await new Promise(r=>c.toBlob(r,'image/png'));
@@ -903,7 +1319,7 @@ function renderResults(){
 /* ================= Init ================= */
 buildFondUI();buildLayerUI();buildTplUI();
 syncAllUI();setPanel('tpl');
-curSlide().layers.forEach(loadFont);
+curSlide().layers.forEach(l=>{if(l.kind==='text'||l.kind==='cols')loadFont(l)});
 loop();
 </script>
 </body>
