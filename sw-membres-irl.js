@@ -25,7 +25,7 @@ self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (_) { d = { title: 'Studio IRL', body: e.data ? e.data.text() : '' }; }
   e.waitUntil(self.registration.showNotification(d.title || 'Studio IRL', {
-    body: d.body || '', icon: 'icon-192.png', badge: 'icon-192.png', tag: 'annonce', data: { url: d.url || 'membres.html' }
+    body: d.body || '', icon: 'icon-irl-192.png', badge: 'icon-irl-192.png', tag: 'annonce', data: { url: d.url || 'membres.html' }
   }));
 });
 self.addEventListener('notificationclick', e => {
