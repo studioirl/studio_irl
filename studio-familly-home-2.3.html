@@ -1560,7 +1560,11 @@ async function callVertex(actionOverride,isFinalStep){
 // ─── kie.ai — Upload base64 → createTask → polling ──────────────────────────
 
 /* Diagnostic : taille réelle de l'image reçue */
-function sfhReportSize(d,eng){try{var im=new Image();im.onload=function(){var w=im.naturalWidth,h=im.naturalHeight,m=Math.max(w,h);var _r='4K',ok=m>=3800;var b=document.getElementById('sfhSize');if(!b){b=document.createElement('div');b.id='sfhSize';b.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;padding:10px 12px;border-radius:12px;font:12px/1.4 sans-serif;text-align:center;box-shadow:0 4px 18px rgba(0,0,0,.5)';document.body.appendChild(b);}b.style.background=ok?'#14532d':'#7c2d12';b.style.color='#fff';b.textContent='Image reçue de '+(eng==='kie'?'kie.ai':'Vertex')+' : '+w+' × '+h+' px'+(ok?' ✅ '+_r:' ⚠️ plus petit que '+_r+' demandé');clearTimeout(b._t);b._t=setTimeout(function(){b.remove();},20000);};im.src=d;}catch(e){}}
+function sfhRealDetail(im){try{var W=im.naturalWidth,H=im.naturalHeight,S=Math.min(768,W,H),rs=[];var pts=[[.5,.3],[.5,.5],[.5,.7],[.3,.5],[.7,.5],[.3,.25],[.7,.75]];
+function lapv(c,n){var g=c.getContext('2d').getImageData(0,0,n,n).data,v=[],i,j,k,m=0,m2=0,cnt=0;for(i=0;i<n*n;i++)v[i]=.299*g[i*4]+.587*g[i*4+1]+.114*g[i*4+2];for(j=1;j<n-1;j++)for(i=1;i<n-1;i++){k=j*n+i;var l=4*v[k]-v[k-1]-v[k+1]-v[k-n]-v[k+n];m+=l;m2+=l*l;cnt++;}m/=cnt;return m2/cnt-m*m;}
+pts.forEach(function(q){var x=Math.max(0,Math.min(W-S,Math.round(W*q[0]-S/2))),y=Math.max(0,Math.min(H-S,Math.round(H*q[1]-S/2)));var c1=document.createElement('canvas');c1.width=c1.height=S;c1.getContext('2d').drawImage(im,x,y,S,S,0,0,S,S);var h=S>>1,c2=document.createElement('canvas');c2.width=c2.height=h;var x2=c2.getContext('2d');x2.imageSmoothingQuality='high';x2.drawImage(c1,0,0,h,h);var v1=lapv(c1,S),v2=lapv(c2,h);if(v2>30)rs.push(v2/Math.max(v1,.01));});
+if(rs.length<2)return null;rs.sort(function(a,b){return a-b;});return rs[rs.length>>1];}catch(e){return null;}}
+function sfhReportSize(d,eng){try{var im=new Image();im.onload=function(){var w=im.naturalWidth,h=im.naturalHeight,m=Math.max(w,h);var _r='4K',ok=m>=3800;var rt=sfhRealDetail(im);var soft=rt!=null&&rt>2.2;var b=document.getElementById('sfhSize');if(!b){b=document.createElement('div');b.id='sfhSize';b.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;padding:10px 12px;border-radius:12px;font:12px/1.4 sans-serif;text-align:center;box-shadow:0 4px 18px rgba(0,0,0,.5)';document.body.appendChild(b);}b.style.background=(ok&&!soft)?'#14532d':'#7c2d12';b.style.color='#fff';var eg=(eng==='kie'?'kie.ai':'Vertex');b.textContent='Image reçue de '+eg+' : '+w+' × '+h+' px'+(!ok?' ⚠️ plus petit que '+_r+' demandé':soft?' ⚠️ taille '+_r+' mais détail réel plus faible : image agrandie par le moteur (rapport '+rt.toFixed(1)+')':' ✅ '+_r+(rt!=null?' · détail réel OK':''));clearTimeout(b._t);b._t=setTimeout(function(){b.remove();},20000);};im.src=d;}catch(e){}}
 function fetchT(url,opts,ms){const c=new AbortController();const t=setTimeout(()=>c.abort(),ms||60000);return fetch(url,Object.assign({},opts||{},{signal:c.signal})).finally(()=>clearTimeout(t));}
 async function uploadImageToKie(base64DataUri){
   updateLoadingStep('Upload image de référence vers kie.ai...');
@@ -5177,13 +5181,97 @@ function idb(){return new Promise(function(res,rej){var r=indexedDB.open(DB,1);r
 function load(){return idb().then(function(db){return new Promise(function(res){var q=db.transaction(ST).objectStore(ST).get('rooms');q.onsuccess=function(){DATA=q.result||{};loaded=true;res();};q.onerror=function(){loaded=true;res();};});}).catch(function(){loaded=true;});}
 function save(){return idb().then(function(db){db.transaction(ST,'readwrite').objectStore(ST).put(DATA,'rooms');}).catch(function(){});}
 function rkey(){var r=state.room;if(!r)return '';return (r.key==='chambre'&&state.roomSubtype)?state.roomSubtype:r.key;}
-function D(k){return DATA[k]||(DATA[k]={on:false,views:{},valid:false,spots:[],extra:[],trip:null,lock:''});}
+function D(k){return DATA[k]||(DATA[k]={on:false,views:{},valid:false,spots:[],extra:[],trip:null,lock:'',pano:null,panoValid:false});}
 function h(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;}
 var S={tab:'explorer',reperage:false,pending:null,moveId:null,sel:null,busy:false,status:'',people:{},starts:{},route:[],behavior:'move',desc:'',plan:null,o:0,ty:0,z:1,fs:false};
 var SUG={salon:['Canapé','Télévision','Table basse','Fenêtre','Coin lecture','Entrée'],chambre:['Lit','Dressing','Coiffeuse','Fenêtre','Porte'],cuisine:['Plan de travail','Table','Frigo','Évier','Porte'],salle_a_manger:['Table','Chaises','Fenêtre','Porte']};
 function sugg(k){return SUG[k]||SUG[(state.room&&state.room.key)]||['Entrée','Fenêtre','Porte','Canapé'];}
 function setStatus(t,err){S.status=t||'';var e=document.getElementById('pn2Status');if(e){e.textContent=S.status;e.style.color=err?'#f2b8a8':'#D8C9B8';}}
 function people(){try{return E.housePeople();}catch(e){return [];}}
+
+/* ---------- vrai panorama sphérique (WebGL) ---------- */
+S.yaw=0;S.pitch=0;S.fov=1.2;
+var VS="attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}";
+var FS="precision highp float;uniform sampler2D t;uniform vec2 res;uniform float yaw,pitch,fov,latMax;void main(){vec2 p=(gl_FragCoord.xy-res*.5)/res.y;float f=1./tan(fov*.5);vec3 r=normalize(vec3(p.x,p.y,f));float cp=cos(pitch),sp=sin(pitch);r=vec3(r.x,r.y*cp-r.z*sp,r.y*sp+r.z*cp);float cy=cos(yaw),sy=sin(yaw);r=vec3(r.x*cy+r.z*sy,r.y,-r.x*sy+r.z*cy);float lon=atan(r.x,r.z);float lat=asin(clamp(r.y,-1.,1.));float u=fract(lon/6.2831853+.5);float v=.5+lat/(2.*latMax);if(v<0.||v>1.){gl_FragColor=vec4(.29,.22,.18,1.);return;}gl_FragColor=texture2D(t,vec2(u,1.-v));}";
+function blendSeam(img){
+  var W=img.naturalWidth,H=img.naturalHeight,sc=Math.min(1,4096/W);W=Math.round(W*sc);H=Math.round(H*sc);
+  var c=document.createElement('canvas');c.width=W;c.height=H;var x=c.getContext('2d');x.drawImage(img,0,0,W,H);
+  try{var b=Math.max(4,Math.round(W*.05));var L=x.getImageData(0,0,b,H),R=x.getImageData(W-b,0,b,H);
+    for(var j=0;j<H;j++)for(var dd=0;dd<b;dd++){var li=(j*b+dd)*4,ri=(j*b+(b-1-dd))*4,k=1-dd/b;
+      for(var q=0;q<3;q++){var m=(L.data[li+q]+R.data[ri+q])/2;var l0=L.data[li+q],r0=R.data[ri+q];L.data[li+q]=l0+(m-l0)*k;R.data[ri+q]=r0+(m-r0)*k;}}
+    x.putImageData(L,0,0);x.putImageData(R,W-b,0);}catch(e){}
+  return c;
+}
+function sphereViewer(d){
+  var v=h('div','pn2-view'+(S.fs?' fs':''));v.id='pn2View';
+  var cv=h('canvas');cv.style.cssText='position:absolute;inset:0;width:100%;height:100%';v.appendChild(cv);
+  var pins=h('div');pins.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden';v.appendChild(pins);
+  var hud=h('div','pn2-hud');hud.id='pn2Hud';hud.innerHTML='<span class="arr">▲</span><span class="lab"></span>';v.appendChild(hud);
+  v.appendChild(h('div','pn2-hint',S.reperage?'Touche la vue pour placer un repère':'Fais glisser pour regarder autour de toi'));
+  var gl=cv.getContext('webgl')||cv.getContext('experimental-webgl');
+  if(!gl){v.appendChild(h('div','pn2-hint','Ton navigateur ne gère pas la vue 360°.'));return v;}
+  function sh(t,src){var o=gl.createShader(t);gl.shaderSource(o,src);gl.compileShader(o);return o;}
+  var pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(pr);gl.useProgram(pr);
+  var bf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+  var al=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(al);gl.vertexAttribPointer(al,2,gl.FLOAT,false,0,0);
+  var U=function(n){return gl.getUniformLocation(pr,n);};
+  var tex=gl.createTexture(),latMax=1.2,ready=false;
+  var im=new Image();im.onload=function(){var c=blendSeam(im);latMax=Math.min(Math.PI/2,Math.PI/(im.naturalWidth/im.naturalHeight));
+    gl.bindTexture(gl.TEXTURE_2D,tex);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    ready=true;draw();};im.src=d.pano;
+  function clampP(){var lim=Math.max(0,latMax-S.fov/2);S.pitch=Math.max(-lim,Math.min(lim,S.pitch));S.fov=Math.max(.5,Math.min(1.7,S.fov));}
+  function draw(){
+    var dpr=Math.min(2,window.devicePixelRatio||1),w=Math.max(2,Math.round(v.clientWidth*dpr)),hh=Math.max(2,Math.round(v.clientHeight*dpr));
+    if(cv.width!==w||cv.height!==hh){cv.width=w;cv.height=hh;}
+    clampP();gl.viewport(0,0,w,hh);
+    if(ready){gl.uniform2f(U('res'),w,hh);gl.uniform1f(U('yaw'),S.yaw);gl.uniform1f(U('pitch'),S.pitch);gl.uniform1f(U('fov'),S.fov);gl.uniform1f(U('latMax'),latMax);gl.uniform1i(U('t'),0);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);}
+    // repères
+    pins.innerHTML='';var W=v.clientWidth,H=v.clientHeight,f=1/Math.tan(S.fov/2);
+    function proj(yw,pt){var dx=Math.cos(pt)*Math.sin(yw),dy=Math.sin(pt),dz=Math.cos(pt)*Math.cos(yw);var cy=Math.cos(S.yaw),sy=Math.sin(S.yaw);var x1=dx*cy-dz*sy,z1=dx*sy+dz*cy;var cp=Math.cos(S.pitch),sp=Math.sin(S.pitch);var y2=dy*cp+z1*sp,z2=-dy*sp+z1*cp;if(z2<=.05)return null;return {x:W/2+(x1/z2)*f*H,y:H/2-(y2/z2)*f*H};}
+    function pin(pt,name,cls){var q=proj(pt.yaw,pt.pitch);if(!q)return;var m=h('div','pn2-pin'+(cls?' '+cls:''));if(name)m.appendChild(h('span',null,name));m.style.left=q.x+'px';m.style.top=q.y+'px';pins.appendChild(m);}
+    d.spots.forEach(function(sp){if(sp.yaw!=null)pin(sp,sp.name,sp.id===S.moveId?'mv':'');});
+    if(S.pending&&S.pending.yaw!=null)pin(S.pending,'＋','new');
+    var deg=((S.yaw*180/Math.PI)%360+540)%360-180;var lab=Math.abs(deg)<45?'Vue principale':deg>=45&&deg<135?'Droite':deg<=-45&&deg>-135?'Gauche':'Arrière';
+    var hd=document.getElementById('pn2Hud');if(hd){hd.querySelector('.lab').textContent=lab;hd.querySelector('.arr').style.transform='rotate('+Math.round(deg)+'deg)';}
+  }
+  var bar=h('div','pn2-vbar');
+  [['＋',function(){S.fov*=.85;draw();}],['－',function(){S.fov/=.85;draw();}],['⟲',function(){S.yaw=0;S.pitch=0;S.fov=1.2;draw();}],['⛶',function(){S.fs=!S.fs;v.classList.toggle('fs',S.fs);try{if(S.fs&&v.requestFullscreen)v.requestFullscreen();else if(!S.fs&&document.fullscreenElement)document.exitFullscreen();}catch(e){}setTimeout(draw,80);}]].forEach(function(a){var b=h('button',null,a[0]);b.type='button';b.onclick=a[1];bar.appendChild(b);});
+  v.appendChild(bar);
+  var ptrs={},drag=null,pinch0=0;
+  function dist(){var k=Object.keys(ptrs);if(k.length<2)return 0;var a=ptrs[k[0]],b=ptrs[k[1]];return Math.hypot(a.x-b.x,a.y-b.y);}
+  v.addEventListener('pointerdown',function(e){if(e.target.closest('.pn2-vbar'))return;ptrs[e.pointerId]={x:e.clientX,y:e.clientY};try{v.setPointerCapture(e.pointerId);}catch(_){}
+    if(Object.keys(ptrs).length===2){pinch0=dist();drag=null;}else drag={x:e.clientX,y:e.clientY,yaw:S.yaw,pitch:S.pitch,moved:false};});
+  v.addEventListener('pointermove',function(e){if(!ptrs[e.pointerId])return;ptrs[e.pointerId]={x:e.clientX,y:e.clientY};
+    if(Object.keys(ptrs).length>=2){var dd=dist();if(pinch0&&dd){S.fov=S.fov*pinch0/dd;pinch0=dd;draw();}return;}
+    if(!drag)return;var dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>6)drag.moved=true;var k=S.fov/v.clientHeight;S.yaw=drag.yaw-dx*k;S.pitch=drag.pitch-dy*k;draw();});
+  function up(e){var was=drag;delete ptrs[e.pointerId];pinch0=0;drag=null;if(!was||was.moved||!S.reperage)return;
+    var r=v.getBoundingClientRect(),f=1/Math.tan(S.fov/2);var px=(e.clientX-r.left-r.width/2)/r.height,py=(r.height/2-(e.clientY-r.top))/r.height;
+    var rx=px,ry=py,rz=f,n=Math.hypot(rx,ry,rz);rx/=n;ry/=n;rz/=n;var cp=Math.cos(S.pitch),sp=Math.sin(S.pitch);var y2=ry*cp-rz*sp,z2=ry*sp+rz*cp;var cy=Math.cos(S.yaw),sy=Math.sin(S.yaw);var x3=rx*cy+z2*sy,z3=-rx*sy+z2*cy;
+    var yw=Math.atan2(x3,z3),pt=Math.asin(Math.max(-1,Math.min(1,y2)));
+    if(S.moveId){var spo=d.spots.filter(function(q){return q.id===S.moveId;})[0];if(spo){spo.yaw=yw;spo.pitch=pt;delete spo.view;}S.moveId=null;save();render();return;}
+    S.pending={yaw:yw,pitch:pt};render();}
+  v.addEventListener('pointerup',up);v.addEventListener('pointercancel',function(e){delete ptrs[e.pointerId];drag=null;});
+  v.addEventListener('wheel',function(e){e.preventDefault();S.fov*=e.deltaY<0?.92:1.08;draw();},{passive:false});
+  window.addEventListener('resize',function(){if(document.body.contains(v))draw();});
+  setTimeout(draw,0);
+  v.__goto=function(){};
+  return v;
+}
+function genPano(d){
+  if(S.busy)return;try{prep();}catch(e){setStatus(e.message,1);return;}
+  S.busy=true;setStatus('Génération du panorama 360° (1 image)…');render();
+  lockOf(d).then(function(lock){
+    var refs=[state.roomImg].concat(d.extra);var vr=[];
+    ['horaire','opposee','antihoraire'].forEach(function(id){if(d.views[id]){vr.push(id);refs.push(d.views[id]);}});
+    var p="Tu reçois la photo ORIGINALE d'une pièce (image 1)"+(d.extra.length?", "+d.extra.length+" autre(s) photo(s) de la même pièce prise(s) d'ailleurs":"")+(vr.length?" et "+vr.length+" vue(s) estimée(s) de la même pièce (à 90°, 180°, 270° de la photo originale, dans cet ordre : "+vr.map(function(i){return LAB[i];}).join(', ')+")":"")+". Produis UNE SEULE image panoramique 360° de cette pièce en projection ÉQUIRECTANGULAIRE, très large : elle montre tout le tour de la pièce depuis le centre, de gauche à droite. La photo originale occupe le CENTRE de l'image (direction 0°) ; à droite on découvre le mur de droite, puis l'arrière de la pièce aux bords de l'image, puis le mur de gauche. Le bord gauche et le bord droit de l'image se raccordent parfaitement : ce qui sort à droite rentre à gauche, sans cassure. Horizon à mi-hauteur, projection équirectangulaire (lignes verticales restent verticales, les lignes horizontales se courbent légèrement vers les bords). Aucune personne. Le décor existant (meubles, couleurs, fenêtres, portes, objets, lumière) doit rester identique à la photo originale ; les parties absentes de la photo se déduisent logiquement du même style, sans inventer de meuble qui n'est pas un prolongement cohérent.";
+    if(lock)p+="\n\nFICHE DE COHÉRENCE VERROUILLÉE : "+lock;
+    if(typeof sfhLight==='function')p+="\n"+sfhLight();
+    var old=E.P.format;E.P.format='21:9';
+    return E.genRaw(p,refs).then(function(u){E.P.format=old;return u;},function(e){E.P.format=old;throw e;});
+  }).then(function(u){d.pano=u;d.panoValid=false;S.yaw=0;S.pitch=0;S.fov=1.2;S.busy=false;save();setStatus('✔ Panorama généré. Tourne autour de la pièce, vérifie-le, puis valide-le.');render();})
+  .catch(function(e){S.busy=false;setStatus((e&&e.message)||'Échec de la génération.',1);render();});
+}
 function ringViews(d){var o=[];RING.forEach(function(id){var u=id==='principale'?state.roomImg:d.views[id];if(u)o.push({id:id,src:u,label:LAB[id]});});return o;}
 
 /* ---------- carte ---------- */
@@ -5203,7 +5291,7 @@ function render(){
   head.appendChild(t);head.appendChild(sw);c.appendChild(head);
   if(!d.on){if(state.roomImg){var pv=h('img','pn2-prev');pv.src=state.roomImg;c.appendChild(pv);}return;}
   if(!state.roomImg){c.appendChild(h('div','pn2-note','Ajoute d\'abord la photo de la pièce (ci-dessus).'));return;}
-  c.appendChild(viewer(d));
+  if(d.pano){c.appendChild(sphereViewer(d));}else{c.appendChild(viewer(d));var cta=h('div','pn2-cta');cta.appendChild(h('div','pn2-note','Pour tourner vraiment sur toi-même, génère ton panorama 360° dans l\'onglet EXPLORER (1 image).'));c.appendChild(cta);}
   var tabs=h('div','pn2-tabs');[['explorer','EXPLORER','Tourner autour de la pièce'],['reperer','REPÉRER','Meubles et emplacements'],['parcours','PARCOURS','Déplacements des avatars']].forEach(function(a){var b=h('button','pn2-tab'+(S.tab===a[0]?' on':''));b.type='button';b.appendChild(h('b',null,a[1]));b.appendChild(h('small',null,a[2]));b.onclick=function(){S.tab=a[0];S.reperage=(a[0]==='reperer');render();};tabs.appendChild(b);});
   c.appendChild(tabs);
   var st=h('div','pn2-status');st.id='pn2Status';c.appendChild(st);setStatus(S.status);
@@ -5283,7 +5371,11 @@ function genViews(d,ids){
 var ANGS=[['horaire','Droite (90°)'],['opposee','Arrière (180°)'],['antihoraire','Gauche (270°)'],['ensemble',"Vue d'ensemble"],['hauteur','Plongée'],['bas','Au ras du sol']];
 function explorer(d){
   var w=h('div','pn2-sec');
-  w.appendChild(h('div','pn2-h','01 · RECONSTITUTION DE LA PIÈCE'));
+  w.appendChild(h('div','pn2-h','PANORAMA 360°'));
+  w.appendChild(h('div','pn2-note','L\'IA reconstitue le tour complet de ta pièce en une image panoramique, à partir de ta photo (et des vues ci-dessous si elles existent). La photo est la seule partie confirmée : ce qui est hors champ est estimé par l\'IA et peut différer de ta vraie pièce.'));
+  var pg=h('button','pn2-btn',d.pano?'↻ Régénérer mon panorama 360° (1 image)':'Générer mon panorama 360° (1 image)');pg.type='button';pg.disabled=S.busy;pg.onclick=function(){if(d.pano&&!confirm('Régénérer le panorama ? L\'ancien sera remplacé.'))return;genPano(d);};w.appendChild(pg);
+  if(d.pano){var pv=h('button','pn2-btn'+(d.panoValid?' done':''),d.panoValid?'✓ Panorama validé — modifier':'VALIDER MON PANORAMA 360°');pv.type='button';pv.onclick=function(){d.panoValid=!d.panoValid;save();render();};w.appendChild(pv);}
+  w.appendChild(h('div','pn2-h','01 · VUES DE LA PIÈCE (facultatif)'));
   w.appendChild(h('div','pn2-note','La photo principale est la seule vue confirmée. Les autres vues sont estimées par l\'IA à partir de la photo : elles peuvent différer de ta vraie pièce, vérifie-les avant de valider.'));
   var ex=h('div','pn2-extra');ex.appendChild(h('div','pn2-lbl','AJOUTER D\'AUTRES PHOTOS DE LA PIÈCE (facultatif)'));
   var row=h('div','pn2-thumbs');d.extra.forEach(function(u,i){var t=h('div','pn2-th');var im=h('img');im.src=u;t.appendChild(im);var x=h('button',null,'✕');x.type='button';x.onclick=function(){d.extra.splice(i,1);save();render();};t.appendChild(x);row.appendChild(t);});
@@ -5318,10 +5410,10 @@ function reperer(d){
   w.appendChild(h('div','pn2-note',S.moveId?'Touche la vue pour replacer ce repère.':'Touche la vue au-dessus à l\'endroit voulu, puis donne-lui un nom. Les repères restent attachés à leur vue.'));
   if(S.pending){var f=h('div','pn2-form');var inp=h('input','sfh-input');inp.placeholder='Nom de l\'emplacement (ex : Canapé)';inp.id='pn2SpotName';f.appendChild(inp);
     var ch=h('div','pn2-chips');sugg(rkey()).forEach(function(s){var b=h('button','pn2-chip',s);b.type='button';b.onclick=function(){inp.value=s;};ch.appendChild(b);});f.appendChild(ch);
-    var r=h('div','pn2-row');var ok=h('button','pn2-btn','Ajouter');ok.type='button';ok.onclick=function(){var n=(inp.value||'').trim();if(!n){inp.focus();return;}d.spots.push({id:'s'+Date.now(),name:n,view:S.pending.view,x:S.pending.x,y:S.pending.y});S.pending=null;save();render();};
+    var r=h('div','pn2-row');var ok=h('button','pn2-btn','Ajouter');ok.type='button';ok.onclick=function(){var n=(inp.value||'').trim();if(!n){inp.focus();return;}d.spots.push(S.pending.yaw!=null?{id:'s'+Date.now(),name:n,yaw:S.pending.yaw,pitch:S.pending.pitch}:{id:'s'+Date.now(),name:n,view:S.pending.view,x:S.pending.x,y:S.pending.y});S.pending=null;save();render();};
     var no=h('button','pn2-btn2','Annuler');no.type='button';no.onclick=function(){S.pending=null;render();};r.appendChild(ok);r.appendChild(no);f.appendChild(r);w.appendChild(f);}
   if(!d.spots.length)w.appendChild(h('div','pn2-note','Aucun emplacement pour l\'instant.'));
-  d.spots.forEach(function(sp){var r=h('div','pn2-spot');var inp=h('input','sfh-input');inp.value=sp.name;inp.onchange=function(){sp.name=(inp.value||'').trim()||sp.name;save();};r.appendChild(inp);r.appendChild(h('span','pn2-vl',LAB[sp.view]||''));
+  d.spots.forEach(function(sp){var r=h('div','pn2-spot');var inp=h('input','sfh-input');inp.value=sp.name;inp.onchange=function(){sp.name=(inp.value||'').trim()||sp.name;save();};r.appendChild(inp);r.appendChild(h('span','pn2-vl',sp.yaw!=null?dirLab(sp.yaw):(LAB[sp.view]||'')));
     var mv=h('button','pn2-mini','⇄');mv.type='button';mv.title='Replacer';mv.onclick=function(){S.moveId=sp.id;render();};var rm=h('button','pn2-mini','✕');rm.type='button';rm.onclick=function(){d.spots=d.spots.filter(function(q){return q.id!==sp.id;});save();render();};r.appendChild(mv);r.appendChild(rm);w.appendChild(r);});
   return w;
 }
@@ -5364,7 +5456,8 @@ function askText(prompt){
   return fetch(RELAY_URL+'/generate-google',{method:'POST',headers:{'Content-Type':'application/json','X-Api-Key':key},body:JSON.stringify({engine:host==='aistudio'?'aistudio':'vertex',model:'gemini-2.5-flash',body:body})})
   .then(function(r){return r.json().catch(function(){return {};});}).then(function(x){var c=x&&x.candidates&&x.candidates[0];var p=c&&c.content&&c.content.parts;return p&&p[0]&&p[0].text?p[0].text:null;}).catch(function(){return null;});
 }
-function spotsTxt(d){return d.spots.map(function(s){return s.name+' (vue : '+(LAB[s.view]||'')+')';}).join(' ; ');}
+function dirLab(y){var deg=Math.round(((y*180/Math.PI)%360+540)%360-180);if(Math.abs(deg)<=20)return 'en face (vue principale)';if(Math.abs(deg)>=160)return 'derrière la vue principale';return deg>0?(Math.abs(deg)+'° à droite de la vue principale'):(Math.abs(deg)+'° à gauche de la vue principale');}
+function spotsTxt(d){return d.spots.map(function(s){return s.name+' ('+(s.yaw!=null?dirLab(s.yaw):'vue : '+(LAB[s.view]||''))+')';}).join(' ; ');}
 function startsTxt(){return selPeople().map(function(p){return S.starts[p.img]?(p.label+' : '+S.starts[p.img]):'';}).filter(Boolean).join(' ; ');}
 function routeTxt(){var m={};people().forEach(function(p){m[p.img]=p.label;});return S.route.filter(function(r){return r.to;}).map(function(r){return (m[r.who]||'Personne')+' va vers '+r.to;}).join(' ; ');}
 function localPlan(d){
@@ -5402,6 +5495,7 @@ function stepCtx(d,steps,i,prevImg){
     if(S.sprop&&typeof sfhPhone==='function'){}
     var imgs=[state.roomImg];ppl.forEach(function(x){imgs.push(x.img);});
     if(viewImg){imgs.push(viewImg);p+="\nL'image "+imgs.length+" est la VUE DE RÉFÉRENCE VALIDÉE de cette pièce sous cet angle : elle fixe la disposition visible ; ne la copie pas telle quelle, reprends sa disposition.";}
+    else if(d.pano){imgs.push(d.pano);p+="\nL'image "+imgs.length+" est le PANORAMA 360° estimé de la pièce (la photo originale est au centre) : référence de disposition du tour complet de la pièce ; ne la copie pas telle quelle.";}
     if(prevImg){imgs.push(prevImg);}
     return {p:p,imgs:imgs};
   });
