@@ -2043,13 +2043,16 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 
 // ---------- STOCKAGE LOCAL (IndexedDB) ----------
 const DB_NAME='sfh_home_v1',STORE='kv',HIST_MAX=10;
-const HOME={ready:false,persistent:true,rooms:{},passages:[],notes:{},history:[],residents:{SOLO:null,FAMILY:null},prefs:{}};
+const HOME={ready:false,persistent:true,hidden:{},rooms:{},passages:[],notes:{},history:[],residents:{SOLO:null,FAMILY:null},prefs:{}};
 let _db=null;
 function idbOpen(){return new Promise((res,rej)=>{try{const r=indexedDB.open(DB_NAME,1);r.onupgradeneeded=()=>{r.result.createObjectStore(STORE);};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}catch(e){rej(e);}});}
 function idbGet(k){return new Promise(res=>{try{const t=_db.transaction(STORE,'readonly').objectStore(STORE).get(k);t.onsuccess=()=>res(t.result);t.onerror=()=>res(undefined);}catch(e){res(undefined);}});}
 function idbSet(k,v){return new Promise(res=>{try{const tx=_db.transaction(STORE,'readwrite');tx.objectStore(STORE).put(v,k);tx.oncomplete=()=>res(true);tx.onerror=()=>res(false);tx.onabort=()=>res(false);}catch(e){res(false);}});}
 async function persist(k,v){if(!HOME.persistent)return false;const ok=await idbSet(k,v);if(!ok)toast('⚠️ Impossible d\'enregistrer sur cet appareil (stockage plein ou bloqué).');return ok;}
 const saveRooms=()=>persist('rooms',HOME.rooms);
+const saveHidden=()=>persist('hidden',HOME.hidden);
+const isHidden=k=>!!(HOME.hidden&&HOME.hidden[k]);
+window.sfhHidden=()=>HOME.hidden||{};
 const saveAngles=()=>persist('angles',HOME.angles||{});
 const ANGLES_MAX=3;
 const SFH_SLOTS=[['Droite','➡️'],['Arrière','🔄'],['Gauche','⬅️']];
@@ -2064,6 +2067,7 @@ HOME.init=(async()=>{
   try{
     _db=await idbOpen();
     HOME.rooms=(await idbGet('rooms'))||{};
+    HOME.hidden=(await idbGet('hidden'))||{};
     HOME.angles=(await idbGet('angles'))||{};
     HOME.history=(await idbGet('history'))||[];
     HOME.notes=(await idbGet('notes'))||{};
@@ -2297,7 +2301,7 @@ function renderHome(){
   s3.appendChild(el('div','sfh-note',HOME.history.length+' génération'+(HOME.history.length>1?'s':'')+' gardée'+(HOME.history.length>1?'s':'')+' (les 10 dernières, les plus anciennes s\'effacent toutes seules).'));
   const r3=el('div','sfh-row');const bh=el('button','sfh-btn danger','🗑 Vider l\'historique');bh.disabled=!HOME.history.length;bh.onclick=clearHistory;r3.appendChild(bh);
   const ba=el('button','sfh-btn danger','⚠️ Tout réinitialiser (maison + habitants + historique)');
-  ba.onclick=async()=>{if(!confirm('Tout effacer sur cet appareil : pièces, habitants et historique ?'))return;HOME.rooms={};HOME.angles={};HOME.passages=[];HOME.notes={};HOME.history=[];HOME.residents={SOLO:null,FAMILY:null};HOME.prefs={};if(HOME.persistent){try{const tx=_db.transaction(STORE,'readwrite');tx.objectStore(STORE).clear();}catch(e){}}roomImgSource='';applyStoredRoomPhoto();renderHistory();renderPlan();renderHome();toast('Tout a été réinitialisé');};
+  ba.onclick=async()=>{if(!confirm('Tout effacer sur cet appareil : pièces, habitants et historique ?'))return;HOME.rooms={};HOME.hidden={};HOME.angles={};HOME.passages=[];HOME.notes={};HOME.history=[];HOME.residents={SOLO:null,FAMILY:null};HOME.prefs={};if(HOME.persistent){try{const tx=_db.transaction(STORE,'readwrite');tx.objectStore(STORE).clear();}catch(e){}}roomImgSource='';applyStoredRoomPhoto();renderHistory();renderPlan();renderHome();toast('Tout a été réinitialisé');};
   r3.appendChild(ba);s3.appendChild(r3);b.appendChild(s3);
 }
 
@@ -2305,7 +2309,7 @@ function renderHome(){
 function sfhTourShots(){
   const lab={};ROOMS.forEach(c=>c.rooms.forEach(r=>{lab[r.key]=r.label;}));
   try{Object.keys(CHAMBRE_SUBTYPE_LABELS).forEach(k=>{lab[k]=CHAMBRE_SUBTYPE_LABELS[k];});}catch(e){}
-  const keys=Object.keys(HOME.rooms).filter(k=>HOME.rooms[k]);
+  const keys=Object.keys(HOME.rooms).filter(k=>HOME.rooms[k]&&!isHidden(k));
   const order=[];ROOMS.forEach(c=>c.rooms.forEach(r=>{if(r.key==='chambre'){['chambre_adulte','chambre_enfant','chambre_bebe'].forEach(x=>{});}else order.push(r.key);}));
   keys.sort((x,y)=>{const i=order.indexOf(x),j=order.indexOf(y);return (i<0?999:i)-(j<0?999:j);});
   const shots=[];
@@ -2377,7 +2381,7 @@ function sfhTourRooms(){
   const lab={};ROOMS.forEach(c=>c.rooms.forEach(r=>{lab[r.key]=r.label;}));
   try{Object.keys(CHAMBRE_SUBTYPE_LABELS).forEach(k=>{lab[k]=CHAMBRE_SUBTYPE_LABELS[k];});}catch(e){}
   const order=[];ROOMS.forEach(c=>c.rooms.forEach(r=>order.push(r.key)));
-  const keys=Object.keys(HOME.rooms).filter(k=>HOME.rooms[k]);
+  const keys=Object.keys(HOME.rooms).filter(k=>HOME.rooms[k]&&!isHidden(k));
   keys.sort((x,y)=>{const i=order.indexOf(x),j=order.indexOf(y);return (i<0?999:i)-(j<0?999:j);});
   return keys.map(k=>{const a=(HOME.angles&&HOME.angles[k]||[]);return {key:k,label:lab[k]||k,imgs:[HOME.rooms[k],a[0],a[1],a[2]]};});
 }
@@ -2462,6 +2466,13 @@ function roomTile(key,label,icon){
     }catch(err){toast('Photo illisible, réessaie.');}
   });
   t.appendChild(inp);
+  if(has&&key!=='entree'){
+    const hid=isHidden(key);if(hid)t.style.opacity='.5';
+    const v=el('button',null,hid?'🙈 Masquée':'👁 Visible');v.type='button';
+    v.style.cssText='position:absolute;left:4px;bottom:4px;z-index:5;border:0;border-radius:999px;padding:4px 8px;font:600 10px sans-serif;background:'+(hid?'#7a3b3b':'rgba(0,0,0,.6)')+';color:#fff;cursor:pointer';
+    v.onclick=async e=>{e.preventDefault();e.stopPropagation();HOME.hidden=HOME.hidden||{};if(HOME.hidden[key])delete HOME.hidden[key];else HOME.hidden[key]=true;await saveHidden();renderHome();renderPlan();toast(label+(HOME.hidden[key]?' : masquée sur l\'écran des pièces':' : visible sur l\'écran des pièces'));};
+    t.appendChild(v);
+  }
   if(has){const x=el('button','sfh-del','✕');x.type='button';x.onclick=async e=>{e.preventDefault();e.stopPropagation();delete HOME.rooms[key];if(HOME.angles)delete HOME.angles[key];await saveRooms();await saveAngles();if(key===storeKeyForCurrentRoom())roomImgSource='user';refreshRoomRow();renderHome();renderPlan();};t.appendChild(x);}
   return t;
 }
@@ -2549,8 +2560,8 @@ function allPawns(){
 function planRoomList(){
   const out=[];
   ROOMS.forEach(c=>c.rooms.forEach(r=>{
-    if(r.key==='chambre'){(state.appMode==='SOLO'?CHAMBRE_SUBTYPES_SOLO:CHAMBRE_SUBTYPES_FAMILY).forEach(s=>{if(HOME.rooms[s])out.push({key:s,label:CHAMBRE_SUBTYPE_LABELS[s],icon:'🛏️'});});}
-    else if(HOME.rooms[r.key])out.push({key:r.key,label:r.label,icon:r.icon});
+    if(r.key==='chambre'){(state.appMode==='SOLO'?CHAMBRE_SUBTYPES_SOLO:CHAMBRE_SUBTYPES_FAMILY).forEach(s=>{if(HOME.rooms[s]&&!isHidden(s))out.push({key:s,label:CHAMBRE_SUBTYPE_LABELS[s],icon:'🛏️'});});}
+    else if(HOME.rooms[r.key]&&!isHidden(r.key))out.push({key:r.key,label:r.label,icon:r.icon});
   }));
   return out;
 }
@@ -3675,9 +3686,9 @@ function houseRooms(){
   var out=[];
   ROOMS.forEach(function(c){c.rooms.forEach(function(r){
     if(r.key==='chambre'){
-      var subs=Object.keys(HOME.rooms).filter(function(k){return CHAMBRE_SUBTYPE_LABELS[k];});
+      var subs=Object.keys(HOME.rooms).filter(function(k){return CHAMBRE_SUBTYPE_LABELS[k]&&!isHidden(k);});
       subs.forEach(function(s){out.push({key:s,label:CHAMBRE_SUBTYPE_LABELS[s],icon:'🛏️'});});
-    }else if(HOME.rooms[r.key])out.push({key:r.key,label:r.label,icon:r.icon});
+    }else if(HOME.rooms[r.key]&&!isHidden(r.key))out.push({key:r.key,label:r.label,icon:r.icon});
   });});
   return out;
 }
@@ -5085,10 +5096,14 @@ function renderHome(){
   w.appendChild(hsec('Pièces'));
   var g=document.createElement('div');g.className='vzh-grid';w.appendChild(g);
   var order=ORDER_HOME.concat(keys.filter(function(k){return k!=='entree'&&ORDER_HOME.indexOf(k)<0;}));
+  var HID=(window.sfhHidden&&window.sfhHidden())||{};order=order.filter(function(k){return !HID[k];});
   order.forEach(function(k){g.appendChild(tile({cls:'vzh-card',label:labelOf(k),sub:SUB_HOME[k]||'',img:R[k],empty:'Ajoute la photo dans 🏡 Ma maison',onTap:function(){if(R[k])enterRoom(k);else tst('Ajoute d\'abord la photo de cette pièce dans 🏡 Ma maison.');}}));});
   // 3. Moments de vie : emplacements photo, reliés aux modes spéciaux
-  w.appendChild(hsec('Modes spéciaux'));
-  var g2=document.createElement('div');g2.className='vzh-grid';w.appendChild(g2);
+  var hm2=hsec('Modes spéciaux ▾');hm2.style.cursor='pointer';
+  var g2=document.createElement('div');g2.className='vzh-grid';g2.style.display=window.__sfhModesOpen?'':'none';
+  hm2.onclick=function(){window.__sfhModesOpen=!window.__sfhModesOpen;g2.style.display=window.__sfhModesOpen?'':'none';hm2.textContent=window.__sfhModesOpen?'Modes spéciaux ▴':'Modes spéciaux ▾';};
+  if(window.__sfhModesOpen)hm2.textContent='Modes spéciaux ▴';
+  w.appendChild(hm2);w.appendChild(g2);
   MODES_HOME.forEach(function(m){var k=m[0];g2.appendChild(tile({cls:'vzh-tile',label:m[1],img:MOM[k],slot:k,empty:'Ta photo ici',active:!!state[k],
     onTap:function(){if(!state[k])toggleMode(k);cur=MODE_ROOM[k]||cur;toScene(k);}}));});
   // 4. Ambiance : calme / chaos, emplacements photo
