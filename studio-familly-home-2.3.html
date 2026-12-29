@@ -2336,12 +2336,13 @@ async function sfhTourRecord(shots,opts,onProg){
   await wait(150);try{rec.requestData();}catch(e){}rec.stop();return await done;
 }
 function sfhTourSection(b){
-  const sec=el('div','sfh-sec');sec.appendChild(el('h4',null,'🎬 Visite de la maison en vidéo — gratuit'));
+  const sec=el('div','sfh-sec');sec.appendChild(el('h4',null,'🎬 Visite de la maison — gratuit'));
   const shots=sfhTourShots();
   sec.appendChild(el('div','sfh-note','Crée une vidéo verticale qui traverse ta maison avec les photos que tu as enregistrées (pièces, angles, couloirs) : avancée de caméra douce, enchaînement pièce par pièce. Sans IA, <b>sans crédit</b>, sans clé. '+(shots.length?shots.length+' photo'+(shots.length>1?'s':'')+' dans la visite.':'Ajoute d\'abord des photos de pièces.')));
   const opt=el('div','sfh-row');opt.style.cssText='gap:10px;align-items:center;flex-wrap:wrap;font-size:12px';
   opt.innerHTML='<label>Durée par photo <select id="sfhTourDur"><option value="2500">2,5 s</option><option value="3500" selected>3,5 s</option><option value="5000">5 s</option></select></label><label><input type="checkbox" id="sfhTourLab" checked> Noms des pièces</label><label><input type="checkbox" id="sfhTourSh" checked> Caméra à la main</label>';
   sec.appendChild(opt);
+  const rowL=el('div','sfh-row');const bl=el('button','sfh-btn primary','🧭 Visiter en glissant le doigt');bl.type='button';bl.disabled=!Object.keys(HOME.rooms).length;bl.onclick=()=>sfhTourLive(0);rowL.appendChild(bl);sec.insertBefore(rowL,sec.children[1]);
   const row=el('div','sfh-row');const go=el('button','sfh-btn primary','🎬 Créer ma visite');go.type='button';go.disabled=shots.length<2;
   const st=el('div','sfh-note');
   go.onclick=async()=>{
@@ -2360,6 +2361,73 @@ function sfhTourSection(b){
   row.appendChild(go);sec.appendChild(row);sec.appendChild(st);b.appendChild(sec);
 }
 window.sfhTourShots=sfhTourShots;window.sfhTourRecord=sfhTourRecord;
+
+// ---------- VISITE INTERACTIVE : on glisse le doigt pour tourner, on passe d'une pièce à l'autre ----------
+function sfhTourRooms(){
+  const lab={};ROOMS.forEach(c=>c.rooms.forEach(r=>{lab[r.key]=r.label;}));
+  try{Object.keys(CHAMBRE_SUBTYPE_LABELS).forEach(k=>{lab[k]=CHAMBRE_SUBTYPE_LABELS[k];});}catch(e){}
+  const order=[];ROOMS.forEach(c=>c.rooms.forEach(r=>order.push(r.key)));
+  const keys=Object.keys(HOME.rooms).filter(k=>HOME.rooms[k]);
+  keys.sort((x,y)=>{const i=order.indexOf(x),j=order.indexOf(y);return (i<0?999:i)-(j<0?999:j);});
+  return keys.map(k=>{const a=(HOME.angles&&HOME.angles[k]||[]);return {key:k,label:lab[k]||k,imgs:[HOME.rooms[k],a[0],a[1],a[2]]};});
+}
+async function sfhTourLive(start){
+  const rooms=sfhTourRooms();if(!rooms.length){toast('Ajoute d\'abord des photos de pièces.');return;}
+  const cache={};const load=src=>cache[src]||(cache[src]=new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src;}));
+  const ov=el('div',null);ov.style.cssText='position:fixed;inset:0;z-index:99999;background:#000;touch-action:none;user-select:none';
+  const cv=document.createElement('canvas');cv.style.cssText='width:100%;height:100%;display:block';ov.appendChild(cv);
+  const top=el('div',null);top.style.cssText='position:absolute;top:0;left:0;right:0;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;color:#fff;font:600 18px sans-serif;text-shadow:0 1px 8px #000;pointer-events:none';
+  const ttl=el('span',null,'');const cl=el('button',null,'✕');cl.type='button';cl.style.cssText='pointer-events:auto;background:rgba(0,0,0,.45);color:#fff;border:0;border-radius:50%;width:40px;height:40px;font-size:18px';
+  top.appendChild(ttl);top.appendChild(cl);ov.appendChild(top);
+  const hint=el('div',null,'👆 Glisse pour tourner dans la pièce');hint.style.cssText='position:absolute;left:0;right:0;bottom:92px;text-align:center;color:#fff;font:13px sans-serif;text-shadow:0 1px 6px #000;pointer-events:none;transition:opacity .6s';ov.appendChild(hint);
+  const bar=el('div',null);bar.style.cssText='position:absolute;left:0;right:0;bottom:0;padding:12px;display:flex;gap:8px;overflow-x:auto;background:linear-gradient(transparent,rgba(0,0,0,.7))';ov.appendChild(bar);
+  document.body.appendChild(ov);
+  const cx=cv.getContext('2d');let W=0,H=0;
+  function size(){const d=Math.min(2,window.devicePixelRatio||1);W=cv.width=Math.round(ov.clientWidth*d);H=cv.height=Math.round(ov.clientHeight*d);}
+  size();window.addEventListener('resize',size);
+  let cur=-1,ims=[],pos=0,vel=0,drag=false,lastX=0,trans=null,raf=0,alive=true;
+  async function setRoom(i,instant){
+    if(i===cur)return;const loaded=(await Promise.all(rooms[i].imgs.map(x=>x?load(x):null))).filter(Boolean);if(!loaded.length)return;
+    const prev=snap();cur=i;ims=loaded;pos=0;vel=0;ttl.textContent=rooms[i].label;
+    [].forEach.call(bar.children,(c,j)=>{c.style.background=j===i?'#fff':'rgba(255,255,255,.2)';c.style.color=j===i?'#000':'#fff';});
+    if(!instant&&prev)trans={t0:performance.now(),prev};
+    hint.style.opacity=1;setTimeout(()=>{hint.style.opacity=0;},3500);
+  }
+  function snap(){if(!ims.length)return null;const c=document.createElement('canvas');c.width=W;c.height=H;c.getContext('2d').drawImage(cv,0,0);return c;}
+  function widths(){return ims.map(im=>im.naturalWidth/im.naturalHeight*H);}
+  function drawRoom(zoom,alpha){
+    const ws=widths();const total=ws.reduce((a,b)=>a+b,0);const ring=ims.length>1;
+    cx.save();cx.globalAlpha=alpha;cx.translate(W/2,H/2);cx.scale(zoom,zoom);cx.translate(-W/2,-H/2);
+    if(ring){
+      let p=((pos%total)+total)%total;let x=-p,k=0;
+      while(x<W){const im=ims[k%ims.length],w=ws[k%ims.length];if(x+w>0)cx.drawImage(im,x,0,w,H);x+=w;k++;}
+    }else{
+      const w=ws[0];const max=Math.max(0,w-W);pos=Math.max(0,Math.min(max,pos));
+      if(w<W){const r=W/ims[0].naturalWidth;cx.drawImage(ims[0],0,(H-ims[0].naturalHeight*r)/2,W,ims[0].naturalHeight*r);}else cx.drawImage(ims[0],-pos,0,w,H);
+    }
+    cx.restore();
+  }
+  function frame(){
+    if(!alive)return;cx.fillStyle='#000';cx.fillRect(0,0,W,H);
+    if(!drag){pos+=vel;vel*=0.94;if(Math.abs(vel)<0.05)vel=0;}
+    if(ims.length){
+      if(trans){const t=Math.min(1,(performance.now()-trans.t0)/700);const e=t*t*(3-2*t);
+        cx.globalAlpha=1-e;cx.save();cx.translate(W/2,H/2);cx.scale(1+0.35*e,1+0.35*e);cx.translate(-W/2,-H/2);cx.drawImage(trans.prev,0,0);cx.restore();cx.globalAlpha=1;
+        drawRoom(1.25-0.25*e,e);if(t>=1)trans=null;}
+      else drawRoom(1,1);
+    }
+    raf=requestAnimationFrame(frame);
+  }
+  rooms.forEach((r,i)=>{const b=el('button',null,r.label);b.type='button';b.style.cssText='flex:0 0 auto;border:0;border-radius:999px;padding:9px 16px;font:600 14px sans-serif;background:rgba(255,255,255,.2);color:#fff';b.onclick=()=>setRoom(i);bar.appendChild(b);});
+  const sc=()=>(W/ov.clientWidth);
+  ov.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;drag=true;lastX=e.clientX;vel=0;hint.style.opacity=0;try{ov.setPointerCapture(e.pointerId);}catch(_){}});
+  ov.addEventListener('pointermove',e=>{if(!drag)return;const dx=(lastX-e.clientX)*sc();lastX=e.clientX;pos+=dx;vel=dx;});
+  const up=()=>{drag=false;};ov.addEventListener('pointerup',up);ov.addEventListener('pointercancel',up);
+  cl.onclick=()=>{alive=false;cancelAnimationFrame(raf);window.removeEventListener('resize',size);ov.remove();};
+  window.__tourLive={get pos(){return pos;},get cur(){return cur;},set:setRoom};
+  await setRoom(Math.max(0,Math.min(rooms.length-1,start||0)),true);frame();
+}
+window.sfhTourLive=sfhTourLive;
 async function addPassage(f){
   try{
     const nm=(prompt('Nom de ce passage (ex. Porte salon → cuisine, Couloir des chambres) :','')||'').trim()||'Passage '+(HOME.passages.length+1);
