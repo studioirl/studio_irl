@@ -307,11 +307,13 @@ WATER POINTS STRICT RULES:
 // Version chantier : sans les lignes qui exigent des finitions (contradictoires avec le béton brut)
 const GLOBAL_PROMPT_RULES_RAW = GLOBAL_PROMPT_RULES.split('\n').filter(l => !/LIGHT SWITCHES|CEILINGS MUST BE|ALL SURFACES|NO RUGS/.test(l)).join('\n');
 
+const REALTY_FRAMING = `PHOTO FRAMING (real-estate agent style): wide-angle interior photograph, rectilinear lens of about 16-20 mm equivalent (vertical lines perfectly straight, no fisheye curvature). The camera stands in a corner of the room at chest height (about 1.3 m) and looks diagonally across the room, so the whole room is understood at a glance: the walls, the floor and the ceiling are all visible, the main furniture is fully in the frame and nothing important is cut off. Bright, evenly exposed natural daylight, sharp and clean like a professional property listing photo.`;
+
 const SCALE_RULES = `
 REALISTIC SCALE (CRITICAL):
 - Real-life residential proportions: ceiling height 2.5 m, interior door 2.04 m high and 0.83 m wide, corridors 1 to 1.2 m wide.
 - Respect the stated room surface exactly — NEVER larger. The space must NOT look oversized, cavernous, or like a hotel lobby or gallery.
-- Photographed at human eye level with a natural lens, no ultra-wide distortion that stretches the room.
+- Wide-angle real-estate photograph (see PHOTO FRAMING) with believable real-life proportions: no fisheye, no stretched walls.
 `;
 
 // Règle lumière — UNIQUEMENT pour la phase décoration finale (pas la phase béton brute, qui a son propre éclairage de chantier)
@@ -857,7 +859,8 @@ MANDATORY:
 ${mand.map(m => `- ${m}`).join('\n')}
 FORBIDDEN:
 ${forb.map(f => `- ${f}`).join('\n')}
-CAMERA: Eye-level architectural photo, natural lens (not ultra-wide), no people.
+${REALTY_FRAMING}
+No people.
 LIGHTING: every artificial light is OFF — no lit bulb, no glow, no warm light; natural daylight only.
 ${GLOBAL_PROMPT_RULES_RAW}
 ${SCALE_RULES}`;
@@ -867,9 +870,10 @@ ${SCALE_RULES}`;
   const furnitureStyle = decorationParams.furnitureStyle || 'Contemporary';
   const wallColor = decorationParams.wallColor || 'Off-white';
 
-  return `Authentic real-life photograph of a real home, 4K, 16:9 landscape, shot on a full-frame camera with a natural 24-35mm lens. NOT a CGI render, NOT a magazine or showroom image.
+  return `Authentic real-life photograph of a real home, 4K, 16:9 landscape, shot on a full-frame camera with a wide-angle 16-20mm lens. NOT a CGI render, NOT a magazine or showroom image.
 SCENE: ${piece}${sizeStr}${subType ? ` (${subType})` : ''} in ${type === 'maison' ? 'villa R+1' : 'apartment'}.
 DESIGN STYLE: Architecture: ${style}, Furniture: ${furnitureStyle}, Wall color: ${wallColor}
+${REALTY_FRAMING}
 ${decorationParams.desc ? `- Custom: ${decorationParams.desc}` : ''}
 ${buildItemsBlock(decorationParams.roomItems)}
 LIGHTING: NATURAL DAYLIGHT ONLY. Every chandelier/lustre, pendant, sconce, and lamp is present as UNLIT decorative hardware — dark bulbs, dark crystals, ZERO glow, ZERO halo, ZERO warm emission.
@@ -1126,6 +1130,26 @@ DO NOT change the design of the room. DO NOT add or duplicate any object.`;
   if (engine === 'kie') return await callKieGenerate(apiKey, prompt, refs);
   const parts = refs.map(r => ({ inlineData: { data: r.includes(',') ? r.split(',')[1] : r, mimeType: mimeOf(r) } }));
   parts.push({ text: prompt });
+  return await callVertexGenerate(apiKey, parts);
+};
+
+const HIDDEN_ANGLES = [
+  { id: 'left', fr: '⬅️ Côté gauche', dir: 'the camera stays at the same spot and turns about 90 degrees to the LEFT: we discover the wall and the space on the left side of the room, which were outside the frame of image 1' },
+  { id: 'right', fr: '➡️ Côté droit', dir: 'the camera stays at the same spot and turns about 90 degrees to the RIGHT: we discover the wall and the space on the right side of the room, which were outside the frame of image 1' },
+  { id: 'back', fr: '🔄 Derrière la caméra', dir: 'the camera stays at the same spot and turns 180 degrees: we see the wall and the space BEHIND the place where the camera stood in image 1, the opposite side of the room' },
+  { id: 'diagL', fr: '↖️ Diagonale gauche', dir: 'the camera stays at the same spot and turns about 45 degrees to the LEFT: we see the left corner of the room between the view of image 1 and the left wall' },
+  { id: 'diagR', fr: '↗️ Diagonale droite', dir: 'the camera stays at the same spot and turns about 45 degrees to the RIGHT: we see the right corner of the room between the view of image 1 and the right wall' },
+  { id: 'corner', fr: '🔀 Coin opposé', dir: 'the camera is placed in the corner of the room opposite to the one used in image 1 and looks diagonally across the room, showing the whole room from another angle' },
+  { id: 'ceiling', fr: '⬆️ Plafond', dir: 'the camera stays at the same spot and tilts upward: we see the ceiling and the upper part of the walls, with the real ceiling design and light fixtures of this room' },
+  { id: 'floor', fr: '⬇️ Sol', dir: 'the camera stays at the same spot and tilts downward: we see the floor and the lower part of the walls, with the real floor material and any rug or furniture legs of this room' }
+];
+const generateHiddenAngle = async (engine, apiKey, roomPiece, angle, roomUrl) => {
+  const prompt = `Architectural interior photography, photorealistic, 4K, like a real photograph of a lived-in home and not a CGI render. IMAGE 1 is the finished room "${roomPiece}" seen from its original camera.
+Create a NEW photo of this SAME room from a hidden viewpoint: ${angle.dir}.
+STRICT FIDELITY: same room, same walls, floor, ceiling, colours, materials, style and daylight as image 1. Anything already visible in image 1 (furniture, windows, doors, decoration) keeps exactly the same design and position if it appears in this new view; do not duplicate or change it. The newly visible part must look like a natural continuation of the same room: plain coherent walls, credible doors and windows, finished surfaces.
+Every light fixture is OFF (dark, no glow), even if it is lit in image 1. Natural daylight only. No people, no text.`;
+  if (engine === 'kie') return await callKieGenerate(apiKey, prompt, [roomUrl]);
+  const parts = [{ inlineData: { data: roomUrl.includes(',') ? roomUrl.split(',')[1] : roomUrl, mimeType: mimeOf(roomUrl) } }, { text: prompt }];
   return await callVertexGenerate(apiKey, parts);
 };
 
@@ -1903,6 +1927,23 @@ const App = ({ apiKey, engine, onLogout }) => {
   };
   const [activeSplitId, setActiveSplitId] = useState(null);
   const [selectedSlices, setSelectedSlices] = useState([]);
+  const [hiddenSel, setHiddenSel] = useState({});
+  const toggleHidden = (imgId, aid) => setHiddenSel(prev => { const cur = prev[imgId] || []; return { ...prev, [imgId]: cur.includes(aid) ? cur.filter(x => x !== aid) : [...cur, aid] }; });
+  const runHidden = async (img) => {
+    const ids = hiddenSel[img.id] || []; if (!ids.length) return;
+    updateState({ loading: true });
+    try {
+      for (const aid of ids) {
+        const a = HIDDEN_ANGLES.find(x => x.id === aid);
+        updateState({ loadingMessage: 'Angle caché : ' + a.fr.replace(/^\S+\s/, '') + '...' });
+        const url = await generateHiddenAngle(engine, apiKey, img.piece, a, img.url);
+        const sl = { id: 'hid-' + aid, label: '🔄 Angle caché : ' + a.fr.replace(/^\S+\s/, ''), url, hidden: true };
+        updateState(prev => ({ ...prev, imagesFinales: prev.imagesFinales.map(x => x.id === img.id ? { ...x, slices: [...(x.slices || []).filter(y => y.id !== sl.id), sl] } : x) }));
+      }
+      setHiddenSel(prev => ({ ...prev, [img.id]: [] }));
+      updateState({ loading: false });
+    } catch (err) { setError('Erreur angles cachés : ' + (err?.message || '')); updateState({ loading: false }); }
+  };
   const [masterImageForSplit, setMasterImageForSplit] = useState(null);
   const [manualRect, setManualRect] = useState(null);
   const manualRectRef = useRef(null);
@@ -2364,7 +2405,7 @@ const App = ({ apiKey, engine, onLogout }) => {
       if (state.page === 'mode-isole') {
         updateState({ imagesFinales: [{ id: 'archi-master', piece: 'Master Image', url: masterUrl, prompt: 'Master', slices: newSlices }], page: 'resultat', loading: false });
       } else {
-        updateState(prev => ({ ...prev, imagesFinales: prev.imagesFinales.map(img => img.id === imageId ? { ...img, slices: onlyManual ? [...(img.slices || []), ...newSlices] : [...(img.slices || []).filter(x => x.closeup), ...newSlices] } : img), loading: false }));
+        updateState(prev => ({ ...prev, imagesFinales: prev.imagesFinales.map(img => img.id === imageId ? { ...img, slices: onlyManual ? [...(img.slices || []), ...newSlices] : [...(img.slices || []).filter(x => x.closeup || x.hidden), ...newSlices] } : img), loading: false }));
       }
       setActiveSplitId(null); setSelectedSlices([]); setMasterImageForSplit(null); setManual(null);
     } catch (err) {
@@ -3030,6 +3071,13 @@ const App = ({ apiKey, engine, onLogout }) => {
                 nu => updateState(pr => ({ ...pr, imagesFinales: pr.imagesFinales.map(x => x.id === img.id ? { ...x, prev: x.url, url: nu } : x) })),
                 !!img.prev,
                 () => updateState(pr => ({ ...pr, imagesFinales: pr.imagesFinales.map(x => x.id === img.id ? { ...x, url: x.prev, prev: x.url } : x) }))),
+              React.createElement('div', { className: "mx-4 p-6 md:p-8 rounded-[2rem] bg-white/5 border border-white/10 space-y-4" },
+                React.createElement('div', { className: "font-black text-lg" }, "🔄 Angles cachés de cette pièce"),
+                React.createElement('p', { className: "text-sm text-slate-400" }, "Découvre ce qui est hors champ. Rien n'est généré tant que tu ne lances pas : chaque angle coché = 1 génération en 4K."),
+                React.createElement('div', { className: "flex flex-wrap gap-3" },
+                  HIDDEN_ANGLES.map(a => { const on = (hiddenSel[img.id] || []).includes(a.id); return React.createElement('button', { key: a.id, onClick: () => toggleHidden(img.id, a.id), className: "px-5 py-3 rounded-2xl font-black text-sm cursor-pointer transition-all", style: on ? { background: '#B4572F', color: '#fff', border: '2px solid #B4572F' } : { background: 'transparent', color: 'inherit', border: '2px solid rgba(150,150,150,.5)' } }, (on ? '✓ ' : '') + a.fr); })),
+                React.createElement('button', { onClick: () => setHiddenSel(prev => ({ ...prev, [img.id]: (prev[img.id] || []).length === HIDDEN_ANGLES.length ? [] : HIDDEN_ANGLES.map(a => a.id) })), className: "px-5 py-3 rounded-2xl font-black text-sm cursor-pointer", style: { background: 'transparent', color: 'inherit', border: '2px dashed rgba(150,150,150,.6)' } }, (hiddenSel[img.id] || []).length === HIDDEN_ANGLES.length ? 'Tout décocher' : '🌐 Tour complet à 360° (tout cocher)'),
+                React.createElement('button', { onClick: () => runHidden(img), disabled: !(hiddenSel[img.id] || []).length, className: "px-6 py-4 rounded-2xl font-black text-sm cursor-pointer", style: (hiddenSel[img.id] || []).length ? { background: '#B4572F', color: '#fff' } : { background: 'rgba(150,150,150,.3)', color: 'rgba(120,120,120,1)', cursor: 'not-allowed' } }, (hiddenSel[img.id] || []).length ? 'Générer ' + (hiddenSel[img.id] || []).length + ' angle' + ((hiddenSel[img.id] || []).length > 1 ? 's' : '') + ' caché' + ((hiddenSel[img.id] || []).length > 1 ? 's' : '') + ' (' + (hiddenSel[img.id] || []).length + ' génération' + ((hiddenSel[img.id] || []).length > 1 ? 's' : '') + ')' : 'Choisis au moins un angle')),
               img.promptFull && React.createElement('details', { className: "px-4" },
                 React.createElement('summary', { className: "cursor-pointer text-xs font-black uppercase tracking-widest text-slate-500 hover:text-blue-400" }, "Voir la consigne utilisée pour cette image"),
                 React.createElement('pre', { className: "mt-4 p-6 bg-black/40 rounded-2xl text-[11px] text-slate-400 whitespace-pre-wrap font-mono leading-relaxed max-h-96 overflow-y-auto" }, img.promptFull)
@@ -3047,7 +3095,7 @@ const App = ({ apiKey, engine, onLogout }) => {
                       ),
                       React.createElement('div', { className: "px-4" },
                         React.createElement('div', { className: "font-black text-blue-400 text-xs uppercase tracking-widest" }, slice.label),
-                        React.createElement('div', { className: "text-slate-500 text-[10px] mt-1 font-bold uppercase" }, (slice.closeup ? 'Gros plan' : slice.rect ? 'Zone recadrée' : `Angle: ${slice.camera_fov}° | Position: ${slice.camera_position}`))
+                        React.createElement('div', { className: "text-slate-500 text-[10px] mt-1 font-bold uppercase" }, (slice.closeup ? 'Gros plan' : slice.hidden ? 'Angle caché' : slice.rect ? 'Zone recadrée' : `Angle: ${slice.camera_fov}° | Position: ${slice.camera_position}`))
                       )
                     )
                   )
