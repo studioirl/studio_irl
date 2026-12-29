@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Studio Plateau — Plateau de tournage 3D</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { display: flex; height: 100vh; background: #0f1115; color: #f0f2f5; overflow: hidden; }
+
+    #sidebar {
+      width: 320px; background: #171a21; border-right: 1px solid #262b36;
+      padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; z-index: 10;
+    }
+    h1 { font-size: 16px; font-weight: 700; color: #fff; margin-bottom: 2px; }
+    .subtitle { font-size: 11px; color: #8c95a6; }
+
+    .section {
+      background: #1e222b; border: 1px solid #2c3240; border-radius: 10px;
+      padding: 12px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .section-title { font-size: 12px; font-weight: 600; color: #aeb6c4; text-transform: uppercase; letter-spacing: 0.4px; }
+
+    button {
+      background: #2b3242; color: #f0f2f5; border: 1px solid #3c465c; border-radius: 7px;
+      padding: 8px 10px; font-size: 12px; cursor: pointer; transition: all 0.15s ease;
+    }
+    button:hover { background: #374054; border-color: #556380; }
+    button:disabled { opacity: 0.5; cursor: default; }
+    button.primary { background: #4f46e5; border-color: #6366f1; font-weight: 600; }
+    button.primary:hover { background: #4338ca; }
+    button.active { background: #0ea5e9; border-color: #38bdf8; color: #fff; font-weight: 600; }
+
+    .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .toggle-row { display: flex; gap: 6px; }
+    .toggle-row button { flex: 1; font-size: 11px; padding: 6px; }
+
+    label { font-size: 12px; color: #cfd5e0; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    input[type="range"] { width: 100%; accent-color: #6366f1; cursor: pointer; }
+    input[type="password"], input[type="text"], select, textarea {
+      width: 100%; background: #12151b; color: #f0f2f5; border: 1px solid #3c465c;
+      border-radius: 7px; padding: 7px 9px; font-size: 12px;
+    }
+    textarea { resize: vertical; line-height: 1.4; }
+    select { width: auto; min-width: 150px; }
+    .hint { font-size: 11px; color: #8c95a6; line-height: 1.4; }
+    .status { font-size: 11px; color: #aeb6c4; min-height: 14px; }
+    #resultImg { width: 100%; border-radius: 8px; border: 1px solid #2c3240; display: none; }
+
+    #viewport { flex: 1; position: relative; background: #0a0c10; }
+    #ref-overlay {
+      position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
+      pointer-events: none; opacity: 0.4; display: none; z-index: 2;
+    }
+    #canvas-container { position: absolute; inset: 0; z-index: 1; }
+    .badge {
+      position: absolute; bottom: 12px; right: 12px; background: rgba(23, 26, 33, 0.85);
+      border: 1px solid #2c3240; padding: 6px 10px; border-radius: 6px; font-size: 11px;
+      color: #aeb6c4; z-index: 5; pointer-events: none;
+    }
+
+    @media (max-width: 760px) {
+      body { flex-direction: column; height: auto; min-height: 100vh; overflow: auto; }
+      #sidebar { width: 100%; border-right: none; border-bottom: 1px solid #262b36; overflow: visible; }
+      #viewport { width: 100%; height: 60vh; min-height: 320px; flex: none; }
+      select { min-width: 0; flex: 1; }
+    }
+  </style>
+</head>
+<body>
+
+  <aside id="sidebar">
+    <div>
+      <h1>Studio Plateau</h1>
+      <div class="subtitle">Meubles verrouillés • Caméra libre 360°</div>
+    </div>
+
+    <!-- 1. Photo de référence -->
+    <div class="section">
+      <div class="section-title">1. Photo de la pièce</div>
+      <input type="file" id="photoInput" accept="image/*" />
+      <div class="toggle-row">
+        <button id="modeOverlayBtn" class="active">Calque ref.</button>
+        <button id="modePanoBtn">Panorama 360°</button>
+      </div>
+      <div id="overlayControls">
+        <label>Opacité calque <span id="opacityVal">40%</span></label>
+        <input type="range" id="opacitySlider" min="0" max="100" value="40" />
+      </div>
+      <button id="clearPhotoBtn">Retirer la photo</button>
+    </div>
+
+    <!-- 2. Caméras -->
+    <div class="section">
+      <div class="section-title">2. Angles de caméra</div>
+      <div class="btn-grid">
+        <button data-cam="window">Depuis fenêtre</button>
+        <button data-cam="behindSofa">Derrière canapé</button>
+        <button data-cam="tv">Depuis la TV</button>
+        <button data-cam="top">Plongée large</button>
+      </div>
+      <button id="followAvatarBtn">Caméra centrée sur l'avatar</button>
+    </div>
+
+    <!-- 3. Avatar -->
+    <div class="section">
+      <div class="section-title">3. Position de l'avatar</div>
+      <label>Gauche / Droite (X) <span id="valX">0.0</span></label>
+      <input type="range" id="avatarX" min="-3.2" max="3.2" step="0.1" value="0" />
+      <label>Avant / Arrière (Z) <span id="valZ">0.5</span></label>
+      <input type="range" id="avatarZ" min="-2.2" max="2.2" step="0.1" value="0.5" />
+      <label>Rotation <span id="valRot">0°</span></label>
+      <input type="range" id="avatarRot" min="0" max="360" step="5" value="0" />
+      <div class="btn-grid">
+        <button id="poseStandBtn" class="active">Debout</button>
+        <button id="poseSitBtn">Assis</button>
+      </div>
+      <button id="sitOnSofaBtn">Placer sur le canapé</button>
+      <label>Photo de l'avatar (PNG détouré de préférence)</label>
+      <input type="file" id="avatarPhotoInput" accept="image/png,image/webp,image/jpeg" />
+      <button id="clearAvatarPhotoBtn">Retirer la photo (revenir au mannequin)</button>
+    </div>
+
+    <!-- 4. Capture et génération -->
+    <div class="section">
+      <div class="section-title">4. Capture et photo réaliste 4K</div>
+      <label>Moteur
+        <select id="engineSelect">
+          <option value="vertex">Vertex AI (Gemini)</option>
+          <option value="kie">kie.ai (Nano Banana 2)</option>
+        </select>
+      </label>
+      <label>Format
+        <select id="ratioSelect">
+          <option value="16:9">16:9</option>
+          <option value="4:5">4:5 (carrousel)</option>
+          <option value="9:16">9:16 (Reels / Stories)</option>
+        </select>
+      </label>
+      <label>Prompt</label>
+      <textarea id="promptInput" rows="5">Transforme cette capture de plateau 3D en photo réaliste 4K. Conserve exactement la disposition de la pièce : canapé, table basse, meuble TV, fenêtre, et la place de la personne dans la scène. Peau naturelle non lissée, éclairage naturel, rendu photographique.</textarea>
+      <button id="genBtn" class="primary">Générer la photo 4K</button>
+      <div id="genStatus" class="status"></div>
+      <img id="resultImg" alt="Résultat" />
+      <button id="downloadResultBtn" disabled>Télécharger le résultat</button>
+      <button id="captureBtn">Capturer l'angle brut (PNG)</button>
+    </div>
+
+    <!-- Clés API -->
+    <button id="keysToggleBtn">⚙ Clés API</button>
+    <div class="section" id="keysPanel" style="display:none">
+      <div class="section-title">Clés API (stockées sur cet appareil)</div>
+      <label>Clé Vertex (AQ.)</label>
+      <input type="password" id="vertexKeyInput" autocomplete="off" placeholder="Colle ta clé AQ.…" />
+      <label>Clé kie.ai</label>
+      <input type="password" id="kieKeyInput" autocomplete="off" placeholder="Colle ta clé kie.ai…" />
+      <div class="btn-grid">
+        <button id="saveKeysBtn" class="primary">Enregistrer</button>
+        <button id="clearKeysBtn">Effacer</button>
+      </div>
+      <div id="keysStatus" class="status"></div>
+      <div class="hint">Une seule clé par moteur suffit. Chaque personne utilise sa propre clé.</div>
+    </div>
+  </aside>
+
+  <main id="viewport">
+    <div id="canvas-container"></div>
+    <img id="ref-overlay" alt="Référence pièce" />
+    <div class="badge">Clic gauche : tourner • Molette : zoomer • Clic droit : déplacer</div>
+  </main>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // ---------- Stockage local sûr (Safari / mode privé) ----------
+    const LS = {
+      get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+      set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+      del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+    };
+    const KEY_VERTEX = 'studioPlateau.vertex';
+    const KEY_KIE = 'studioPlateau.kie';
+    const VERTEX_IMAGE_MODEL = 'gemini-3.1-flash-image';
+    const KIE_MODEL = 'nano-banana-2';
+
+    // ---------- Scène 3D ----------
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x13161c);
+
+    const camera = new THREE.PerspectiveCamera(50, container.clientWidth / container.clientHeight, 0.1, 100);
+    camera.position.set(3.8, 2.2, 3.8);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.target.set(0, 1.0, 0);
+    controls.update();
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+    const dirLight = new THREE.DirectionalLight(0xfff5e6, 0.9);
+    dirLight.position.set(4.5, 4.5, 2.0);
+    dirLight.castShadow = true;
+    scene.add(dirLight);
+
+    const roomGroup = new THREE.Group();
+    scene.add(roomGroup);
+
+    const matFloor = new THREE.MeshStandardMaterial({ color: 0x3b3733, roughness: 0.85 });
+    const matWall = new THREE.MeshStandardMaterial({ color: 0x2c303a, roughness: 0.9 });
+    const matSofa = new THREE.MeshStandardMaterial({ color: 0x4b5d73, roughness: 0.9 });
+    const matTable = new THREE.MeshStandardMaterial({ color: 0x7c5c3e, roughness: 0.7 });
+    const matTV = new THREE.MeshStandardMaterial({ color: 0x111317, roughness: 0.2, metalness: 0.6 });
+    const matWindow = new THREE.MeshBasicMaterial({ color: 0x93c5fd, transparent: true, opacity: 0.55 });
+
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(8, 0.1, 6), matFloor);
+    floor.position.set(0, -0.05, 0);
+    floor.receiveShadow = true;
+    roomGroup.add(floor);
+
+    const wallBack = new THREE.Mesh(new THREE.BoxGeometry(8, 3.2, 0.15), matWall);
+    wallBack.position.set(0, 1.6, -3);
+    roomGroup.add(wallBack);
+
+    const wallLeft = new THREE.Mesh(new THREE.BoxGeometry(0.15, 3.2, 6), matWall);
+    wallLeft.position.set(-4, 1.6, 0);
+    roomGroup.add(wallLeft);
+
+    const winMesh = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.6, 2.4), matWindow);
+    winMesh.position.set(-3.98, 1.7, 0);
+    roomGroup.add(winMesh);
+
+    const sofaGroup = new THREE.Group();
+    const sofaBase = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.45, 1.0), matSofa);
+    sofaBase.position.y = 0.225;
+    sofaBase.castShadow = true;
+    const sofaBack = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.85, 0.22), matSofa);
+    sofaBack.position.set(0, 0.425, -0.39);
+    sofaBack.castShadow = true;
+    const sofaArmL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.62, 1.0), matSofa);
+    sofaArmL.position.set(-1.2, 0.31, 0);
+    const sofaArmR = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.62, 1.0), matSofa);
+    sofaArmR.position.set(1.2, 0.31, 0);
+    sofaGroup.add(sofaBase, sofaBack, sofaArmL, sofaArmR);
+    sofaGroup.position.set(0, 0, -1.8);
+    roomGroup.add(sofaGroup);
+
+    const table = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.4, 0.75), matTable);
+    table.position.set(0, 0.2, -0.3);
+    table.castShadow = true;
+    roomGroup.add(table);
+
+    const tvStand = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.5, 0.45), matTable);
+    tvStand.position.set(0, 0.25, 2.3);
+    roomGroup.add(tvStand);
+    const tvScreen = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 0.06), matTV);
+    tvScreen.position.set(0, 1.05, 2.3);
+    roomGroup.add(tvScreen);
+
+    // Mannequin avatar
+    const avatarGroup = new THREE.Group();
+    const matAvatar = new THREE.MeshStandardMaterial({ color: 0xe879f9, roughness: 0.45 });
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 16), matAvatar);
+    head.position.y = 1.58;
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.14, 0.6, 16), matAvatar);
+    torso.position.y = 1.15;
+    const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.055, 0.85, 12), matAvatar);
+    legL.position.set(-0.09, 0.425, 0);
+    const legR = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.055, 0.85, 12), matAvatar);
+    legR.position.set(0.09, 0.425, 0);
+    avatarGroup.add(head, torso, legL, legR);
+    avatarGroup.position.set(0, 0, 0.5);
+    scene.add(avatarGroup);
+
+    // Panorama sphère (masquée par défaut)
+    const panoGeo = new THREE.SphereGeometry(18, 48, 32);
+    panoGeo.scale(-1, 1, 1);
+    const panoMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+    const panoSphere = new THREE.Mesh(panoGeo, panoMat);
+    panoSphere.visible = false;
+    scene.add(panoSphere);
+
+    // ---------- Avatar ----------
+    const sliderX = document.getElementById('avatarX');
+    const sliderZ = document.getElementById('avatarZ');
+    const sliderRot = document.getElementById('avatarRot');
+    const valX = document.getElementById('valX');
+    const valZ = document.getElementById('valZ');
+    const valRot = document.getElementById('valRot');
+
+    function updateAvatar() {
+      const x = parseFloat(sliderX.value);
+      const z = parseFloat(sliderZ.value);
+      const r = parseFloat(sliderRot.value);
+      avatarGroup.position.x = x;
+      avatarGroup.position.z = z;
+      avatarGroup.rotation.y = THREE.MathUtils.degToRad(r);
+      valX.textContent = x.toFixed(1);
+      valZ.textContent = z.toFixed(1);
+      valRot.textContent = r + '°';
+    }
+    sliderX.addEventListener('input', updateAvatar);
+    sliderZ.addEventListener('input', updateAvatar);
+    sliderRot.addEventListener('input', updateAvatar);
+
+    const poseStandBtn = document.getElementById('poseStandBtn');
+    const poseSitBtn = document.getElementById('poseSitBtn');
+
+    function setPose(isSitting) {
+      avatarIsSitting = isSitting;
+      applyAvatarPose();
+      if (isSitting) {
+        poseSitBtn.classList.add('active');
+        poseStandBtn.classList.remove('active');
+        head.position.y = 1.25;
+        torso.position.y = 0.85;
+        legL.rotation.x = -Math.PI / 2;
+        legR.rotation.x = -Math.PI / 2;
+        legL.position.set(-0.09, 0.52, 0.3);
+        legR.position.set(0.09, 0.52, 0.3);
+      } else {
+        poseStandBtn.classList.add('active');
+        poseSitBtn.classList.remove('active');
+        head.position.y = 1.58;
+        torso.position.y = 1.15;
+        legL.rotation.x = 0;
+        legR.rotation.x = 0;
+        legL.position.set(-0.09, 0.425, 0);
+        legR.position.set(0.09, 0.425, 0);
+      }
+    }
+    poseStandBtn.addEventListener('click', () => setPose(false));
+    poseSitBtn.addEventListener('click', () => setPose(true));
+
+    document.getElementById('sitOnSofaBtn').addEventListener('click', () => {
+      sliderX.value = 0;
+      sliderZ.value = -1.7;
+      sliderRot.value = 0;
+      updateAvatar();
+      setPose(true);
+    });
+
+    // ---------- Caméras ----------
+    const camPresets = {
+      window: { pos: [-3.3, 1.8, 0.0], target: [0.5, 1.0, -0.5] },
+      behindSofa: { pos: [0.0, 1.9, -2.7], target: [0, 0.9, 1.5] },
+      tv: { pos: [0.0, 1.7, 2.0], target: [0, 0.9, -1.8] },
+      top: { pos: [3.8, 4.5, 3.8], target: [0, 0.6, 0] }
+    };
+
+    document.querySelectorAll('[data-cam]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const p = camPresets[btn.dataset.cam];
+        camera.position.set(...p.pos);
+        controls.target.set(...p.target);
+        controls.update();
+      });
+    });
+
+    document.getElementById('followAvatarBtn').addEventListener('click', () => {
+      controls.target.set(avatarGroup.position.x, 1.0, avatarGroup.position.z);
+      controls.update();
+    });
+
+    // ---------- Photo de référence (calque ou panorama) ----------
+    const photoInput = document.getElementById('photoInput');
+    const refOverlay = document.getElementById('ref-overlay');
+    const modeOverlayBtn = document.getElementById('modeOverlayBtn');
+    const modePanoBtn = document.getElementById('modePanoBtn');
+    const opacitySlider = document.getElementById('opacitySlider');
+    const opacityVal = document.getElementById('opacityVal');
+    const overlayControls = document.getElementById('overlayControls');
+
+    let currentMode = 'overlay';
+    let currentImageUrl = null;
+
+    function applyPhotoMode() {
+      if (!currentImageUrl) {
+        refOverlay.style.display = 'none';
+        panoSphere.visible = false;
+        roomGroup.visible = true;
+        return;
+      }
+      if (currentMode === 'overlay') {
+        refOverlay.src = currentImageUrl;
+        refOverlay.style.display = 'block';
+        panoSphere.visible = false;
+        roomGroup.visible = true;
+        overlayControls.style.display = 'block';
+      } else {
+        refOverlay.style.display = 'none';
+        overlayControls.style.display = 'none';
+        new THREE.TextureLoader().load(currentImageUrl, (tex) => {
+          tex.colorSpace = THREE.SRGBColorSpace;
+          panoMat.map = tex;
+          panoMat.needsUpdate = true;
+          panoSphere.visible = true;
+          roomGroup.visible = false;
+          camera.position.set(0, 1.4, 0.2);
+          controls.target.set(0, 1.4, -1);
+          controls.update();
+        });
+      }
+    }
+
+    photoInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      currentImageUrl = URL.createObjectURL(file);
+      applyPhotoMode();
+    });
+
+    modeOverlayBtn.addEventListener('click', () => {
+      currentMode = 'overlay';
+      modeOverlayBtn.classList.add('active');
+      modePanoBtn.classList.remove('active');
+      applyPhotoMode();
+    });
+
+    modePanoBtn.addEventListener('click', () => {
+      currentMode = 'pano';
+      modePanoBtn.classList.add('active');
+      modeOverlayBtn.classList.remove('active');
+      applyPhotoMode();
+    });
+
+    opacitySlider.addEventListener('input', () => {
+      refOverlay.style.opacity = opacitySlider.value / 100;
+      opacityVal.textContent = opacitySlider.value + '%';
+    });
+
+    document.getElementById('clearPhotoBtn').addEventListener('click', () => {
+      currentImageUrl = null;
+      photoInput.value = '';
+      applyPhotoMode();
+    });
+
+    // ---------- Capture ----------
+    function captureDataUrl() {
+      renderer.render(scene, camera);
+      return renderer.domElement.toDataURL('image/png');
+    }
+
+    function downloadUrl(url, name) {
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    document.getElementById('captureBtn').addEventListener('click', () => {
+      downloadUrl(captureDataUrl(), 'studio-plateau-capture.png');
+    });
+
+    // ---------- Clés API ----------
+    const keysPanel = document.getElementById('keysPanel');
+    const vertexKeyInput = document.getElementById('vertexKeyInput');
+    const kieKeyInput = document.getElementById('kieKeyInput');
+    const keysStatus = document.getElementById('keysStatus');
+
+    function refreshKeysStatus() {
+      keysStatus.textContent = 'Vertex : ' + (LS.get(KEY_VERTEX) ? 'enregistrée' : 'absente')
+        + ' · kie.ai : ' + (LS.get(KEY_KIE) ? 'enregistrée' : 'absente');
+    }
+
+    document.getElementById('keysToggleBtn').addEventListener('click', () => {
+      keysPanel.style.display = keysPanel.style.display === 'none' ? 'flex' : 'none';
+    });
+
+    document.getElementById('saveKeysBtn').addEventListener('click', () => {
+      const v = vertexKeyInput.value.trim();
+      const k = kieKeyInput.value.trim();
+      if (v) LS.set(KEY_VERTEX, v);
+      if (k) LS.set(KEY_KIE, k);
+      vertexKeyInput.value = '';
+      kieKeyInput.value = '';
+      refreshKeysStatus();
+    });
+
+    document.getElementById('clearKeysBtn').addEventListener('click', () => {
+      LS.del(KEY_VERTEX);
+      LS.del(KEY_KIE);
+      refreshKeysStatus();
+    });
+    refreshKeysStatus();
+
+    // ---------- Génération IA ----------
+    const engineSelect = document.getElementById('engineSelect');
+    const ratioSelect = document.getElementById('ratioSelect');
+    const promptInput = document.getElementById('promptInput');
+    const genBtn = document.getElementById('genBtn');
+    const genStatus = document.getElementById('genStatus');
+    const resultImg = document.getElementById('resultImg');
+    const downloadResultBtn = document.getElementById('downloadResultBtn');
+    let lastResultUrl = null;
+
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+    function b64ToBlob(b64, mime) {
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new Blob([bytes], { type: mime });
+    }
+
+    async function vertexGenerate(b64, prompt, key, ratio) {
+      const url = 'https://aiplatform.googleapis.com/v1/publishers/google/models/' + VERTEX_IMAGE_MODEL + ':generateContent';
+      const body = {
+        contents: [{
+          role: 'user',
+          parts: [
+            { text: prompt },
+            { inlineData: { mimeType: 'image/png', data: b64 } }
+          ]
+        }],
+        generationConfig: {
+          responseModalities: ['IMAGE'],
+          imageConfig: { aspectRatio: ratio, imageSize: '4K' }
+        }
+      };
+      const r = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify(body)
+      });
+      if (!r.ok) throw new Error('Vertex ' + r.status + ' ' + (await r.text()).slice(0, 200));
+      const j = await r.json();
+      const parts = j.candidates?.[0]?.content?.parts || [];
+      const img = parts.find((p) => p.inlineData || p.inline_data);
+      if (!img) throw new Error('aucune image dans la réponse Vertex');
+      const d = img.inlineData || img.inline_data;
+      return b64ToBlob(d.data, d.mimeType || d.mime_type || 'image/png');
+    }
+
+    async function withRetry(fn, onWait) {
+      let delay = 2000;
+      for (let attempt = 0; attempt < 5; attempt++) {
+        try {
+          return await fn();
+        } catch (e) {
+          const is429 = String(e.message).includes('429');
+          if (!is429 || attempt === 4) throw e;
+          onWait(delay / 1000);
+          await sleep(delay);
+          delay *= 2;
+        }
+      }
+    }
+
+    async function kieGenerate(dataUrl, prompt, key, ratio) {
+      const headers = { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key };
+
+      const up = await fetch('https://kieai.redpandaai.co/api/file-base64-upload', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ base64Data: dataUrl, uploadPath: 'studio-plateau', fileName: 'plateau-' + Date.now() + '.png' })
+      });
+      const upJson = await up.json().catch(() => ({}));
+      const imageUrl = upJson?.data?.downloadUrl;
+      if (!up.ok || !imageUrl) throw new Error('upload kie.ai échoué (' + up.status + ')');
+
+      const create = await fetch('https://api.kie.ai/api/v1/jobs/createTask', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          model: KIE_MODEL,
+          input: { prompt, image_input: [imageUrl], aspect_ratio: ratio, resolution: '4K', output_format: 'png' }
+        })
+      });
+      const createJson = await create.json().catch(() => ({}));
+      const taskId = createJson?.data?.taskId;
+      if (!create.ok || !taskId) throw new Error('création de tâche kie.ai échouée (' + create.status + ')');
+
+      for (let i = 0; i < 80; i++) {
+        await sleep(3000);
+        genStatus.textContent = 'kie.ai : génération en cours… (' + ((i + 1) * 3) + ' s)';
+        const rr = await fetch('https://api.kie.ai/api/v1/jobs/recordInfo?taskId=' + encodeURIComponent(taskId), { headers });
+        const rj = await rr.json().catch(() => ({}));
+        const state = rj?.data?.state;
+        if (state === 'success') {
+          const res = JSON.parse(rj.data.resultJson || '{}');
+          const outUrl = res.resultUrls?.[0];
+          if (!outUrl) throw new Error('kie.ai : résultat vide');
+          const img = await fetch(outUrl);
+          return await img.blob();
+        }
+        if (state === 'fail') throw new Error('kie.ai : ' + (rj.data.failMsg || 'échec de la génération'));
+      }
+      throw new Error('kie.ai : délai dépassé');
+    }
+
+    genBtn.addEventListener('click', async () => {
+      const engine = engineSelect.value;
+      const storageKey = engine === 'vertex' ? KEY_VERTEX : KEY_KIE;
+      const key = LS.get(storageKey);
+      if (!key) {
+        keysPanel.style.display = 'flex';
+        genStatus.textContent = engine === 'vertex'
+          ? 'Ajoute ta clé Vertex dans ⚙ Clés API.'
+          : 'Ajoute ta clé kie.ai dans ⚙ Clés API.';
+        return;
+      }
+      const prompt = promptInput.value.trim();
+      if (!prompt) {
+        genStatus.textContent = 'Écris le prompt.';
+        return;
+      }
+
+      const ratio = ratioSelect.value;
+      const dataUrl = captureDataUrl();
+      genBtn.disabled = true;
+      genStatus.textContent = 'Génération en cours (4K)…';
+
+      try {
+        const blob = engine === 'vertex'
+          ? await withRetry(
+              () => vertexGenerate(dataUrl.split(',')[1], prompt, key, ratio),
+              (s) => { genStatus.textContent = 'Limite atteinte, nouvel essai dans ' + s + ' s…'; }
+            )
+          : await kieGenerate(dataUrl, prompt, key, ratio);
+
+        if (lastResultUrl) URL.revokeObjectURL(lastResultUrl);
+        lastResultUrl = URL.createObjectURL(blob);
+        resultImg.src = lastResultUrl;
+        resultImg.style.display = 'block';
+        downloadResultBtn.disabled = false;
+        genStatus.textContent = 'Terminé.';
+      } catch (e) {
+        genStatus.textContent = 'Erreur : ' + e.message;
+      } finally {
+        genBtn.disabled = false;
+      }
+    });
+
+    downloadResultBtn.addEventListener('click', () => {
+      if (lastResultUrl) downloadUrl(lastResultUrl, 'studio-plateau-resultat.png');
+    });
+
+    // ---------- Vraie photo d'avatar (remplace le mannequin) ----------
+    const avatarPhotoInput = document.getElementById('avatarPhotoInput');
+    const clearAvatarPhotoBtn = document.getElementById('clearAvatarPhotoBtn');
+    let avatarPlane = null;
+    let avatarPhotoUrl = null;
+    let avatarIsSitting = false;
+
+    function applyAvatarPose() {
+      if (!avatarPlane) return;
+      const h = avatarIsSitting ? 1.25 : 1.7;
+      const w = h * (avatarPlane.userData.aspect || 0.5);
+      avatarPlane.scale.set(w, h, 1);
+      avatarPlane.position.set(0, h / 2, 0);
+    }
+
+    function loadAvatarPhoto(url) {
+      new THREE.TextureLoader().load(url, (tex) => {
+        tex.colorSpace = THREE.SRGBColorSpace;
+        if (!avatarPlane) {
+          avatarPlane = new THREE.Mesh(
+            new THREE.PlaneGeometry(1, 1),
+            new THREE.MeshStandardMaterial({ transparent: true, alphaTest: 0.05, side: THREE.DoubleSide, roughness: 0.6 })
+          );
+          avatarPlane.castShadow = true;
+          avatarGroup.add(avatarPlane);
+        }
+        if (avatarPlane.material.map) avatarPlane.material.map.dispose();
+        avatarPlane.material.map = tex;
+        avatarPlane.material.needsUpdate = true;
+        avatarPlane.userData.aspect = tex.image.width / tex.image.height;
+        head.visible = torso.visible = legL.visible = legR.visible = false;
+        applyAvatarPose();
+      });
+    }
+
+    avatarPhotoInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (avatarPhotoUrl) URL.revokeObjectURL(avatarPhotoUrl);
+      avatarPhotoUrl = URL.createObjectURL(file);
+      loadAvatarPhoto(avatarPhotoUrl);
+    });
+
+    clearAvatarPhotoBtn.addEventListener('click', () => {
+      if (avatarPlane) {
+        avatarGroup.remove(avatarPlane);
+        avatarPlane.geometry.dispose();
+        if (avatarPlane.material.map) avatarPlane.material.map.dispose();
+        avatarPlane.material.dispose();
+        avatarPlane = null;
+      }
+      head.visible = torso.visible = legL.visible = legR.visible = true;
+      avatarPhotoInput.value = '';
+      if (avatarPhotoUrl) URL.revokeObjectURL(avatarPhotoUrl);
+      avatarPhotoUrl = null;
+      setPose(avatarIsSitting);
+    });
+
+    // ---------- Redimensionnement & boucle ----------
+    window.addEventListener('resize', () => {
+      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (avatarPlane) {
+        // La photo fait face à la caméra
+        avatarPlane.rotation.y = Math.atan2(
+          camera.position.x - avatarGroup.position.x,
+          camera.position.z - avatarGroup.position.z
+        ) - avatarGroup.rotation.y;
+      }
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    setPose(false);
+    updateAvatar();
+    animate();
+  </script>
+</body>
+</html>
