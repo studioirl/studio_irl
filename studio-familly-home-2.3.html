@@ -5181,7 +5181,7 @@ function idb(){return new Promise(function(res,rej){var r=indexedDB.open(DB,1);r
 function load(){return idb().then(function(db){return new Promise(function(res){var q=db.transaction(ST).objectStore(ST).get('rooms');q.onsuccess=function(){DATA=q.result||{};loaded=true;res();};q.onerror=function(){loaded=true;res();};});}).catch(function(){loaded=true;});}
 function save(){return idb().then(function(db){db.transaction(ST,'readwrite').objectStore(ST).put(DATA,'rooms');}).catch(function(){});}
 function rkey(){var r=state.room;if(!r)return '';return (r.key==='chambre'&&state.roomSubtype)?state.roomSubtype:r.key;}
-function D(k){return DATA[k]||(DATA[k]={on:false,views:{},valid:false,spots:[],extra:[],trip:null,lock:'',pano:null,panoValid:false});}
+function D(k){return DATA[k]||(DATA[k]={on:false,views:{},valid:false,spots:[],extra:[],trip:null,lock:'',pano:null,panoValid:false,revealed:{}});}
 function h(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;}
 var S={tab:'explorer',reperage:false,pending:null,moveId:null,sel:null,busy:false,status:'',people:{},starts:{},route:[],behavior:'move',desc:'',plan:null,o:0,ty:0,z:1,fs:false};
 var SUG={salon:['Canapé','Télévision','Table basse','Fenêtre','Coin lecture','Entrée'],chambre:['Lit','Dressing','Coiffeuse','Fenêtre','Porte'],cuisine:['Plan de travail','Table','Frigo','Évier','Porte'],salle_a_manger:['Table','Chaises','Fenêtre','Porte']};
@@ -5352,18 +5352,23 @@ function prep(){
 }
 function lockOf(d){if(d.lock)return Promise.resolve(d.lock);return E.analyzeRoomLock().then(function(t){if(t){d.lock=t;save();}return t;}).catch(function(){return null;});}
 function extraTxt(d){return d.extra.length?" Les "+d.extra.length+" images suivantes sont d'autres photos de la MÊME pièce prises depuis d'autres endroits : elles confirment la disposition réelle (utilise-les en priorité pour les zones qu'elles montrent).":"";}
-function genView(d,id){
+var REV={horaire:"un quart de tour vers la DROITE (90°)",opposee:"un DEMI-TOUR pour regarder derrière lui (180°)",antihoraire:"un quart de tour vers la GAUCHE (270°)"};
+function revealPrompt(d,id){return "L'image 1 est une photo d'une pièce, prise depuis un point précis. Ce qui apparaît sur cette photo est DÉJÀ connu : ne le reproduis pas et ne cherche pas à le garder. Ta mission est de RÉVÉLER ce qui est HORS CHAMP, c'est-à-dire ce qu'on voit en se tournant sur place de "+REV[id]+" depuis l'endroit où se tient la personne qui a pris la photo. Dessine la suite logique de cette pièce : les murs, les ouvertures, les meubles et les objets qui se trouvent dans cette direction, comme dans une vraie maison. Garde seulement l'identité de la pièce : même style, mêmes matériaux, mêmes couleurs, même sol, même lumière, même ambiance. Aucune personne. Photo réaliste, sans texte."+extraTxt(d)+(typeof sfhLight==='function'?'\n'+sfhLight():'');}
+function genView(d,id,reveal){
+  if(reveal===undefined)reveal=!!(d.revealed&&d.revealed[id]);
+  if(reveal&&REV[id]){return Promise.resolve().then(function(){return E.genRaw(revealPrompt(d,id),[state.roomImg].concat(d.extra));}).then(function(u){d.views[id]=u;d.revealed=d.revealed||{};d.revealed[id]=true;d.valid=false;save();return u;});}
+  if(d.revealed)delete d.revealed[id];
   var a=E.ANGLES.filter(function(x){return x.id===id;})[0];if(!a)return Promise.reject(new Error('Angle inconnu'));
   return lockOf(d).then(function(lock){E.P.nativePlacement='';E.P.placeStay=true;
     var p=E.buildSystemPrompt(a,'',false,0,lock,false,1,1)+extraTxt(d)+(typeof sfhLight==='function'?'\n'+sfhLight():'');
     return E.genRaw(p,[state.roomImg].concat(d.extra));}).then(function(u){d.views[id]=u;d.valid=false;save();return u;});
 }
-function genViews(d,ids){
+function genViews(d,ids,reveal){
   if(S.busy)return;try{prep();}catch(e){setStatus(e.message,1);return;}
   S.busy=true;var i=0;
   function next(){if(i>=ids.length){S.busy=false;setStatus('✔ '+ids.length+' vue(s) générée(s). Vérifie-les puis valide.');render();return;}
     var id=ids[i];setStatus('Génération '+(i+1)+'/'+ids.length+' — '+LAB[id]+'…');
-    genView(d,id).then(function(){i++;render();setStatus('Génération '+(i+1)+'/'+ids.length+'…');next();}).catch(function(e){S.busy=false;setStatus((e&&e.message)||'Échec de la génération.',1);render();});}
+    genView(d,id,reveal).then(function(){i++;render();setStatus('Génération '+(i+1)+'/'+ids.length+'…');next();}).catch(function(e){S.busy=false;setStatus((e&&e.message)||'Échec de la génération.',1);render();});}
   next();
 }
 
@@ -5371,6 +5376,9 @@ function genViews(d,ids){
 var ANGS=[['horaire','Droite (90°)'],['opposee','Arrière (180°)'],['antihoraire','Gauche (270°)'],['ensemble',"Vue d'ensemble"],['hauteur','Plongée'],['bas','Au ras du sol']];
 function explorer(d){
   var w=h('div','pn2-sec');
+  w.appendChild(h('div','pn2-h','✨ RÉVÉLER CE QUI EST CACHÉ (option spéciale)'));
+  w.appendChild(h('div','pn2-note','L\'IA ne cherche pas à recopier ce que montre ta photo : elle imagine la suite de la pièce, ce qu\'on voit à droite, derrière et à gauche. Elle garde seulement le style, les matériaux, les couleurs et l\'ambiance. Les meubles et la disposition de ces angles sont inventés.'));
+  var rb=h('button','pn2-btn','✨ Révéler les 3 angles cachés (3 images)');rb.type='button';rb.disabled=S.busy;rb.onclick=function(){genViews(d,['horaire','opposee','antihoraire'],true);};w.appendChild(rb);
   w.appendChild(h('div','pn2-h','PANORAMA 360°'));
   w.appendChild(h('div','pn2-note','L\'IA reconstitue le tour complet de ta pièce en une image panoramique, à partir de ta photo (et des vues ci-dessous si elles existent). La photo est la seule partie confirmée : ce qui est hors champ est estimé par l\'IA et peut différer de ta vraie pièce.'));
   var pg=h('button','pn2-btn',d.pano?'↻ Régénérer mon panorama 360° (1 image)':'Générer mon panorama 360° (1 image)');pg.type='button';pg.disabled=S.busy;pg.onclick=function(){if(d.pano&&!confirm('Régénérer le panorama ? L\'ancien sera remplacé.'))return;genPano(d);};w.appendChild(pg);
