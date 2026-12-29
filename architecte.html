@@ -407,6 +407,67 @@ const stairDesc = (params) => {
   return st ? st.desc + ' (' + st.see + ')' : '';
 };
 
+// Portail de villa : chaque choix reste aléatoire par défaut (« Surprends-moi »), tiré à chaque génération pour que deux maisons ne soient jamais identiques.
+const GATE_STYLES = [
+  { id: 'alu-lames', label: 'Aluminium à lames', desc: 'Portail en aluminium anthracite à lames horizontales pleines, piliers en pierre claire' },
+  { id: 'fer-forge', label: 'Fer forgé classique', desc: 'Portail à deux battants en fer forgé noir à barreaux et volutes fines, piliers en pierre de taille' },
+  { id: 'bois-plein', label: 'Bois plein', desc: 'Portail plein en bois de chêne à lames verticales, encadrement et piliers en béton ciré ou pierre' },
+  { id: 'coulissant', label: 'Coulissant moderne', desc: 'Grand portail coulissant en aluminium gris, pleine hauteur, lignes très épurées, muret en béton' },
+  { id: 'ajoure', label: 'Ajouré design', desc: 'Portail en acier ajouré à motifs géométriques découpés, laissant deviner le jardin, piliers enduits blancs' },
+  { id: 'corten', label: 'Acier corten', desc: 'Portail à deux battants en acier corten rouille, piliers en pierre brute, aspect artisanal haut de gamme' },
+  { id: 'claustra', label: 'Bois et métal', desc: 'Portail mêlant cadre en acier noir et lames de bois claires espacées, murets en pierre sèche' },
+  { id: 'persienne', label: 'Persienne', desc: 'Portail à persiennes en aluminium gris clair, deux battants, piliers crépis couleur sable' }
+];
+const GATE_INTERCOM = [
+  { id: 'camera', label: 'Interphone + caméra', desc: 'Un seul interphone individuel avec caméra' },
+  { id: 'simple', label: 'Interphone simple', desc: 'Un seul interphone individuel, sans caméra' },
+  { id: 'none', label: 'Aucun interphone', desc: 'Pas d\'interphone visible' }
+];
+const TXT_FONTS = { sans: "Arial, Helvetica, sans-serif", serif: "Georgia, 'Times New Roman', serif", script: "'Brush Script MT', 'Segoe Script', cursive" };
+const TXT_COLORS = [['#1a1a1a', 'Noir'], ['#ffffff', 'Blanc'], ['#c9a24b', 'Or'], ['#6b6b6b', 'Gris'], ['#b8b8b8', 'Argent']];
+// Écrit un texte sur l'image, en local (aucune génération, gratuit). Taille = % de la largeur de l'image.
+const drawTextOnImage = (url, o) => new Promise((resolve, reject) => {
+  const im = new Image();
+  im.onload = () => {
+    const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+    const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+    const fs = (o.size / 100) * c.width;
+    g.font = `${o.bold ? 'bold ' : ''}${fs}px ${TXT_FONTS[o.font] || TXT_FONTS.sans}`;
+    g.fillStyle = o.color; g.globalAlpha = 0.93; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const lines = String(o.text || '').split('\n'); const lh = fs * 1.2;
+    g.translate((o.x / 100) * c.width, (o.y / 100) * c.height); g.rotate((o.rot || 0) * Math.PI / 180);
+    lines.forEach((ln, i) => g.fillText(ln, 0, (i - (lines.length - 1) / 2) * lh));
+    resolve(c.toDataURL('image/png'));
+  };
+  im.onerror = () => reject(new Error('image illisible'));
+  im.src = url;
+});
+const GATE_SURNAMES = ['Martin', 'Lefèvre', 'Moreau', 'Garnier', 'Roussel', 'Fontaine', 'Bertrand', 'Marchand', 'Delmas', 'Vidal', 'Perrin', 'Caron'];
+const GATE_FIRSTNAMES = ['Claire', 'Julien', 'Camille', 'Thomas', 'Sophie', 'Nicolas', 'Élodie', 'Antoine', 'Laura', 'Mathieu'];
+const GATE_STREETS = ['allée des Cèdres', 'chemin des Oliviers', 'rue des Lilas', 'impasse du Clos Fleuri', 'avenue des Tilleuls', 'allée des Mimosas', 'chemin de la Bastide', 'rue des Peupliers', 'impasse des Hirondelles', 'route des Vignes'];
+const gatePick = a => a[Math.floor(Math.random() * a.length)];
+const gateParams = c => ({ gateStyle: c.gateStyle, gateCustom: c.gateCustom, gateIntercom: c.gateIntercom, gateMail: c.gateMail, gateAddr: c.gateAddr, gateAddrText: c.gateAddrText });
+const gateMandatory = (params) => {
+  const P = params || {};
+  const out = [];
+  // style du portail
+  if (P.gateStyle === 'libre' && (P.gateCustom || '').trim()) out.push('Entrance gate: ' + P.gateCustom.trim());
+  else { const g = GATE_STYLES.find(x => x.id === P.gateStyle) || gatePick(GATE_STYLES); out.push('Entrance gate style: ' + g.desc); }
+  // interphone
+  let ic = P.gateIntercom; if (!ic || ic === 'surprise') ic = gatePick(['camera', 'simple']);
+  if (ic === 'camera') out.push('On the gate pillar: ONE single individual video intercom unit with a small camera lens and one call button (a private villa, never a multi-button panel)');
+  else if (ic === 'simple') out.push('On the gate pillar: ONE single individual intercom unit with one call button and a small speaker grille, no camera (a private villa, never a multi-button panel)');
+  // boîte aux lettres
+  const wantMail = P.gateMail !== 'non'; const blankMail = P.gateMail === 'vide';
+  const nm = gatePick(GATE_SURNAMES).toUpperCase() + ' ' + gatePick(GATE_FIRSTNAMES);
+  if (wantMail) out.push(blankMail ? 'Next to the gate: ONE single individual mailbox integrated in the pillar or wall, with a small EMPTY blank name label slot, no letters, no text on it' : 'Next to the gate: ONE single individual mailbox integrated in the pillar or wall, with a small name label slot showing the fictional name "' + nm + '"');
+  // adresse
+  if (P.gateAddr === 'libre' && (P.gateAddrText || '').trim()) out.push('On the pillar or wall: a house-number plaque with this postal address, written exactly: "' + P.gateAddrText.trim() + '"');
+  else if (P.gateAddr === 'vide') out.push('On the pillar or wall: a plain EMPTY house-number plaque, flat and facing the camera, with no letters and no digits on it');
+  else if (P.gateAddr !== 'non') out.push('On the pillar or wall: a house-number plaque with a fictional French postal address, written exactly: "' + (1 + Math.floor(Math.random() * 48)) + ' ' + gatePick(GATE_STREETS) + '"');
+  return out;
+};
+
 const getPieceConstraints = (piece, type, subType, isEmpty, gardenType, decorationParams = {}) => {
   const lightingRule = isEmpty
     ? "No artificial lighting switched on: daylight only, coming through the window and door openings — no lit bulbs, no glow"
@@ -522,7 +583,8 @@ const getPieceConstraints = (piece, type, subType, isEmpty, gardenType, decorati
   if (piece.includes('Extérieur Villa') || piece.includes('Exterieur Villa')) {
     base.mandatory.push(
       "EXTERIOR FRONT VIEW of a villa R+1 — facade shot from the street",
-      "Large solid entrance gate (portail) in wrought iron or aluminum, centered in frame",
+      "Entrance gate (portail), closed, centered in frame",
+      ...gateMandatory(decorationParams),
       "Paved driveway leading from gate to house",
       "Modern villa facade visible behind the gate: white or stone render, large windows",
       "Manicured front garden / landscaping on either side of driveway",
@@ -1630,7 +1692,7 @@ const HomePage = ({ engine, onLogout, projects, onStart, onOptional, onIsole, on
     { n: '02', big: true, slot: 'piece', title: 'Pièce unique', desc: "Crée une seule pièce, à ton idée : un salon, une chambre, une cuisine ou un dressing.", cta: 'Créer une pièce', go: onOptional },
     { n: '03', slot: 'archisplit', title: 'ArchiSplit', desc: "Découpe une image en plans, angles et gros plans, sans refaire toute la pièce.", cta: 'Ouvrir ArchiSplit', go: onIsole },
     { n: '04', slot: 'travaux', title: 'Mode Travaux', desc: "Mets en scène un chantier en cours, puis le résultat une fois terminé.", cta: 'Lancer les travaux', go: onTravaux },
-    { n: '05', slot: 'plans', title: 'Importer mes plans', desc: "Importe tes pièces ou ton plan 3D, relie-les par des portes et explore ta maison.", cta: 'Importer', go: onImport }
+    { n: '05', slot: 'plans', title: 'Importer mes pièces', desc: "Tu as déjà tes pièces ? Importe-les sans rien recréer : génère leurs angles cachés, relie-les par des portes et explore ta maison.", cta: 'Importer', go: onImport }
   ];
   return e('div', { className: 'ah-root' },
     e('div', { className: 'ah-nav' },
@@ -1764,7 +1826,7 @@ const App = ({ apiKey, engine, onLogout }) => {
       nbChambres: 1, chambresDetail: ['Adulte'],
       jacuzziType: 'Aucun', poolType: 'Aucune', poolSecurityBarrier: false,
       nbBathrooms: 1, bathroomTypes: ['Douche'], nbToilets: 1,
-      modeAutomatique: true, stairType: 'Classique', stairStyle: 'surprise', stairCustom: '', gardenType: 'Simple',
+      modeAutomatique: true, stairType: 'Classique', stairStyle: 'surprise', stairCustom: '', gateStyle: 'surprise', gateCustom: '', gateIntercom: 'surprise', gateMail: 'surprise', gateAddr: 'surprise', gateAddrText: '', gardenType: 'Simple',
       gardenView: 'exterieur', gardenViewRoom: 'Salon',
       houseStyle: '', furnitureStyle: FURNITURE_STYLES[0], wallColor: WALL_COLORS[0],
       tvOption: 'Murale',
@@ -1863,8 +1925,33 @@ const App = ({ apiKey, engine, onLogout }) => {
   };
   const editBox = (k, url, apply, hasPrev, undo) => {
     const e = edits[k] || {};
+    if (e.open === 'text') {
+      const T = { text: '', x: 50, y: 50, size: 3, rot: 0, color: '#1a1a1a', font: 'sans', bold: false, ...(e.t || {}) };
+      const setT = o => setEd(k, { t: { ...T, ...o } });
+      const place = ev => { const r = ev.currentTarget.getBoundingClientRect(); setT({ x: Math.max(0, Math.min(100, (ev.clientX - r.left) / r.width * 100)), y: Math.max(0, Math.min(100, (ev.clientY - r.top) / r.height * 100)) }); };
+      const lines = (T.text || '').split('\n');
+      return React.createElement('div', { className: "space-y-4 p-6 bg-black/30 rounded-3xl border border-emerald-500/30 mx-4" },
+        React.createElement('div', { className: "font-black" }, "✍️ Écrire un texte sur l'image (gratuit, sans génération)"),
+        React.createElement('div', { className: "text-sm text-slate-400" }, "Écris le texte, puis touche ou fais glisser sur l'image pour le placer sur la plaque ou l'étiquette. Le texte est posé à plat : il convient surtout aux plaques vues de face (tourne-le un peu si besoin)."),
+        React.createElement('textarea', { value: T.text, onChange: ev => setT({ text: ev.target.value }), rows: 2, placeholder: "ex : MARTIN Claire  (ou une adresse : 12 allée des Cèdres)", className: "w-full p-4 rounded-2xl bg-slate-900 border border-white/10 text-white" }),
+        React.createElement('div', { onPointerDown: ev => { ev.currentTarget.setPointerCapture(ev.pointerId); place(ev); }, onPointerMove: ev => { if (ev.buttons) place(ev); }, style: { containerType: 'inline-size', touchAction: 'none' }, className: "relative w-full rounded-2xl overflow-hidden cursor-crosshair select-none" },
+          React.createElement('img', { src: url, className: "w-full block pointer-events-none", alt: "" }),
+          T.text && React.createElement('div', { style: { position: 'absolute', left: T.x + '%', top: T.y + '%', transform: `translate(-50%,-50%) rotate(${T.rot}deg)`, fontSize: T.size + 'cqw', lineHeight: 1.2, color: T.color, opacity: 0.93, fontFamily: TXT_FONTS[T.font], fontWeight: T.bold ? 'bold' : 'normal', whiteSpace: 'pre', textAlign: 'center', pointerEvents: 'none' } }, T.text)),
+        React.createElement('div', { className: "flex flex-wrap items-center gap-3" },
+          React.createElement('label', { className: "font-bold" }, "Taille ", React.createElement('input', { type: 'range', min: 0.8, max: 12, step: 0.1, value: T.size, onChange: ev => setT({ size: Number(ev.target.value) }) })),
+          React.createElement('label', { className: "font-bold" }, "Rotation ", React.createElement('input', { type: 'range', min: -30, max: 30, step: 1, value: T.rot, onChange: ev => setT({ rot: Number(ev.target.value) }) })),
+          React.createElement('label', { className: "font-bold flex items-center gap-2" }, React.createElement('input', { type: 'checkbox', checked: T.bold, onChange: ev => setT({ bold: ev.target.checked }) }), "Gras")),
+        React.createElement('div', { className: "flex flex-wrap items-center gap-2" },
+          TXT_COLORS.map(([c, n]) => React.createElement('button', { key: c, onClick: () => setT({ color: c }), title: n, style: { background: c }, className: `w-9 h-9 rounded-full border-4 cursor-pointer ${T.color === c ? 'border-emerald-400' : 'border-white/30'}` })),
+          [['sans', 'Simple'], ['serif', 'Élégante'], ['script', 'Manuscrite']].map(([f, n]) => React.createElement('button', { key: f, onClick: () => setT({ font: f }), style: { fontFamily: TXT_FONTS[f] }, className: `px-4 py-2 rounded-xl font-bold cursor-pointer ${T.font === f ? 'bg-emerald-600' : 'bg-white/10'}` }, n))),
+        editErr.k === k && editErr.m && React.createElement('div', { className: "text-red-300 font-bold" }, editErr.m),
+        React.createElement('div', { className: "flex flex-wrap gap-3" },
+          React.createElement('button', { onClick: async () => { if (!T.text.trim()) { setEditErr({ k, m: "Écris d'abord le texte." }); return; } setEditErr({ k: '', m: '' }); try { const nu = await drawTextOnImage(url, T); apply(nu); setEd(k, { open: false, t: null }); } catch (er) { setEditErr({ k, m: 'Erreur : ' + (er?.message || 'écriture impossible') }); } }, className: "px-8 py-4 bg-emerald-600 rounded-2xl font-black hover:bg-emerald-500 cursor-pointer" }, "Écrire sur l'image"),
+          React.createElement('button', { onClick: () => setEd(k, { open: false }), className: "px-6 py-4 bg-white/10 rounded-2xl font-black hover:bg-white/20 cursor-pointer" }, "Fermer")));
+    }
     if (!e.open) return React.createElement('div', { className: "flex flex-wrap gap-3 px-4" },
       React.createElement('button', { onClick: () => setEd(k, { open: true }), className: "px-6 py-3 bg-amber-500/20 text-amber-300 rounded-2xl font-black hover:bg-amber-500/30 cursor-pointer" }, "✏️ Modifier cette image"),
+      React.createElement('button', { onClick: () => setEd(k, { open: 'text' }), className: "px-6 py-3 bg-emerald-500/20 text-emerald-300 rounded-2xl font-black hover:bg-emerald-500/30 cursor-pointer" }, "✍️ Écrire un texte (gratuit)"),
       hasPrev && React.createElement('button', { onClick: undo, className: "px-6 py-3 bg-white/10 rounded-2xl font-black hover:bg-white/20 cursor-pointer" }, "↩ Version précédente"));
     return React.createElement('div', { className: "space-y-4 p-6 bg-black/30 rounded-3xl border border-amber-500/30 mx-4" },
       React.createElement('div', { className: "font-black" }, "✏️ Qu'est-ce que tu veux changer ?"),
@@ -2040,7 +2127,7 @@ const App = ({ apiKey, engine, onLogout }) => {
     } finally { setImportBusy(false); }
   };
   const openImportedProject = () => {
-    if (importItems.length < 2) return;
+    if (importItems.length < 1) return;
     restoringRef.current = true;
     movedRef.current = false; setVue3d(import3d || null); setPlanPos({}); setLinks([]); setSelLink('');
     setState(prev => ({ ...prev, imagesFinales: importItems.map(it => ({ id: it.id, piece: it.name || 'Pièce', url: it.url, prompt: 'Import' })), config: { ...prev.config, type: importType }, page: 'resultat' }));
@@ -2130,6 +2217,35 @@ const App = ({ apiKey, engine, onLogout }) => {
         ...STAIR_STYLES.map(x => card(cur === x.id, () => setSt(x.id), x.label, x.desc, x.id)),
         card(cur === 'libre', () => setSt('libre'), "✍️ Mon idée", "Décris toi-même l'escalier que tu imagines", 'li')),
       cur === 'libre' && React.createElement('textarea', { value: state.config.stairCustom || '', onChange: ev => updateState(p => ({ ...p, config: { ...p.config, stairCustom: ev.target.value } })), rows: 3, placeholder: "ex : escalier en bois clair avec marches suspendues le long d'un mur blanc, garde-corps en verre, qui monte vers un couloir ouvert à l'étage", className: "w-full p-4 rounded-2xl border-2 border-slate-200 bg-white" }));
+  };
+  const gatePicker = () => {
+    const c = state.config;
+    const set = o => updateState(p => ({ ...p, config: { ...p.config, ...o } }));
+    const chip = (active, onClick, title, sub, key) => React.createElement('button', { key, onClick, className: `p-5 rounded-2xl border-4 text-left transition-all cursor-pointer ${active ? 'border-blue-600 bg-blue-600 text-white shadow-xl' : 'border-slate-200 bg-white hover:border-blue-500'}` },
+      React.createElement('div', { className: "font-black" }, title), sub && React.createElement('div', { className: `text-sm mt-1 ${active ? 'text-white/80' : 'text-slate-500'}` }, sub));
+    const title = t => React.createElement('h4', { className: "text-xl font-bold text-center text-slate-600" }, t);
+    const grid = (...k) => React.createElement('div', { className: "grid grid-cols-1 md:grid-cols-2 gap-3" }, ...k);
+    return React.createElement('div', { className: "space-y-8 p-6 rounded-3xl border-2 border-slate-200 bg-white/60" },
+      React.createElement('h4', { className: "text-2xl font-black text-center" }, "🚪 Portail et entrée de la villa"),
+      React.createElement('p', { className: "text-center text-slate-500" }, "Par défaut, « Surprends-moi » : un modèle différent à chaque génération."),
+      title("Style du portail"),
+      grid(chip(c.gateStyle === 'surprise', () => set({ gateStyle: 'surprise' }), "🎲 Surprends-moi", "Un portail différent à chaque fois", 'sp'),
+        ...GATE_STYLES.map(x => chip(c.gateStyle === x.id, () => set({ gateStyle: x.id }), x.label, x.desc, x.id)),
+        chip(c.gateStyle === 'libre', () => set({ gateStyle: 'libre' }), "✍️ Mon idée", "Décris ton portail", 'li')),
+      c.gateStyle === 'libre' && React.createElement('textarea', { value: c.gateCustom || '', onChange: ev => set({ gateCustom: ev.target.value }), rows: 2, placeholder: "ex : portail coulissant noir à lames fines, piliers en pierre blanche", className: "w-full p-4 rounded-2xl border-2 border-slate-200" }),
+      title("Interphone (un seul, individuel)"),
+      grid(chip(!c.gateIntercom || c.gateIntercom === 'surprise', () => set({ gateIntercom: 'surprise' }), "🎲 Surprends-moi", "Avec ou sans caméra, au hasard", 'sp'),
+        ...GATE_INTERCOM.map(x => chip(c.gateIntercom === x.id, () => set({ gateIntercom: x.id }), x.label, x.desc, x.id))),
+      title("Boîte aux lettres"),
+      grid(chip(c.gateMail !== 'non' && c.gateMail !== 'vide', () => set({ gateMail: 'surprise' }), "📬 Avec boîte aux lettres", "Individuelle, avec un emplacement nom et prénom (nom fictif)", 'y'),
+        chip(c.gateMail === 'vide', () => set({ gateMail: 'vide' }), "✍️ Étiquette vide", "J'écris le nom moi-même après (gratuit, texte net)", 'v'),
+        chip(c.gateMail === 'non', () => set({ gateMail: 'non' }), "Sans boîte aux lettres", "", 'n')),
+      title("Adresse sur le mur ou le pilier"),
+      grid(chip(!c.gateAddr || c.gateAddr === 'surprise', () => set({ gateAddr: 'surprise' }), "🎲 L'IA invente une adresse", "Numéro et rue fictifs, différents à chaque fois", 'sp'),
+        chip(c.gateAddr === 'libre', () => set({ gateAddr: 'libre' }), "✍️ J'écris l'adresse", "Fictive, de ton choix", 'li'),
+        chip(c.gateAddr === 'vide', () => set({ gateAddr: 'vide' }), "✍️ Plaque vide", "J'écris l'adresse moi-même après (gratuit, texte net)", 'vi'),
+        chip(c.gateAddr === 'non', () => set({ gateAddr: 'non' }), "Pas d'adresse", "", 'no')),
+      c.gateAddr === 'libre' && React.createElement('input', { value: c.gateAddrText || '', onChange: ev => set({ gateAddrText: ev.target.value }), placeholder: "ex : 12 allée des Cèdres", className: "w-full p-4 rounded-2xl border-2 border-slate-200" }));
   };
   const nextStep = () => {
     setError(null);
@@ -2245,7 +2361,7 @@ const App = ({ apiKey, engine, onLogout }) => {
       }
       for (const item of plan) {
         updateState({ loadingMessage: `${engine === 'kie' ? '🍌' : '🔷'} Volume : ${item.name}...` });
-        const url = await generateImage(engine, apiKey, item.name, state.config.type, item.sub, true, { poolSecurityBarrier: state.config.poolSecurityBarrier, stairStyle: state.config.stairStyle, stairCustom: state.config.stairCustom }, state.config.gardenType);
+        const url = await generateImage(engine, apiKey, item.name, state.config.type, item.sub, true, { poolSecurityBarrier: state.config.poolSecurityBarrier, stairStyle: state.config.stairStyle, stairCustom: state.config.stairCustom, ...gateParams(state.config) }, state.config.gardenType);
         results.push({ id: `${item.name}-${Date.now()}`, piece: item.name + (item.sub ? ` (${item.sub})` : ''), url, prompt: 'Raw' });
       }
       updateState({ imagesVides: results, page: 'decoration', loading: false });
@@ -2521,7 +2637,7 @@ const App = ({ apiKey, engine, onLogout }) => {
         engineBadge
       ),
       React.createElement('main', { className: "max-w-5xl mx-auto p-12 space-y-10" },
-        React.createElement('p', { className: "text-slate-600 text-lg text-center" }, "Tu as déjà généré ta maison ? Importe tes images, sans rien regénérer : tu accèdes directement au plan interactif, aux portes et à la vue 3D."),
+        React.createElement('p', { className: "text-slate-600 text-lg text-center" }, "Tu as déjà tes pièces ? Importe-les (une ou plusieurs), sans rien recréer. Ensuite, sur chaque pièce, tu peux générer ses angles cachés (tour à 360°), des gros plans, les portes et la vue 3D."),
         React.createElement('div', { className: "flex gap-4 justify-center" },
           [['maison', 'Villa'], ['appartement', 'Appartement']].map(([v, l]) => React.createElement('button', { key: v, onClick: () => setImportType(v), className: `px-8 py-4 rounded-2xl border-4 font-black ${importType === v ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white'}` }, l))),
         React.createElement('label', { className: "block p-12 border-4 border-dashed border-slate-300 rounded-3xl text-center font-black text-xl text-slate-600 cursor-pointer hover:border-blue-500 bg-white" },
@@ -2541,10 +2657,10 @@ const App = ({ apiKey, engine, onLogout }) => {
           import3d && React.createElement('img', { src: import3d, className: "w-full max-w-md rounded-2xl border", alt: "Vue 3D" })),
         importItems.length > 0 && React.createElement('div', { className: "bg-amber-50 rounded-3xl border border-amber-200 p-6 space-y-2 text-center" },
           React.createElement('div', { className: "font-black text-lg" }, "💡 Lumières : rien à faire"),
-          React.createElement('p', { className: "text-slate-600" }, "Tes images importées ne sont pas retouchées (aucun coût). Toutes les nouvelles images générées à partir d'elles (portes, vue 3D, ArchiSplit, gros plans) auront automatiquement les lumières éteintes.")),
+          React.createElement('p', { className: "text-slate-600" }, "Tes images importées ne sont pas retouchées (aucun coût, rien n'est regénéré). Toutes les nouvelles images générées à partir d'elles (portes, vue 3D, ArchiSplit, gros plans) auront automatiquement les lumières éteintes.")),
         React.createElement('div', { className: "text-center space-y-3" },
-          importItems.length < 2 && React.createElement('p', { className: "text-slate-500 font-bold" }, "Importe au moins 2 pièces pour ouvrir le plan."),
-          React.createElement('button', { onClick: openImportedProject, disabled: importItems.length < 2, className: "px-20 py-8 bg-blue-600 text-white rounded-full font-black text-3xl hover:bg-blue-700 disabled:opacity-40 shadow-xl" }, "Ouvrir le plan interactif"))
+          importItems.length < 1 && React.createElement('p', { className: "text-slate-500 font-bold" }, "Importe au moins 1 pièce pour continuer."),
+          React.createElement('button', { onClick: openImportedProject, disabled: importItems.length < 1, className: "px-20 py-8 bg-blue-600 text-white rounded-full font-black text-3xl hover:bg-blue-700 disabled:opacity-40 shadow-xl" }, importItems.length > 1 ? "Ouvrir mes pièces et le plan" : "Ouvrir ma pièce"))
       )
     ),
 
@@ -2743,6 +2859,7 @@ const App = ({ apiKey, engine, onLogout }) => {
             "Barrière de sécurité (option)"
           ),
           state.config.piecesMulti.some(x => x.key === 'Escalier') && stairPicker(),
+          state.config.piecesMulti.some(x => x.key === 'Extérieur Villa') && gatePicker(),
           error && React.createElement('p', { className: "text-red-600 mb-4 font-bold" }, error),
           React.createElement('button', {
             onClick: async () => {
@@ -2753,7 +2870,7 @@ const App = ({ apiKey, engine, onLogout }) => {
                 for (const sel of state.config.piecesMulti) {
                   const gardenType = sel.key === 'Jardin' ? (state.config.gardenType || 'Simple') : 'Simple';
                   updateState({ loadingMessage: `${engine === 'kie' ? '🍌' : '🔷'} Volume : ${sel.label}...` });
-                  const url = await generateImage(engine, apiKey, sel.key, state.config.type, sel.type, true, { poolSecurityBarrier: state.config.poolSecurityBarrier, stairStyle: stairRes, stairCustom: state.config.stairCustom }, gardenType);
+                  const url = await generateImage(engine, apiKey, sel.key, state.config.type, sel.type, true, { poolSecurityBarrier: state.config.poolSecurityBarrier, stairStyle: stairRes, stairCustom: state.config.stairCustom, ...gateParams(state.config) }, gardenType);
                   resultsMulti.push({ id: `${sel.key}-${Date.now()}-${resultsMulti.length}`, piece: sel.key + (sel.type ? ` (${sel.type})` : ''), url, prompt: 'Raw' });
                 }
                 updateState({ imagesVides: resultsMulti, page: 'decoration', loading: false });
@@ -2929,6 +3046,7 @@ const App = ({ apiKey, engine, onLogout }) => {
         ),
         stdStep === 7 && isVilla && React.createElement('div', { className: "space-y-12" },
           React.createElement('h3', { className: "text-5xl font-black text-center" }, "Équipements Extérieurs"),
+          gatePicker(),
           React.createElement('div', { className: "space-y-6" },
             React.createElement('h4', { className: "text-2xl font-bold text-center text-slate-600" }, "Piscine"),
             React.createElement('div', { className: "grid grid-cols-1 md:grid-cols-3 gap-6" }, ['Aucune','Intérieure','Extérieure'].map(poolType => React.createElement('button', { key: poolType, onClick: () => updateState(p => ({ ...p, config: { ...p.config, poolType } })), className: `p-12 rounded-3xl border-4 flex flex-col items-center gap-4 transition-all ${state.config.poolType===poolType ? 'border-blue-600 bg-blue-600 text-white shadow-xl' : 'border-slate-200 bg-white'}` }, React.createElement(Droplet, { size: 48 }), React.createElement('div', { className: "font-black text-xl" }, poolType)))),
