@@ -475,7 +475,10 @@ const STAIR_STYLES = [
   { id: 'metal-bois-industriel', label: 'Métal et bois', desc: 'Escalier droit à limons en acier noir et marches en chêne, garde-corps en métal noir fin', see: 'graphique, étage bien visible' },
   { id: 'marbre-courbe', label: 'Courbe en pierre', desc: 'Escalier courbe aux marches en pierre ou marbre clair, rampe fine et élégante', see: 'courbe douce, étage visible en haut' }
 ];
-const resolveStair = (v) => v === 'surprise' ? STAIR_STYLES[Math.floor(Math.random() * STAIR_STYLES.length)].id : v;
+// Escaliers réalistes pour un studio (petite surface) : on écarte les escaliers de villa (deux volées, double hauteur, courbe en pierre).
+const STUDIO_STAIR_IDS = ['flottant-verre', 'mural-porte-a-faux', 'quart-tournant-bois', 'helicoidal', 'beton-monobloc', 'claustra-bois', 'metal-bois-industriel'];
+const stairPool = (studio) => studio ? STAIR_STYLES.filter(x => STUDIO_STAIR_IDS.includes(x.id)) : STAIR_STYLES;
+const resolveStair = (v, studio) => { const pool = stairPool(studio); const known = STAIR_STYLES.some(x => x.id === v); return (v === 'surprise' || (studio && known && !pool.some(x => x.id === v))) ? pool[Math.floor(Math.random() * pool.length)].id : v; };
 const stairDesc = (params) => {
   if (!params) return '';
   if (params.stairStyle === 'libre') return (params.stairCustom || '').trim();
@@ -1008,6 +1011,9 @@ const buildItemsBlock = (items) => !items || !items.length ? '' : `CUSTOM ELEMEN
 ${items.map(i => `- ${i.label}${i.text ? `: ${i.text}` : ''}${i.where ? ` — PLACEMENT: ${i.where}` : ''}${i.photo ? ' [reference image provided]' : ''}`).join('\n')}`;
 const mimeOf = (u) => ((/^data:([^;]+);/.exec(u || '') || [])[1]) || 'image/png';
 
+// Lieu de vie saisi par l'utilisatrice (ville / pays) : l'architecture et la déco s'adaptent à ce lieu.
+let LOCATION_CTX = '';
+const locationRules = () => LOCATION_CTX ? `LOCATION: this home is located in ${LOCATION_CTX}. Design everything as a real home typical of ${LOCATION_CTX}, NOT a generic European or French urban home: local architecture and building style, typical construction materials and finishes, roof, windows, doors and balcony/terrace types, interior layout habits, local furniture and decor, local vegetation, climate-appropriate openings and shading, the quality of natural light, and the view through the windows (surroundings, skyline or landscape of ${LOCATION_CTX}). Any signage, house number, street plaque or mailbox follows the local language and format.` : '';
 const buildPrompt = (piece, type, subType, isEmpty, decorationParams, gardenType) => {
   const constraints = getPieceConstraints(piece, type, subType, isEmpty, gardenType, decorationParams);
   const roomSize = getRoomSize(piece, type);
@@ -1036,6 +1042,7 @@ ${mand.map(m => `- ${m}`).join('\n')}
 FORBIDDEN:
 ${forb.map(f => `- ${f}`).join('\n')}
 ${REALTY_FRAMING}
+${locationRules()}
 No people.
 LIGHTING: every artificial light is OFF — no lit bulb, no glow, no warm light; natural daylight only.
 ${GLOBAL_PROMPT_RULES_RAW}
@@ -1050,6 +1057,7 @@ ${SCALE_RULES}`;
 SCENE: ${piece}${sizeStr}${subType ? ` (${subType})` : ''} in ${type === 'maison' ? 'villa R+1' : 'apartment'}.
 DESIGN STYLE: Architecture: ${style}, Furniture: ${furnitureStyle}, Wall color: ${wallColor}
 ${REALTY_FRAMING}
+${locationRules()}
 ${decorationParams.desc ? `- Custom: ${decorationParams.desc}` : ''}
 ${buildItemsBlock(decorationParams.roomItems)}
 LIGHTING: NATURAL DAYLIGHT ONLY. Every chandelier/lustre, pendant, sconce, and lamp is present as UNLIT decorative hardware — dark bulbs, dark crystals, ZERO glow, ZERO halo, ZERO warm emission.
@@ -1973,7 +1981,7 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
   const [state, setState] = useState({
     page: 'accueil',
     config: {
-      type: '', appartementType: '', studioType: '', studioLayout: 'unique', studioSurface: 34, studioVelux: false, studioWcSeparate: false, pieces: [], options: [],
+      type: '', appartementType: '', location: '', studioType: '', studioLayout: 'unique', studioSurface: 34, studioVelux: false, studioWcSeparate: false, pieces: [], options: [],
       nbChambres: 1, chambresDetail: ['Adulte'],
       jacuzziType: 'Aucun', poolType: 'Aucune', poolSecurityBarrier: false,
       nbBathrooms: 1, bathroomTypes: ['Douche'], nbToilets: 1,
@@ -2354,10 +2362,16 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
   const stdStep = isStudio ? null : step;
   const totalSteps = isStudio ? 4 : (isVilla ? 8 : (isT5 ? 7 : 5));
 
-  const stairPicker = () => {
+  LOCATION_CTX = (state.config.location || '').trim();
+  const locationField = () => React.createElement('div', { className: "max-w-3xl mx-auto space-y-3 text-center" },
+    React.createElement('label', { className: "text-2xl font-bold text-slate-600 block" }, "📍 Où vit-on ? (facultatif)"),
+    React.createElement('input', { type: 'text', value: state.config.location || '', onChange: ev => updateState(p => ({ ...p, config: { ...p.config, location: ev.target.value } })), placeholder: "ex : Bali, Indonésie · New York, États-Unis · Marrakech, Maroc", className: "w-full p-5 rounded-2xl border-4 border-slate-200 bg-white text-xl text-center font-bold outline-none focus:border-blue-500" }),
+    React.createElement('p', { className: "text-slate-500 text-base" }, "L'architecture, les matériaux, la déco, la végétation et la lumière s'adaptent à ce lieu. Laisse vide pour un logement classique."));
+  const stairPicker = (studio) => {
     const cur = state.config.stairStyle;
+    const list = stairPool(studio);
     const setSt = v => updateState(p => ({ ...p, config: { ...p.config, stairStyle: v } }));
-    const rand = () => { const pool = STAIR_STYLES.filter(x => x.id !== cur); return pool[Math.floor(Math.random() * pool.length)].id; };
+    const rand = () => { const pool = list.filter(x => x.id !== cur); return pool[Math.floor(Math.random() * pool.length)].id; };
     const card = (active, onClick, title, sub, key) => React.createElement('button', { key, onClick, className: `p-6 rounded-3xl border-4 text-left transition-all cursor-pointer ${active ? 'border-blue-600 bg-blue-600 text-white shadow-xl' : 'border-slate-200 bg-white hover:border-blue-500'}` },
       React.createElement('div', { className: "font-black text-lg" }, title), sub && React.createElement('div', { className: `text-sm mt-1 ${active ? 'text-white/80' : 'text-slate-500'}` }, sub));
     const surprise = cur === 'surprise';
@@ -2365,7 +2379,7 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
       React.createElement('h4', { className: "text-2xl font-bold text-center text-slate-600" }, "Style de l'escalier (on voit toujours l'étage du haut)"),
       React.createElement('div', { className: "grid grid-cols-1 md:grid-cols-2 gap-4" },
         card(surprise, () => setSt('surprise'), "🎲 Surprends-moi", "Un style différent à chaque maison, pour que la tienne soit unique", 'sp'),
-        ...STAIR_STYLES.map(x => card(cur === x.id, () => setSt(x.id), x.label, x.desc, x.id)),
+        ...list.map(x => card(cur === x.id, () => setSt(x.id), x.label, x.desc, x.id)),
         card(cur === 'libre', () => setSt('libre'), "✍️ Mon idée", "Décris toi-même l'escalier que tu imagines", 'li')),
       cur === 'libre' && React.createElement('textarea', { value: state.config.stairCustom || '', onChange: ev => updateState(p => ({ ...p, config: { ...p.config, stairCustom: ev.target.value } })), rows: 3, placeholder: "ex : escalier en bois clair avec marches suspendues le long d'un mur blanc, garde-corps en verre, qui monte vers un couloir ouvert à l'étage", className: "w-full p-4 rounded-2xl border-2 border-slate-200 bg-white" }));
   };
@@ -2970,6 +2984,7 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
       ),
       React.createElement('main', { className: "max-w-6xl mx-auto p-12 space-y-16" },
         React.createElement('div', { className: "text-center space-y-4" }, React.createElement('h3', { className: "text-5xl font-black" }, "Quelle pièce veux-tu créer ?"), React.createElement('p', { className: "text-slate-500 text-xl" }, "Sélectionne une ou plusieurs pièces à générer en mode 4K")),
+        locationField(),
         React.createElement('div', { className: "grid grid-cols-2 gap-8 max-w-3xl mx-auto" },
           React.createElement('button', { onClick: () => updateState(p => ({ ...p, config: { ...p.config, type: 'maison', piecesMulti: [], pieceOptionnelle: '', typePieceOptionnelle: '' } })), className: `p-12 rounded-3xl border-4 transition-all ${state.config.type === 'maison' ? 'border-blue-600 bg-blue-50' : 'border-slate-200 bg-white'}` }, React.createElement(Home, { size: 48, className: "mx-auto mb-4 text-blue-500" }), React.createElement('div', { className: "font-black text-2xl text-slate-900" }, "Villa")),
           React.createElement('button', { onClick: () => updateState(p => ({ ...p, config: { ...p.config, type: 'appartement', piecesMulti: [], pieceOptionnelle: '', typePieceOptionnelle: '' } })), className: `p-12 rounded-3xl border-4 transition-all ${state.config.type === 'appartement' ? 'border-blue-600 bg-blue-50' : 'border-slate-200 bg-white'}` }, React.createElement(Building2, { size: 48, className: "mx-auto mb-4 text-blue-500" }), React.createElement('div', { className: "font-black text-2xl text-slate-900" }, "Appartement"))
@@ -3049,6 +3064,7 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
       ),
       React.createElement('main', { className: "max-w-5xl mx-auto p-12 space-y-16" },
         error && React.createElement('div', { className: "p-8 bg-red-50 text-red-700 rounded-3xl flex items-center gap-6 border border-red-100" }, React.createElement(AlertCircle, { size: 32 }), React.createElement('p', { className: "font-bold" }, error)),
+        step === 1 && locationField(),
         step === 1 && React.createElement('div', { className: "grid grid-cols-1 md:grid-cols-3 gap-8" },
           React.createElement('button', { onClick: () => { updateState(p => ({ ...p, config: { ...p.config, type: 'maison' } })); nextStep(); }, className: "p-16 rounded-[3rem] border-4 border-slate-200 bg-white hover:border-blue-500 transition-all text-left shadow-sm" }, React.createElement(Home, { size: 64, className: "text-blue-500 mb-8" }), React.createElement('div', { className: "font-black text-4xl mb-4" }, "Villa R+1"), React.createElement('p', { className: "text-slate-500 text-xl" }, "Jardin, Garage, Piscine possible.")),
           React.createElement('button', { onClick: () => { updateState(p => ({ ...p, config: { ...p.config, type: 'appartement' } })); nextStep(); }, className: "p-16 rounded-[3rem] border-4 border-slate-200 bg-white hover:border-blue-500 transition-all text-left shadow-sm" }, React.createElement(Building2, { size: 64, className: "text-blue-500 mb-8" }), React.createElement('div', { className: "font-black text-4xl mb-4" }, "Appartement"), React.createElement('p', { className: "text-slate-500 text-xl" }, "T3 à T5 Duplex. Immeuble urbain.")),
@@ -3078,8 +3094,8 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
               React.createElement('div', { className: "grid grid-cols-1 md:grid-cols-2 gap-4 text-left" },
                 card(!c.studioVelux, () => setCfg({ studioVelux: false }), "Fenêtres normales", "Ouvertures classiques dans les murs.", 'n'),
                 card(!!c.studioVelux, () => setCfg({ studioVelux: true }), "Velux (fenêtres de toit)", "Plafond en pente avec des Velux bien visibles dans la pièce.", 'v'))),
-            lay === 'mezzanine' && stairPicker(),
-            React.createElement('div', { className: "flex justify-center" }, React.createElement('button', { onClick: () => { setCfg({ studioType: lay === 'chambre' ? 'S45' : 'S34', appartementType: '', nbChambres: lay === 'chambre' ? 1 : 0, chambresDetail: lay === 'chambre' ? ['Adulte'] : [], studioWcSeparate: lay === 'chambre', bathroomTypes: ['Douche'], nbBathrooms: 1, ...(lay === 'mezzanine' ? { stairStyle: resolveStair(c.stairStyle) } : {}) }); nextStep(); }, className: "px-24 py-8 bg-slate-950 text-white rounded-full font-bold" }, "Continuer")));
+            lay === 'mezzanine' && stairPicker(true),
+            React.createElement('div', { className: "flex justify-center" }, React.createElement('button', { onClick: () => { setCfg({ studioType: lay === 'chambre' ? 'S45' : 'S34', appartementType: '', nbChambres: lay === 'chambre' ? 1 : 0, chambresDetail: lay === 'chambre' ? ['Adulte'] : [], studioWcSeparate: lay === 'chambre', bathroomTypes: ['Douche'], nbBathrooms: 1, ...(lay === 'mezzanine' ? { stairStyle: resolveStair(c.stairStyle, true) } : {}) }); nextStep(); }, className: "px-24 py-8 bg-slate-950 text-white rounded-full font-bold" }, "Continuer")));
         })(),
         isStudio && step === 3 && React.createElement('div', { className: "space-y-12" },
           React.createElement('h3', { className: "text-5xl font-black text-center" }, "Salle d'Eau & WC"),
