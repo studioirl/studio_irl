@@ -544,7 +544,41 @@ const gateMandatory = (params) => {
   return out;
 };
 
+// Studio : mezzanine (chambre à l'étage), Velux et surface. Les lignes sont ajoutées par-dessus les contraintes de base.
+const studioExtras = (piece, type, P, raw) => {
+  if (type !== 'studio' || !P) return { mand: [], forb: [] };
+  const n = (piece || '').split(' (')[0];
+  const mand = [], forb = [];
+  if (P.studioSurface && /^(Salon|Cuisine|Chambre|Entrée|Bureau)/.test(n)) mand.push(`Compact apartment of about ${P.studioSurface} m² in total: rooms sized proportionally, small and realistic`);
+  if (P.studioLayout === 'mezzanine') {
+    const sd = stairDesc(P) || 'light wooden steps with a thin black steel railing';
+    if (n === 'Studio Pièce principale') {
+      mand.push(raw ? "High ceiling (about 4 m) with a raw concrete MEZZANINE slab (sleeping loft) clearly visible above part of the room, overlooking the space, reached by an open staircase opening" : `High ceiling (about 4 m). A MEZZANINE (sleeping loft) is clearly visible above part of the room, with a glass or fine metal railing overlooking the living space. An open staircase leads up to it and is clearly visible: ${sd}`);
+      forb.push("NO bed on the ground floor");
+    }
+    if (n === 'Mezzanine') {
+      mand.push(raw ? "View from inside the mezzanine loft: raw concrete slab floor, open edge toward the room below with a bare concrete parapet, the top of the staircase opening visible" : `View from the mezzanine sleeping loft: double bed, bedside tables, the glass or metal railing along the open edge, the top of the open staircase (${sd}) and the living space visible below`);
+      forb.push("NO bathroom elements", "NO kitchen");
+    }
+  }
+  if (P.studioLayout === 'alcove' && n === 'Studio Pièce principale') {
+    mand.push(raw ? "A recessed sleeping ALCOVE (niche) built into the wall, clearly visible, with a lower ceiling and a wide opening onto the main room" : "A cozy sleeping ALCOVE (a recessed niche in the wall) clearly visible, with a double bed inside, a lower ceiling and a wide opening onto the living area, optionally framed by a curtain, a sliding panel or built-in shelving; the sofa and living area are in the main space in front of it");
+    forb.push("NO bed in the middle of the living area");
+  }
+  if (P.studioVelux && /^(Studio Pièce principale|Mezzanine|Salon|Chambre)/.test(n)) mand.push(raw ? "VELUX roof-window openings cut into a sloped (pitched) ceiling, clearly visible in the frame, daylight coming from above" : "VELUX roof windows set into the sloped ceiling, clearly visible in the frame, bringing daylight from above with natural light falling on the floor");
+  return { mand, forb };
+};
 const getPieceConstraints = (piece, type, subType, isEmpty, gardenType, decorationParams = {}) => {
+  const base = getPieceConstraintsBase(piece, type, subType, isEmpty, gardenType, decorationParams);
+  const x = studioExtras(piece, type, decorationParams, false);
+  if ((piece || '').split(' (')[0] === 'Mezzanine' && type === 'studio') {
+    base.context = 'Mezzanine sleeping loft of a studio apartment';
+  }
+  if (x.mand.length) base.mandatory = [...base.mandatory, ...x.mand];
+  if (x.forb.length) base.forbidden = [...base.forbidden, ...x.forb];
+  return base;
+};
+const getPieceConstraintsBase = (piece, type, subType, isEmpty, gardenType, decorationParams = {}) => {
   const lightingRule = isEmpty
     ? "No artificial lighting switched on: daylight only, coming through the window and door openings — no lit bulbs, no glow"
     : "Windows with NATURAL DAYLIGHT ONLY — every ceiling light, pendant, chandelier/lustre, sconce and lamp is a dark UNLIT decorative fixture with ZERO glow, ZERO emission, ZERO warm light — daylight is the single light source in the entire image";
@@ -742,7 +776,10 @@ const getPieceConstraints = (piece, type, subType, isEmpty, gardenType, decorati
   }
   if (piece === 'Studio Pièce principale') {
     const surf = subType || '34 m²';
-    base.mandatory.push(`Studio apartment main room of ${surf}: ONE single multifunctional room combining the sleeping area and the living area`,"Double bed or convertible sofa-bed placed in a sleeping corner, delimited by a bookshelf, a curtain or a half-height partition","Compact sofa with a small coffee table","Small dining table with two chairs","TV on the wall or on a low unit","Compact wardrobe or open clothes rail","Space-saving smart furniture","Large window with abundant natural daylight");
+    if (decorationParams.studioLayout === 'mezzanine') base.mandatory.push(`Studio apartment living space of ${surf} floor area: ONE single open room with the living area and the kitchenette area, the sleeping area is upstairs on the mezzanine`);
+    else if (decorationParams.studioLayout === 'alcove') base.mandatory.push(`Studio apartment main room of ${surf}: ONE single room with the living area in the main space and the bed set inside a sleeping alcove (niche)`);
+    else base.mandatory.push(`Studio apartment main room of ${surf}: ONE single multifunctional room combining the sleeping area and the living area`,"Double bed or convertible sofa-bed placed in a sleeping corner, delimited by a bookshelf, a curtain or a half-height partition");
+    base.mandatory.push("Compact sofa with a small coffee table","Small dining table with two chairs","TV on the wall or on a low unit","Compact wardrobe or open clothes rail","Space-saving smart furniture","Large window with abundant natural daylight");
     base.forbidden.push("NO second bedroom","NO bathroom elements","NO full-size kitchen","NO bunk beds");
     base.context = `Compact studio apartment main room of ${surf}, everything in a single open space`;
   }
@@ -928,7 +965,7 @@ const roomFamily = (name) => {
   const n = (name || '').split(' (')[0];
   if (/Extérieur|Exterieur|Piscine|Jardin|Terrasse|Jacuzzi|Escalier|Ascenseur|immeuble|Balcon|^Porte|^Vue/.test(n)) return null;
   if (n === 'Local à vélo') return 'velo';
-  if (/^Chambre|^Suite/.test(n)) return 'chambre';
+  if (/^Chambre|^Suite|^Mezzanine/.test(n)) return 'chambre';
   if (n === 'Salon') return 'salon';
   if (/^Salle à manger/.test(n)) return 'manger';
   if (/cuisine/i.test(n)) return 'cuisine';
@@ -984,6 +1021,7 @@ const buildPrompt = (piece, type, subType, isEmpty, decorationParams, gardenType
     if (!STRUCT.test(piece)) {
       mand = mand.filter(m => m.startsWith('No artificial lighting'));
       mand.push(`EMPTY bare room, future ${piece}${sizeStr}`, "Only the building structure is visible: bare grey concrete walls, bare concrete floor slab, bare concrete ceiling, empty door openings and empty window openings");
+      { const sx = studioExtras(piece, type, decorationParams, true); mand.push(...sx.mand); forb.push(...sx.forb); }
       forb.push("NO furniture of any kind","NO tables, chairs, plates, dishes or objects of any kind","NO appliances","NO decoration","NO painted or finished surface anywhere");
       ctx = '';
     }
@@ -1935,7 +1973,7 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
   const [state, setState] = useState({
     page: 'accueil',
     config: {
-      type: '', appartementType: '', studioType: '', studioWcSeparate: false, pieces: [], options: [],
+      type: '', appartementType: '', studioType: '', studioLayout: 'unique', studioSurface: 34, studioVelux: false, studioWcSeparate: false, pieces: [], options: [],
       nbChambres: 1, chambresDetail: ['Adulte'],
       jacuzziType: 'Aucun', poolType: 'Aucune', poolSecurityBarrier: false,
       nbBathrooms: 1, bathroomTypes: ['Douche'], nbToilets: 1,
@@ -2431,18 +2469,19 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
         plan.push({ name: 'Hall immeuble (intérieur)' });
         plan.push({ name: 'Ascenseur immeuble' });
         if (state.config.pieces.includes('Entrée')) plan.push({ name: 'Entrée' });
-        if (st === 'S45') {
+        const lay = state.config.studioLayout || 'unique', surfTxt = (state.config.studioSurface || 34) + ' m²';
+        if (lay === 'chambre') {
           plan.push({ name: 'Salon' });
           plan.push({ name: 'Cuisine' });
           plan.push({ name: 'Chambre 1', sub: 'Adulte' });
         } else {
-          plan.push({ name: 'Studio Pièce principale', sub: st === 'S20' ? '20 m²' : '34 m²' });
+          plan.push({ name: 'Studio Pièce principale', sub: surfTxt });
           plan.push({ name: 'Studio Coin cuisine' });
+          if (lay === 'mezzanine') plan.push({ name: 'Mezzanine' });
         }
         plan.push({ name: "Salle d'eau 1", sub: state.config.bathroomTypes[0] || 'Douche' });
         if (state.config.studioWcSeparate) plan.push({ name: 'WC 1' });
         if (state.config.pieces.includes('Bureau')) plan.push({ name: 'Bureau' });
-        if (state.config.pieces.includes('Dressing')) plan.push({ name: 'Dressing', sub: state.config.dressingGender });
         if (state.config.pieces.includes('Balcon')) plan.push({ name: 'Balcon', sub: 'Studio' });
       } else {
         plan.push({ name: 'Entrée immeuble (extérieur)' });
@@ -2474,7 +2513,7 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
       }
       for (const item of plan) {
         updateState({ loadingMessage: `${engine === 'kie' ? '🍌' : '🔷'} Volume : ${item.name}...` });
-        const url = await generateImage(engine, apiKey, item.name, state.config.type, item.sub, true, { poolSecurityBarrier: state.config.poolSecurityBarrier, stairStyle: state.config.stairStyle, stairCustom: state.config.stairCustom, ...gateParams(state.config) }, state.config.gardenType);
+        const url = await generateImage(engine, apiKey, item.name, state.config.type, item.sub, true, { poolSecurityBarrier: state.config.poolSecurityBarrier, stairStyle: state.config.stairStyle, stairCustom: state.config.stairCustom, studioLayout: state.config.studioLayout, studioVelux: state.config.studioVelux, studioSurface: state.config.studioSurface, ...gateParams(state.config) }, state.config.gardenType);
         results.push({ id: `${item.name}-${Date.now()}`, piece: item.name + (item.sub ? ` (${item.sub})` : ''), url, prompt: 'Raw' });
       }
       updateState({ imagesVides: results, page: 'decoration', loading: false });
@@ -2488,7 +2527,7 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
     updateState({ loading: true });
     try {
       const finalResults = [];
-      const decoParams = { style: state.config.houseStyle || 'Moderne', furnitureStyle: state.config.furnitureStyle, wallColor: state.config.wallColor, desc: state.descriptionDecoration, salonOptions: state.config.salonOptions, chambresDetail: state.config.chambresDetail, poolSecurityBarrier: state.config.poolSecurityBarrier, stairStyle: state.config.stairStyle, stairCustom: state.config.stairCustom };
+      const decoParams = { style: state.config.houseStyle || 'Moderne', furnitureStyle: state.config.furnitureStyle, wallColor: state.config.wallColor, desc: state.descriptionDecoration, salonOptions: state.config.salonOptions, chambresDetail: state.config.chambresDetail, poolSecurityBarrier: state.config.poolSecurityBarrier, stairStyle: state.config.stairStyle, stairCustom: state.config.stairCustom, studioLayout: state.config.studioLayout, studioVelux: state.config.studioVelux, studioSurface: state.config.studioSurface };
       for (const empty of state.imagesVides) {
         updateState({ loadingMessage: `${engine === 'kie' ? '🍌' : '🔷'} Rendu final : ${empty.piece}...` });
         const sub = empty.piece.match(/\(([^)]+)\)/)?.[1];
@@ -3013,20 +3052,33 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
           React.createElement('button', { onClick: () => { updateState(p => ({ ...p, config: { ...p.config, type: 'appartement' } })); nextStep(); }, className: "p-16 rounded-[3rem] border-4 border-slate-200 bg-white hover:border-blue-500 transition-all text-left shadow-sm" }, React.createElement(Building2, { size: 64, className: "text-blue-500 mb-8" }), React.createElement('div', { className: "font-black text-4xl mb-4" }, "Appartement"), React.createElement('p', { className: "text-slate-500 text-xl" }, "T3 à T5 Duplex. Immeuble urbain.")),
           React.createElement('button', { onClick: () => { updateState(p => ({ ...p, config: { ...p.config, type: 'studio', appartementType: '' } })); nextStep(); }, className: "p-16 rounded-[3rem] border-4 border-slate-200 bg-white hover:border-blue-500 transition-all text-left shadow-sm" }, React.createElement(LayoutGrid, { size: 64, className: "text-blue-500 mb-8" }), React.createElement('div', { className: "font-black text-4xl mb-4" }, "Studio"), React.createElement('p', { className: "text-slate-500 text-xl" }, "Petit logement en pièce unique, ou avec une chambre."))
         ),
-        isStudio && step === 2 && React.createElement('div', { className: "space-y-12 text-center" },
-          React.createElement('h3', { className: "text-5xl font-black" }, "Type de Studio"),
-          React.createElement('div', { className: "grid grid-cols-1 md:grid-cols-3 gap-8" },
-            [
-              { id: 'S20', titre: 'Studio 20 m²', desc: "Pièce unique compacte : coin nuit, kitchenette, salle d'eau.", chambre: false },
-              { id: 'S34', titre: 'Studio 34 m²', desc: "Grande pièce unique : coin nuit, cuisine ouverte, salle d'eau.", chambre: false },
-              { id: 'S45', titre: 'Studio 45 m² + chambre', desc: "Salon-cuisine, chambre séparée, salle d'eau et WC.", chambre: true }
-            ].map(st => React.createElement('button', {
-              key: st.id,
-              onClick: () => { updateState(p => ({ ...p, config: { ...p.config, studioType: st.id, appartementType: '', nbChambres: st.chambre ? 1 : 0, chambresDetail: st.chambre ? ['Adulte'] : [], studioWcSeparate: st.chambre, bathroomTypes: ['Douche'], nbBathrooms: 1 } })); nextStep(); },
-              className: "p-12 rounded-[3rem] border-4 border-slate-200 bg-white hover:border-blue-500 transition-all text-left shadow-sm space-y-4"
-            }, React.createElement(Building2, { size: 48, className: "text-blue-500" }), React.createElement('div', { className: "font-black text-3xl" }, st.titre), React.createElement('p', { className: "text-slate-500 text-lg" }, st.desc)))
-          )
-        ),
+        isStudio && step === 2 && (() => {
+          const c = state.config, lay = c.studioLayout || 'unique';
+          const SURF = { unique: [20, 25, 30, 34, 40], chambre: [40, 45, 50, 55, 60], mezzanine: [20, 25, 30, 34, 40], alcove: [20, 25, 30, 34, 40] };
+          const DEF = { unique: 34, chambre: 45, mezzanine: 25, alcove: 25 };
+          const setCfg = o => updateState(p => ({ ...p, config: { ...p.config, ...o } }));
+          const setLay = l => setCfg({ studioLayout: l, studioSurface: SURF[l].includes(c.studioSurface) ? c.studioSurface : DEF[l], studioWcSeparate: l === 'chambre' });
+          const card = (active, onClick, title, sub, key) => React.createElement('button', { key, onClick, className: `p-6 rounded-3xl border-4 text-left transition-all cursor-pointer ${active ? 'border-blue-600 bg-blue-600 text-white shadow-xl' : 'border-slate-200 bg-white hover:border-blue-500'}` },
+            React.createElement('div', { className: "font-black text-xl" }, title), sub && React.createElement('div', { className: `text-sm mt-1 ${active ? 'text-white/80' : 'text-slate-500'}` }, sub));
+          const h4 = t => React.createElement('h4', { className: "text-2xl font-bold text-slate-600" }, t);
+          return React.createElement('div', { className: "space-y-12 text-center" },
+            React.createElement('h3', { className: "text-5xl font-black" }, "Ton Studio"),
+            React.createElement('div', { className: "space-y-5" }, h4("Organisation"),
+              React.createElement('div', { className: "grid grid-cols-1 md:grid-cols-2 gap-4 text-left" },
+                card(lay === 'unique', () => setLay('unique'), "Pièce unique", "Le lit et le coin canapé dans la même pièce.", 'u'),
+                card(lay === 'alcove', () => setLay('alcove'), "Alcôve", "Le lit dans une alcôve (niche) séparée du salon, dans la même pièce.", 'a'),
+                card(lay === 'chambre', () => setLay('chambre'), "Avec chambre séparée", "Salon-cuisine et chambre, salle d'eau et WC.", 'c'),
+                card(lay === 'mezzanine', () => setLay('mezzanine'), "Mezzanine", "Chambre à l'étage, sous un haut plafond, avec escalier.", 'm'))),
+            React.createElement('div', { className: "space-y-5" }, h4("Surface au sol"),
+              React.createElement('div', { className: "flex flex-wrap justify-center gap-3" },
+                SURF[lay].map(m => React.createElement('button', { key: m, onClick: () => setCfg({ studioSurface: m }), className: `px-8 py-5 rounded-2xl border-4 font-black text-xl cursor-pointer ${c.studioSurface === m ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white hover:border-blue-500'}` }, m + ' m²')))),
+            React.createElement('div', { className: "space-y-5" }, h4("Fenêtres et plafond"),
+              React.createElement('div', { className: "grid grid-cols-1 md:grid-cols-2 gap-4 text-left" },
+                card(!c.studioVelux, () => setCfg({ studioVelux: false }), "Fenêtres normales", "Ouvertures classiques dans les murs.", 'n'),
+                card(!!c.studioVelux, () => setCfg({ studioVelux: true }), "Velux (fenêtres de toit)", "Plafond en pente avec des Velux bien visibles dans la pièce.", 'v'))),
+            lay === 'mezzanine' && stairPicker(),
+            React.createElement('div', { className: "flex justify-center" }, React.createElement('button', { onClick: () => { setCfg({ studioType: lay === 'chambre' ? 'S45' : 'S34', appartementType: '', nbChambres: lay === 'chambre' ? 1 : 0, chambresDetail: lay === 'chambre' ? ['Adulte'] : [], studioWcSeparate: lay === 'chambre', bathroomTypes: ['Douche'], nbBathrooms: 1, ...(lay === 'mezzanine' ? { stairStyle: resolveStair(c.stairStyle) } : {}) }); nextStep(); }, className: "px-24 py-8 bg-slate-950 text-white rounded-full font-bold" }, "Continuer")));
+        })(),
         isStudio && step === 3 && React.createElement('div', { className: "space-y-12" },
           React.createElement('h3', { className: "text-5xl font-black text-center" }, "Salle d'Eau & WC"),
           React.createElement('div', { className: "flex justify-center gap-4 flex-wrap" },
@@ -3042,7 +3094,7 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
         isStudio && step === 4 && React.createElement('div', { className: "space-y-12" },
           React.createElement('h3', { className: "text-5xl font-black text-center" }, "Espaces en plus"),
           React.createElement('div', { className: "grid grid-cols-2 md:grid-cols-4 gap-6" },
-            [{ id: 'Entrée', label: 'Entrée' }, { id: 'Bureau', label: 'Coin bureau' }, { id: 'Dressing', label: 'Dressing' }, { id: 'Balcon', label: 'Balcon' }].map(room =>
+            [{ id: 'Entrée', label: 'Entrée' }, { id: 'Bureau', label: 'Coin bureau' }, { id: 'Balcon', label: 'Balcon' }].map(room =>
               React.createElement('button', { key: room.id, onClick: () => togglePiece(room.id), className: `p-8 rounded-3xl border-4 flex flex-col items-center gap-4 transition-all ${state.config.pieces.includes(room.id) ? 'border-blue-600 bg-blue-600 text-white shadow-lg' : 'border-slate-200 bg-white hover:border-slate-300'}` },
                 React.createElement(LayoutGrid, { size: 32 }),
                 React.createElement('span', { className: "font-black text-xs uppercase text-center" }, room.label),
