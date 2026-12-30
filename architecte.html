@@ -2751,7 +2751,7 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
       const url = await cropDataUrl(masterUrl, rr);
       const sl = { id: 'FREE_' + Date.now(), label: '✂️ Recadrage gratuit', rect: rr, url, free: true };
       if (state.page === 'mode-isole') {
-        updateState({ imagesFinales: [{ id: 'archi-master', piece: 'Master Image', url: masterUrl, prompt: 'Master', slices: [sl] }], page: 'resultat' });
+        updateState(prev => { const old = (prev.imagesFinales || []).find(i => i.id === 'archi-master'); return { ...prev, imagesFinales: [{ id: 'archi-master', piece: 'Master Image', url: masterUrl, prompt: 'Master', slices: [...(old ? (old.slices || []) : []), sl] }], page: 'resultat' }; });
       } else {
         updateState(prev => ({ ...prev, imagesFinales: prev.imagesFinales.map(img => img.id === imageId ? { ...img, slices: [...(img.slices || []), sl] } : img) }));
       }
@@ -2776,7 +2776,7 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
         newSlices.push({ ...slice, url });
       }
       if (state.page === 'mode-isole') {
-        updateState({ imagesFinales: [{ id: 'archi-master', piece: 'Master Image', url: masterUrl, prompt: 'Master', slices: newSlices }], page: 'resultat', loading: false });
+        updateState(prev => { const old = (prev.imagesFinales || []).find(i => i.id === 'archi-master'); const stamp = Date.now(); return { ...prev, imagesFinales: [{ id: 'archi-master', piece: 'Master Image', url: masterUrl, prompt: 'Master', slices: [...(old ? (old.slices || []) : []), ...newSlices.map((x, k) => old ? { ...x, id: x.id + '_' + stamp + '_' + k } : x)] }], page: 'resultat', loading: false }; });
       } else {
         updateState(prev => ({ ...prev, imagesFinales: prev.imagesFinales.map(img => img.id === imageId ? { ...img, slices: onlyManual ? [...(img.slices || []), ...newSlices] : [...(img.slices || []).filter(x => x.closeup || x.hidden), ...newSlices] } : img), loading: false }));
       }
@@ -2880,7 +2880,7 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
     state.page === 'accueil' && React.createElement(HomePage, {
       engine, hasKey, onNeedKey, projects, onStart: handleStart,
       onOptional: () => { newProject('unique'); updateState(p => ({ ...p, config: { ...p.config, modeOptionnel: true } })); updateState({ page: 'mode-optionnel' }); },
-      onIsole: () => { newProject('archisplit'); updateState({ page: 'mode-isole' }); },
+      onIsole: () => { if (!(state.imagesFinales || []).some(i => i.id === 'archi-master')) newProject('archisplit'); updateState({ page: 'mode-isole' }); },
       onTravaux: () => { newProject('travaux'); updateState({ page: 'mode-travaux' }); },
       onImport: () => { newProject('import'); updateState({ page: 'import' }); },
       onOpen: resumeProject, onDelete: deleteProject
