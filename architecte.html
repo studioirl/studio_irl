@@ -309,6 +309,8 @@ const VILLA_ROOMS_EXHAUSTIVE = [
 ];
 const APPART_ROOMS_CHECKLIST = [
   { id: 'Entrée', label: 'Entrée', mandatory: false },
+  { id: 'Hall immeuble', label: "Hall de l'immeuble", mandatory: false },
+  { id: 'Ascenseur immeuble', label: 'Ascenseur', mandatory: false },
   { id: 'Salon', label: 'Salon', mandatory: false },
   { id: 'Salle à manger', label: 'Salle à manger', mandatory: false },
   { id: 'Cuisine', label: 'Cuisine', mandatory: false },
@@ -386,6 +388,17 @@ const GLOBAL_PROMPT_RULES_RAW = GLOBAL_PROMPT_RULES.split('\n').filter(l => !/LI
 
 const REALTY_FRAMING = `PHOTO FRAMING (real-estate agent style): wide-angle interior photograph, rectilinear lens of about 16-20 mm equivalent (vertical lines perfectly straight, no fisheye curvature). The camera stands in a corner of the room at chest height (about 1.3 m) and looks diagonally across the room, so the whole room is understood at a glance: the walls, the floor and the ceiling are all visible, the main furniture is fully in the frame and nothing important is cut off. Bright, evenly exposed natural daylight, sharp and clean like a professional property listing photo.`;
 
+// Studio : petite surface totale -> cadrage moins grand-angle et échelle compacte (évite les pièces « énormes »)
+const isStudioRoom = (type, piece) => type === 'studio' && /^(Studio |Mezzanine)/.test((piece || '').split(' (')[0]);
+const framingFor = (type, piece) => isStudioRoom(type, piece) ? REALTY_FRAMING.replace('wide-angle interior photograph, rectilinear lens of about 16-20 mm equivalent', 'interior photograph, rectilinear lens of about 24 mm equivalent (NOT ultra-wide)') : REALTY_FRAMING;
+const studioCompactRules = (type, piece, P) => {
+  if (!isStudioRoom(type, piece)) return '';
+  const S = Number((P && P.studioSurface) || 34), area = S * 0.75, W = Math.sqrt(area / 1.35), L = W * 1.35;
+  const f = (x) => (Math.round(x * 2) / 2).toFixed(1).replace('.0', '');
+  const high = P && P.studioLayout === 'mezzanine';
+  return `COMPACT STUDIO SCALE (CRITICAL — this overrides any wish to show a big, airy space): the ENTIRE home is only about ${S} m² in total. The main room is a small room of about ${f(W)} m by ${f(L)} m: the opposite wall is only about ${f(W)} to ${f(L)} m from the camera. The camera stands close to a wall and the lens is NOT ultra-wide, so the room never looks stretched or bigger than it is. Furniture is compact and fills the room naturally (sofa, table and bed are within arm's reach, walking space about 0.8 m), the kitchen is a compact kitchenette along one wall, the floor area visible in the frame is small. ${high ? 'The ceiling is about 4 m high only in the double-height part; the floor area stays small.' : 'Ceiling height 2.5 m.'} It must feel like a cosy, real small apartment, NEVER like a large loft, hall or hotel suite.
+WINDOW VIEW (CRITICAL): this studio is inside an apartment BUILDING, on an upper floor${LOCATION_CTX ? ` in ${LOCATION_CTX}` : ''}. Through the windows we see an urban outside only: neighbouring buildings, rooftops, the street or the sky seen from above ground level${LOCATION_CTX ? `, as typical of ${LOCATION_CTX}` : ''}. NEVER individual detached houses, villas or private gardens seen from the ground.${P && P.studioVelux ? ' Roof windows show sky and roofs only.' : ''}`;
+};
 const SCALE_RULES = `
 REALISTIC SCALE (CRITICAL):
 - Real-life residential proportions: ceiling height 2.5 m, interior door 2.04 m high and 0.83 m wide, corridors 1 to 1.2 m wide.
@@ -733,13 +746,17 @@ const getPieceConstraintsBase = (piece, type, subType, isEmpty, gardenType, deco
     base.context = "Luxury vanity corner / coin coiffeuse";
   }
   if ((type === 'appartement' || type === 'studio') && piece.includes('Entrée immeuble')) {
-    base.mandatory.push("EXTERIOR STREET-LEVEL VIEW of modern residential apartment building entrance","LARGE GLASS DOOR","DIGITAL INTERCOM SYSTEM clearly visible","VISIBLE MAILBOX WALL through the glass door","Sidewalk and street pavement visible in foreground","NO interior furniture visible from outside");
+    base.mandatory.push("EXTERIOR STREET-LEVEL VIEW of modern residential apartment building entrance","LARGE GLASS DOOR","DIGITAL INTERCOM SYSTEM clearly visible","VISIBLE MAILBOX WALL through the glass door", bldgMailLine(),"Sidewalk and street pavement visible in foreground","NO interior furniture visible from outside");
+    if (BLDG_CTX.mode === 'libre' && BLDG_CTX.text) base.mandatory.push('Next to the entrance door or on the facade: a street-number plaque showing this postal address, written exactly: "' + BLDG_CTX.text + '"');
+    else if (BLDG_CTX.mode === 'vide') base.mandatory.push('Next to the entrance door or on the facade: a plain EMPTY address plaque, flat and facing the camera, with no letters and no digits on it');
+    else if (BLDG_CTX.mode === 'non') base.forbidden.push("NO address plaque, NO street number, NO street sign with text");
+    else base.mandatory.push("Next to the entrance door or on the facade: a street-number plaque with a fictional postal address" + (LOCATION_CTX ? ", in the local format and language of " + LOCATION_CTX : ""));
     base.forbidden.push("NO chairs, sofas, tables inside entrance area","NO people in shot","NO villa or house facade");
     base.context = "EXTERIOR STREET VIEW of modern French apartment building glass entrance door";
     return base;
   }
   if ((type === 'appartement' || type === 'studio') && piece.includes('Hall immeuble')) {
-    base.mandatory.push("INTERIOR ground floor entrance hall of apartment building","WALL OF MAILBOXES prominently displayed","ELEVATOR DOOR clearly visible","Clean polished floor","Minimal functional space");
+    base.mandatory.push("INTERIOR ground floor entrance hall of apartment building","WALL OF MAILBOXES prominently displayed", bldgMailLine(),"ELEVATOR DOOR clearly visible","Clean polished floor","Minimal functional space");
     base.forbidden.push("ABSOLUTELY NO sofas, armchairs, benches","NO reception desk","NO people");
     base.context = "FUNCTIONAL APARTMENT BUILDING ENTRANCE HALL";
     return base;
@@ -1014,6 +1031,9 @@ const mimeOf = (u) => ((/^data:([^;]+);/.exec(u || '') || [])[1]) || 'image/png'
 
 // Lieu de vie saisi par l'utilisatrice (ville / pays) : l'architecture et la déco s'adaptent à ce lieu.
 let LOCATION_CTX = '';
+let BLDG_CTX = { mode: 'ia', text: '' };
+let BLDG_MAIL = { mode: 'ia', text: '' };
+const bldgMailLine = () => BLDG_MAIL.mode === 'libre' && BLDG_MAIL.text ? 'On the mailboxes, the name labels read exactly these names, one per box: ' + BLDG_MAIL.text.split(/[,;\n]+/).map(x => x.trim()).filter(Boolean).join(' / ') : BLDG_MAIL.mode === 'vide' ? 'All mailbox name label slots are EMPTY and blank, no names and no text on them' : 'Mailbox name labels show short fictional surnames';
 const locationRules = () => LOCATION_CTX ? `LOCATION: this home is located in ${LOCATION_CTX}. Design everything as a real home typical of ${LOCATION_CTX}, NOT a generic European or French urban home: local architecture and building style, typical construction materials and finishes, roof, windows, doors and balcony/terrace types, interior layout habits, local furniture and decor, local vegetation, climate-appropriate openings and shading, the quality of natural light, and the view through the windows (surroundings, skyline or landscape of ${LOCATION_CTX}). Any signage, house number, street plaque or mailbox follows the local language and format.` : '';
 const buildPrompt = (piece, type, subType, isEmpty, decorationParams, gardenType) => {
   const constraints = getPieceConstraints(piece, type, subType, isEmpty, gardenType, decorationParams);
@@ -1042,8 +1062,9 @@ MANDATORY:
 ${mand.map(m => `- ${m}`).join('\n')}
 FORBIDDEN:
 ${forb.map(f => `- ${f}`).join('\n')}
-${REALTY_FRAMING}
+${framingFor(type, piece)}
 ${locationRules()}
+${studioCompactRules(type, piece, decorationParams)}
 No people.
 LIGHTING: every artificial light is OFF — no lit bulb, no glow, no warm light; natural daylight only.
 ${GLOBAL_PROMPT_RULES_RAW}
@@ -1054,11 +1075,12 @@ ${SCALE_RULES}`;
   const furnitureStyle = decorationParams.furnitureStyle || 'Contemporary';
   const wallColor = decorationParams.wallColor || 'Off-white';
 
-  return `Authentic real-life photograph of a real home, 4K, 16:9 landscape, shot on a full-frame camera with a wide-angle 16-20mm lens. NOT a CGI render, NOT a magazine or showroom image.
+  return `Authentic real-life photograph of a real home, 4K, 16:9 landscape, shot on a full-frame camera with a ${isStudioRoom(type, piece) ? '24mm' : 'wide-angle 16-20mm'} lens. NOT a CGI render, NOT a magazine or showroom image.
 SCENE: ${piece}${sizeStr}${subType ? ` (${subType})` : ''} in ${type === 'maison' ? 'villa R+1' : 'apartment'}.
 DESIGN STYLE: Architecture: ${style}, Furniture: ${furnitureStyle}, Wall color: ${wallColor}
-${REALTY_FRAMING}
+${framingFor(type, piece)}
 ${locationRules()}
+${studioCompactRules(type, piece, decorationParams)}
 ${decorationParams.desc ? `- Custom: ${decorationParams.desc}` : ''}
 ${buildItemsBlock(decorationParams.roomItems)}
 LIGHTING: NATURAL DAYLIGHT ONLY. Every chandelier/lustre, pendant, sconce, and lamp is present as UNLIT decorative hardware — dark bulbs, dark crystals, ZERO glow, ZERO halo, ZERO warm emission.
@@ -1179,7 +1201,7 @@ async function callVertexGenerate(apiKey, parts, model = 'gemini-3.1-flash-image
         if (err.message === 'image_absent') break;
         const msg = String(err.message || '').toLowerCase();
         const retryable = err.name === 'AbortError' || msg.includes('429') || msg.includes('503') || msg.includes('502') || msg.includes('overloaded');
-        if (retryable && attempt < waitTimes.length) { await sleep(waitTimes[attempt]); continue; }
+        if (retryable && attempt < waitTimes.length) { try { window.__studioStatus && window.__studioStatus(`🔷 Google AI est occupé ou ne répond pas — nouvelle tentative ${attempt + 2}/${waitTimes.length + 1} dans ${Math.round(waitTimes[attempt] / 1000)} s…`); } catch (e) {} await sleep(waitTimes[attempt]); continue; }
         if (!retryable) throw err;
       }
     }
@@ -1316,6 +1338,17 @@ DO NOT change the design of the room. DO NOT add or duplicate any object.`;
   const parts = refs.map(r => ({ inlineData: { data: r.includes(',') ? r.split(',')[1] : r, mimeType: mimeOf(r) } }));
   parts.push({ text: prompt });
   return await callVertexGenerate(apiKey, parts);
+};
+
+// Studio sans mezzanine : vue du coin nuit (lit), générée au rendu final à partir de la pièce principale déjà décorée.
+const studioNeedsSleepView = (cfg, piece) => cfg.type === 'studio' && (piece || '').split(' (')[0] === 'Studio Pièce principale' && (cfg.studioLayout || 'unique') !== 'mezzanine' && (cfg.studioLayout || 'unique') !== 'chambre';
+const generateSleepViewImage = async (engine, apiKey, roomUrl, layout) => {
+  const where = layout === 'alcove' ? 'the sleeping ALCOVE (the recessed niche in the wall where the bed is)' : 'the sleeping corner of the room where the bed is';
+  const prompt = `Architectural interior photography, photorealistic, 4K, like a real photograph of a lived-in home and not a CGI render. IMAGE 1 is the finished studio apartment main room. Create a NEW photo of this SAME room, taken from another viewpoint so that ${where} is clearly the main subject: the double bed with its bedding, pillows and bedside tables, seen as it really is in this room, with a little of the living area around it.
+Keep the SAME room and the SAME small, compact scale: same walls, floor, colours, materials, window and furniture style as in image 1. The bed exists exactly once, at the place where it is in image 1 if it is visible there; otherwise place it in ${layout === 'alcove' ? 'the alcove' : 'the sleeping corner'} of the room. Every light fixture is OFF (dark, no glow). Natural daylight only. No people.
+DO NOT change the design of the room. DO NOT add or duplicate any object.`;
+  if (engine === 'kie') return await callKieGenerate(apiKey, prompt, [roomUrl]);
+  return await callVertexGenerate(apiKey, [{ inlineData: { data: roomUrl.includes(',') ? roomUrl.split(',')[1] : roomUrl, mimeType: mimeOf(roomUrl) } }, { text: prompt }]);
 };
 
 const HIDDEN_ANGLES = [
@@ -1897,17 +1930,29 @@ const HomePage = ({ engine, hasKey, onNeedKey, projects, onStart, onOptional, on
     e(SiteFooter));
 };
 
+// Clé API : enregistrée en permanence (localStorage + copie IndexedDB + stockage persistant demandé au navigateur)
+const CRED_KEY = 'studio_architecte_cred';
+const CRED_MAP_KEY = 'studio_architecte_keys';
+const credLoadMap = () => { try { return JSON.parse(localStorage.getItem(CRED_MAP_KEY) || '{}') || {}; } catch (e) { return {}; } };
+const credIdb = (mode, val) => new Promise(res => { try { const r = indexedDB.open('studio_architecte_cred_db', 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onerror = () => res(null); r.onsuccess = () => { try { const tx = r.result.transaction('k', mode === 'set' ? 'readwrite' : 'readonly'); const st = tx.objectStore('k'); if (mode === 'set') { st.put(val, 'cred'); tx.oncomplete = () => res(true); } else { const g = st.get('cred'); g.onsuccess = () => res(g.result || null); g.onerror = () => res(null); } tx.onerror = () => res(null); } catch (e) { res(null); } }; } catch (e) { res(null); } });
+const credSave = (key, engine) => {
+  try { const mp = credLoadMap(); mp[engine] = key; localStorage.setItem(CRED_MAP_KEY, JSON.stringify(mp)); localStorage.setItem(CRED_KEY, JSON.stringify({ key, engine })); } catch (e) {}
+  credIdb('set', { cur: { key, engine }, map: (() => { const m = credLoadMap(); m[engine] = key; return m; })() });
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+};
+const credForget = () => { try { localStorage.removeItem(CRED_KEY); localStorage.removeItem(CRED_MAP_KEY); } catch (e) {} credIdb('set', null); };
+
 const ApiKeyGate = ({ onKeyValidated, compact, onClose, onForget, hasSaved, initialEngine }) => {
   const [selectedEngine, setSelectedEngine] = React.useState(initialEngine || 'google');
   const [keyInput, setKeyInput] = React.useState('');
   const [showKey, setShowKey] = React.useState(false);
   const [testing, setTesting] = React.useState(false);
   const [error, setError] = React.useState('');
-  const [remember, setRemember] = React.useState(true);
+  const remember = true;
 
   const handleSelectEngine = (engine) => {
     setSelectedEngine(engine);
-    setKeyInput('');
+    setKeyInput(credLoadMap()[engine] || '');
     setError('');
   };
 
@@ -1967,9 +2012,7 @@ const ApiKeyGate = ({ onKeyValidated, compact, onClose, onForget, hasSaved, init
           className: "w-full py-5 bg-blue-600 text-white rounded-2xl font-black text-xl hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-3"
         }, testing ? React.createElement('span', null, "Vérification...") : React.createElement(React.Fragment, null, React.createElement(Key, { size: 22 }), compact ? "Enregistrer ma clé" : "Accéder au Studio"))
       ),
-      React.createElement('label', { className: "flex items-center justify-center gap-3 text-slate-400 text-sm cursor-pointer" },
-        React.createElement('input', { type: 'checkbox', checked: remember, onChange: e => setRemember(e.target.checked), className: "w-4 h-4" }),
-        "Se souvenir de ma clé sur cet appareil (stockée uniquement dans ce navigateur)"),
+      React.createElement('div', { className: "text-center text-slate-400 text-sm" }, "🔒 Ta clé est enregistrée en permanence sur cet appareil (uniquement dans ce navigateur). Tu ne la ressaisis plus."),
       compact && hasSaved && React.createElement('button', { onClick: onForget, className: "w-full py-3 rounded-2xl bg-white/10 text-white/80 font-bold cursor-pointer hover:bg-white/20" }, "Oublier ma clé sur cet appareil")
     )
   );
@@ -1982,7 +2025,7 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
   const [state, setState] = useState({
     page: 'accueil',
     config: {
-      type: '', appartementType: '', location: '', studioType: '', studioLayout: 'unique', studioSurface: 34, studioVelux: false, studioWcSeparate: false, pieces: [], options: [],
+      type: '', appartementType: '', location: '', bldgAddr: 'ia', bldgAddrText: '', bldgMail: 'ia', bldgMailText: '', studioType: '', studioLayout: 'unique', studioSurface: 34, studioVelux: false, studioWcSeparate: false, pieces: [], options: [],
       nbChambres: 1, chambresDetail: ['Adulte'],
       jacuzziType: 'Aucun', poolType: 'Aucune', poolSecurityBarrier: false,
       nbBathrooms: 1, bathroomTypes: ['Douche'], nbToilets: 1,
@@ -2364,10 +2407,28 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
   const totalSteps = isStudio ? 4 : (isVilla ? 8 : (isT5 ? 7 : 5));
 
   LOCATION_CTX = (state.config.location || '').trim();
+  BLDG_CTX = { mode: state.config.bldgAddr || 'ia', text: (state.config.bldgAddrText || '').trim() };
+  BLDG_MAIL = { mode: state.config.bldgMail || 'ia', text: (state.config.bldgMailText || '').trim() };
+  window.__studioStatus = (m) => updateState({ loadingMessage: m });
   const locationField = () => React.createElement('div', { className: "max-w-3xl mx-auto space-y-3 text-center" },
     React.createElement('label', { className: "text-2xl font-bold text-slate-600 block" }, "📍 Où vit-on ? (facultatif)"),
     React.createElement('input', { type: 'text', value: state.config.location || '', onChange: ev => updateState(p => ({ ...p, config: { ...p.config, location: ev.target.value } })), placeholder: "ex : Bali, Indonésie · New York, États-Unis · Marrakech, Maroc", className: "w-full p-5 rounded-2xl border-4 border-slate-200 bg-white text-xl text-center font-bold outline-none focus:border-blue-500" }),
     React.createElement('p', { className: "text-slate-500 text-base" }, "L'architecture, les matériaux, la déco, la végétation et la lumière s'adaptent à ce lieu. Laisse vide pour un logement classique."));
+  const bldgAddressField = () => {
+    const c = state.config; const set = o => updateState(p => ({ ...p, config: { ...p.config, ...o } })); const cur = c.bldgAddr || 'ia';
+    const chip = (id, title, sub) => React.createElement('button', { key: id, onClick: () => set({ bldgAddr: id }), className: `p-5 rounded-2xl border-4 text-left transition-all ${cur === id ? 'border-blue-600 bg-blue-600 text-white shadow-lg' : 'border-slate-200 bg-white hover:border-slate-300'}` }, React.createElement('div', { className: 'font-black text-lg' }, title), sub && React.createElement('div', { className: 'text-sm opacity-80' }, sub));
+    return React.createElement('div', { className: 'max-w-3xl mx-auto space-y-3' },
+      React.createElement('div', { className: 'text-2xl font-bold text-slate-600 text-center' }, "🏢 Adresse de l'immeuble (sur la façade)"),
+      React.createElement('div', { className: 'grid grid-cols-1 md:grid-cols-2 gap-3' },
+        chip('ia', "🎲 L'IA invente une adresse", 'Numéro et rue fictifs, différents à chaque fois'),
+        chip('libre', "✍️ J'écris l'adresse", 'Celle de mon choix'),
+        chip('vide', '✍️ Plaque vide', "J'écris l'adresse moi-même après (gratuit, texte net)"),
+        chip('non', "Pas d'adresse", '')),
+      React.createElement('div', { className: 'text-2xl font-bold text-slate-600 text-center pt-4' }, "📬 Noms sur les boîtes aux lettres (dans le hall)"),
+      React.createElement('div', { className: 'grid grid-cols-1 md:grid-cols-3 gap-3' }, [['ia', "🎲 L'IA invente les noms", 'Noms fictifs'], ['libre', "✍️ J'écris les noms", 'Ceux de mon choix'], ['vide', '✍️ Étiquettes vides', "J'écris les noms moi-même après"]].map(([id, t, sub]) => React.createElement('button', { key: id, onClick: () => set({ bldgMail: id }), className: `p-5 rounded-2xl border-4 text-left transition-all ${(c.bldgMail || 'ia') === id ? 'border-blue-600 bg-blue-600 text-white shadow-lg' : 'border-slate-200 bg-white hover:border-slate-300'}` }, React.createElement('div', { className: 'font-black text-lg' }, t), React.createElement('div', { className: 'text-sm opacity-80' }, sub)))),
+      c.bldgMail === 'libre' && React.createElement('input', { value: c.bldgMailText || '', onChange: ev => set({ bldgMailText: ev.target.value }), placeholder: 'ex : MARTIN, DUPONT, LEROY (séparés par des virgules)', className: 'w-full p-4 rounded-2xl border-2 border-slate-200 bg-white text-lg' }),
+      cur === 'libre' && React.createElement('input', { value: c.bldgAddrText || '', onChange: ev => set({ bldgAddrText: ev.target.value }), placeholder: 'ex : 12 rue des Lilas', className: 'w-full p-4 rounded-2xl border-2 border-slate-200 bg-white text-lg' }));
+  };
   const stairPicker = (studio) => {
     const cur = state.config.stairStyle;
     const list = stairPool(studio);
@@ -2481,8 +2542,8 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
       } else if (state.config.type === 'studio') {
         const st = state.config.studioType;
         plan.push({ name: 'Entrée immeuble (extérieur)' });
-        plan.push({ name: 'Hall immeuble (intérieur)' });
-        plan.push({ name: 'Ascenseur immeuble' });
+        if (state.config.pieces.includes('Hall immeuble')) plan.push({ name: 'Hall immeuble (intérieur)' });
+        if (state.config.pieces.includes('Ascenseur immeuble')) plan.push({ name: 'Ascenseur immeuble' });
         if (state.config.pieces.includes('Entrée')) plan.push({ name: 'Entrée' });
         const lay = state.config.studioLayout || 'unique', surfTxt = (state.config.studioSurface || 34) + ' m²';
         if (lay === 'chambre') {
@@ -2500,13 +2561,13 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
         if (state.config.pieces.includes('Balcon')) plan.push({ name: 'Balcon', sub: 'Studio' });
       } else {
         plan.push({ name: 'Entrée immeuble (extérieur)' });
-        plan.push({ name: 'Hall immeuble (intérieur)' });
-        plan.push({ name: 'Ascenseur immeuble' });
+        if (state.config.pieces.includes('Hall immeuble')) plan.push({ name: 'Hall immeuble (intérieur)' });
+        if (state.config.pieces.includes('Ascenseur immeuble')) plan.push({ name: 'Ascenseur immeuble' });
         if (state.config.appartementType === 'T5') {
           plan.push({ name: 'Escalier Duplex', sub: state.config.stairType });
           if (state.config.jacuzziType === 'Intérieur') plan.push({ name: 'Jacuzzi', sub: 'Intérieur' });
         }
-        state.config.pieces.forEach(p => { if (['Dressing','Vanity','Balcon','Terrasse fermée','Salle de jeu','Salle de sport','Portes'].includes(p)) return; plan.push({ name: p }); });
+        state.config.pieces.forEach(p => { if (['Dressing','Vanity','Balcon','Terrasse fermée','Salle de jeu','Salle de sport','Portes','Hall immeuble','Ascenseur immeuble'].includes(p)) return; plan.push({ name: p }); });
         state.config.chambresDetail.forEach((t, i) => plan.push({ name: `Chambre ${i+1}`, sub: t }));
         state.config.bathroomTypes.forEach((t, i) => plan.push({ name: `Salle d'eau ${i+1}`, sub: t }));
         for (let i = 0; i < state.config.nbToilets; i++) plan.push({ name: `WC ${i+1}` });
@@ -2558,6 +2619,13 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
             const cu = await generateCloseupImage(engine, apiKey, empty.piece, it, url);
             slices.push({ id: `cu-${it.key}`, label: `Gros plan : ${it.fr}`, url: cu, closeup: true });
           } catch (e) { console.warn('Gros plan échoué', it.fr, e?.message); }
+        }
+        if (studioNeedsSleepView(state.config, empty.piece)) {
+          updateState({ loadingMessage: `${engine === 'kie' ? '🍌' : '🔷'} Coin nuit du studio...` });
+          try {
+            const sv = await generateSleepViewImage(engine, apiKey, url, state.config.studioLayout);
+            slices.push({ id: 'sleep-view', label: '🛏️ Coin nuit', url: sv, hidden: true });
+          } catch (e) { console.warn('Coin nuit échoué', e?.message); }
         }
         finalResults.push({ id: `f-${empty.id}`, piece: empty.piece, url, prompt: 'Final', referencePhoto: empty.referencePhoto, ...(slices.length ? { slices } : {}) });
       }
@@ -3066,6 +3134,7 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
       React.createElement('main', { className: "max-w-5xl mx-auto p-12 space-y-16" },
         error && React.createElement('div', { className: "p-8 bg-red-50 text-red-700 rounded-3xl flex items-center gap-6 border border-red-100" }, React.createElement(AlertCircle, { size: 32 }), React.createElement('p', { className: "font-bold" }, error)),
         (step === 1 || step === 2) && locationField(),
+        step === 2 && (state.config.type === 'studio' || state.config.type === 'appartement') && bldgAddressField(),
         step === 1 && React.createElement('div', { className: "grid grid-cols-1 md:grid-cols-3 gap-8" },
           React.createElement('button', { onClick: () => { updateState(p => ({ ...p, config: { ...p.config, type: 'maison' } })); nextStep(); }, className: "p-8 md:p-5 lg:p-10 rounded-[2rem] min-w-0 overflow-hidden break-words border-4 border-slate-200 bg-white hover:border-blue-500 transition-all text-left shadow-sm" }, React.createElement(Home, { size: 48, className: "text-blue-500 mb-5" }), React.createElement('div', { className: "font-black text-2xl md:text-xl lg:text-3xl mb-3 break-words" }, "Villa R+1"), React.createElement('p', { className: "text-slate-500 text-lg" }, "Jardin, Garage, Piscine possible.")),
           React.createElement('button', { onClick: () => { updateState(p => ({ ...p, config: { ...p.config, type: 'appartement' } })); nextStep(); }, className: "p-8 md:p-5 lg:p-10 rounded-[2rem] min-w-0 overflow-hidden break-words border-4 border-slate-200 bg-white hover:border-blue-500 transition-all text-left shadow-sm" }, React.createElement(Building2, { size: 48, className: "text-blue-500 mb-5" }), React.createElement('div', { className: "font-black text-2xl md:text-xl lg:text-3xl mb-3 break-words" }, "Appartement"), React.createElement('p', { className: "text-slate-500 text-lg" }, "T2 à T5 Duplex. Immeuble urbain.")),
@@ -3112,7 +3181,7 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
         isStudio && step === 4 && React.createElement('div', { className: "space-y-12" },
           React.createElement('h3', { className: "text-5xl font-black text-center" }, "Espaces en plus"),
           React.createElement('div', { className: "grid grid-cols-2 md:grid-cols-4 gap-6" },
-            [{ id: 'Entrée', label: 'Entrée' }, { id: 'Bureau', label: 'Coin bureau' }, { id: 'Balcon', label: 'Balcon' }].map(room =>
+            [{ id: 'Entrée', label: 'Entrée' }, { id: 'Hall immeuble', label: "Hall de l'immeuble" }, { id: 'Ascenseur immeuble', label: 'Ascenseur' }, { id: 'Bureau', label: 'Coin bureau' }, { id: 'Balcon', label: 'Balcon' }].map(room =>
               React.createElement('button', { key: room.id, onClick: () => togglePiece(room.id), className: `p-8 rounded-3xl border-4 flex flex-col items-center gap-4 transition-all ${state.config.pieces.includes(room.id) ? 'border-blue-600 bg-blue-600 text-white shadow-lg' : 'border-slate-200 bg-white hover:border-slate-300'}` },
                 React.createElement(LayoutGrid, { size: 32 }),
                 React.createElement('span', { className: "font-black text-xs uppercase text-center" }, room.label),
@@ -3327,7 +3396,7 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
             React.createElement('div', { className: "flex flex-wrap gap-2" }, WALL_COLORS.map(c => React.createElement('button', { key: c, onClick: () => updateState(p => ({ ...p, config: { ...p.config, wallColor: c } })), className: `px-4 py-2 rounded-full border text-xs font-bold transition-all ${state.config.wallColor===c ? 'bg-blue-600 border-blue-600 text-white' : 'bg-slate-800 border-white/10 text-slate-300'}` }, c)))
           ),
           React.createElement('textarea', { value: state.descriptionDecoration, onChange: e => updateState({ descriptionDecoration: e.target.value }), placeholder: "Description globale...", className: "w-full p-8 bg-slate-800 border border-white/10 rounded-3xl h-32 text-white outline-none focus:border-blue-500 transition-all" }),
-          React.createElement('p', { className: "text-center text-slate-300 font-bold" }, (() => { const tot = state.imagesVides.length + totalCloseups; return `${state.imagesVides.length} image(s) de pièces${totalCloseups ? ` + ${totalCloseups} gros plan(s)` : ''} = ${tot} image(s)${engine === 'kie' ? ` (≈ ${tot * 18} crédits, ${(tot * 0.09).toFixed(2)} $)` : ''}`; })()),
+          React.createElement('p', { className: "text-center text-slate-300 font-bold" }, (() => { const nSleep = state.imagesVides.filter(i => studioNeedsSleepView(state.config, i.piece)).length; const tot = state.imagesVides.length + totalCloseups + nSleep; return `${state.imagesVides.length} image(s) de pièces${totalCloseups ? ` + ${totalCloseups} gros plan(s)` : ''}${nSleep ? ' + 1 coin nuit' : ''} = ${tot} image(s)${engine === 'kie' ? ` (≈ ${tot * 18} crédits, ${(tot * 0.09).toFixed(2)} $)` : ''}`; })()),
           React.createElement('button', { onClick: runFinalRender, className: "w-full py-12 bg-blue-600 rounded-full font-black text-3xl hover:bg-blue-500 shadow-2xl flex items-center justify-center gap-6 transition-transform hover:scale-105" }, "Lancer le Rendu Final ", React.createElement(Sparkles, {}))
         )
       )
@@ -3483,20 +3552,27 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
           React.createElement('h2', { className: "text-6xl font-serif font-bold italic mb-10" }, "Projet Finalisé."),
           React.createElement('button', {
             onClick: async () => {
-              // ZIP avec Blob — fix Safari mémoire
-              const zip = new JSZip();
-              state.imagesFinales.forEach(img => {
-                zip.file(`${img.piece.replace(/\s+/g,'_')}_MASTER.png`, img.url.split(',')[1], { base64: true });
-                img.slices?.forEach(s => zip.file(`${img.piece.replace(/\s+/g,'_')}_SLICE_${s.id}.png`, s.url.split(',')[1], { base64: true }));
-              });
-              if (vue3d) zip.file('VUE_3D_MAISON.png', vue3d.split(',')[1], { base64: true });
-              links.forEach((l, i) => { if (!l.url) return; const A = state.imagesFinales.find(x => x.id === l.from)?.piece || 'A', B = state.imagesFinales.find(x => x.id === l.to)?.piece || 'B'; zip.file(`PORTE_${i+1}_${(A + '_vers_' + B).replace(/[^\w]+/g,'_')}.png`, l.url.split(',')[1], { base64: true }); });
-              stairViews.forEach((v, i) => zip.file(`VUE_ESCALIER_${i+1}.png`, v.url.split(',')[1], { base64: true }));
-              const blob = await zip.generateAsync({ type: 'blob' });
-              const blobUrl = URL.createObjectURL(blob);
-              const a = document.createElement('a'); a.href = blobUrl; a.download = "Projet_Architecte_Full.zip";
-              document.body.appendChild(a); a.click(); document.body.removeChild(a);
-              setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
+              // ZIP avec Blob — robuste : ignore les images illisibles, affiche une erreur au lieu de ne rien faire
+              updateState({ loading: true, loadingMessage: '📦 Préparation du ZIP...' });
+              try {
+                const b64 = (u) => (typeof u === 'string' && u.includes(',')) ? u.split(',')[1] : null;
+                const zip = new JSZip();
+                const add = (name, u) => { const d = b64(u); if (d) zip.file(name, d, { base64: true }); };
+                state.imagesFinales.forEach(img => {
+                  add(`${img.piece.replace(/\s+/g,'_')}_MASTER.png`, img.url);
+                  img.slices?.forEach(s => add(`${img.piece.replace(/\s+/g,'_')}_SLICE_${s.id}.png`, s.url));
+                });
+                if (vue3d) add('VUE_3D_MAISON.png', vue3d);
+                links.forEach((l, i) => { if (!l.url) return; const A = state.imagesFinales.find(x => x.id === l.from)?.piece || 'A', B = state.imagesFinales.find(x => x.id === l.to)?.piece || 'B'; add(`PORTE_${i+1}_${(A + '_vers_' + B).replace(/[^\w]+/g,'_')}.png`, l.url); });
+                stairViews.forEach((v, i) => add(`VUE_ESCALIER_${i+1}.png`, v && v.url));
+                const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
+                const blobUrl = URL.createObjectURL(blob);
+                const a = document.createElement('a'); a.href = blobUrl; a.download = "Projet_Architecte_Full.zip";
+                document.body.appendChild(a); a.click(); document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+              } catch (e) {
+                setError('Export impossible : ' + (e?.message || e) + ' — utilise le bouton ⬇️ sur chaque image.');
+              } finally { updateState({ loading: false }); }
             },
             className: "px-32 py-10 bg-blue-600 rounded-full font-black text-4xl hover:scale-105 transition-all flex items-center gap-8 mx-auto shadow-2xl"
           }, "Télécharger le Pack Complet ZIP ", React.createElement(Download, { size: 40 }))
@@ -3507,23 +3583,23 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
 };
 
 // ROOT
-const CRED_KEY = 'studio_architecte_cred';
 const Root = () => {
   const [credentials, setCredentials] = React.useState(() => {
     try { const c = JSON.parse(localStorage.getItem(CRED_KEY) || 'null'); if (c?.key && (c?.engine === 'kie' || c?.engine === 'google')) return c; } catch (e) {}
     return null;
   });
+  React.useEffect(() => { try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {} if (credentials) { credSave(credentials.key, credentials.engine); return; } credIdb('get').then(v => { if (v && v.cur && v.cur.key && (v.cur.engine === 'kie' || v.cur.engine === 'google')) { try { localStorage.setItem(CRED_KEY, JSON.stringify(v.cur)); localStorage.setItem(CRED_MAP_KEY, JSON.stringify(v.map || {})); } catch (e) {} setCredentials(v.cur); } }); }, []);
   const [entered, setEntered] = React.useState(false);
   const [keyOpen, setKeyOpen] = React.useState(false);
   const pendingRef = React.useRef(null);
   const handleValidated = (key, engine, remember) => {
-    try { if (remember) localStorage.setItem(CRED_KEY, JSON.stringify({ key, engine })); else localStorage.removeItem(CRED_KEY); } catch (e) {}
+    credSave(key, engine);
     setCredentials({ key, engine });
     setKeyOpen(false);
     const f = pendingRef.current; pendingRef.current = null;
     if (f) setTimeout(f, 60);
   };
-  const handleLogout = () => { try { localStorage.removeItem(CRED_KEY); } catch (e) {} setCredentials(null); setKeyOpen(false); };
+  const handleLogout = () => { credForget(); setCredentials(null); setKeyOpen(false); };
   const needKey = (fn) => { pendingRef.current = fn || null; setKeyOpen(true); };
   if (!entered) return React.createElement(LandingPage, { onEnter: () => setEntered(true) });
   return React.createElement(React.Fragment, null,
