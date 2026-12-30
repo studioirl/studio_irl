@@ -1362,13 +1362,20 @@ DO NOT change the design of the room. DO NOT add or duplicate any object.`;
 };
 
 const HIDDEN_ANGLES = [
-  { id: 'top', fr: '🏠 Vue 3D du dessus', dir: 'TOP' }
+  { id: 'top', fr: '🏠 Vue 3D du dessus', dir: 'TOP' },
+  { id: 'left', fr: '⬅️ Côté gauche', dir: 'the camera stays at the same spot and turns about 90 degrees to the LEFT: we discover the wall and the space on the left side of the room, which were outside the frame of image 1' },
+  { id: 'right', fr: '➡️ Côté droit', dir: 'the camera stays at the same spot and turns about 90 degrees to the RIGHT: we discover the wall and the space on the right side of the room, which were outside the frame of image 1' },
+  { id: 'back', fr: '🔄 Derrière la caméra', dir: 'the camera stays at the same spot and turns 180 degrees: we see the wall and the space BEHIND the place where the camera stood in image 1, the opposite side of the room' },
+  { id: 'diagL', fr: '↖️ Diagonale gauche', dir: 'the camera stays at the same spot and turns about 45 degrees to the LEFT: we see the left corner of the room between the view of image 1 and the left wall' },
+  { id: 'diagR', fr: '↗️ Diagonale droite', dir: 'the camera stays at the same spot and turns about 45 degrees to the RIGHT: we see the right corner of the room between the view of image 1 and the right wall' },
+  { id: 'up', fr: '⬆️ Plafond', dir: 'the camera stays at the same spot and tilts upward: we see the ceiling and the upper part of the walls of this room, with its real ceiling finish, any beams, roof windows or light fixtures (switched off)' },
+  { id: 'down', fr: '⬇️ Sol', dir: 'the camera stays at the same spot and tilts downward: we see the floor and the lower part of the walls, with the real floor material and any rug or furniture legs of this room' }
 ];
 const generateHiddenAngle = async (engine, apiKey, roomPiece, angle, roomUrl, entryUrl) => {
   const studio = /^(Studio|Mezzanine)/.test(roomPiece || '');
   const topPrompt = `Architectural 3D visualization, photorealistic, 4K. IMAGE 1 is the finished room "${roomPiece}".
 Create a BIRD'S-EYE 3D VIEW of this SAME room, as in an interior-design 3D floor-plan render: the camera is high above the room, looking straight down, with the ceiling and roof removed and the walls cut at a low height so that the whole room can be seen at once, with its floor, its walls and its furniture, as in a cutaway dollhouse view.
-FIDELITY: same floor material, wall colours, furniture, kitchen, bed, sofa, table, windows and doors as image 1, with the same style and materials, and the layout of image 1 respected (what is on the left stays on the left, what is near the camera of image 1 is at the bottom of this view). Parts of the room that image 1 does not show are completed logically and realistically (door, window, heating, storage), in the same style.
+FIDELITY (most important): reproduce EVERY element visible in image 1 exactly, with the same shape, size, position and materials: the kitchen, the TV or wall unit and the screen, the sofa, the tables, the bed, the windows, the doors, the radiators, and the STAIRCASE with the same shape, the same direction and the same number of steps (do not change a straight staircase into a turning one). The layout of image 1 is respected (what is on the left stays on the left, what is near the camera of image 1 is at the bottom of this view). For the parts that image 1 does not show, add ONLY bare walls, floor, doors, windows and a wall-mounted radiator, in the same style. Do NOT add any room, toilet, bathroom, wardrobe, closet or piece of furniture that is not in image 1.
 SCALE: real-life proportions of the room as in image 1${studio ? ', a compact studio flat, do not make the room bigger' : ''}; furniture at its real size; every wall visible as a thin cut wall seen from above. No distortion, no fisheye. No people, no text, no labels.`;
   const prompt = angle.id === 'top' ? topPrompt : `Architectural interior photography, photorealistic, 4K, like a real photograph of a lived-in home and not a CGI render. IMAGE 1 is the finished room "${roomPiece}" seen from its original camera.${entryUrl ? ' IMAGE 2 is the entrance of this same flat (front door area).' : ''}
 Create a NEW photo of this SAME room from a hidden viewpoint: ${angle.dir}.
@@ -1893,7 +1900,7 @@ const HomePage = ({ engine, hasKey, onNeedKey, projects, onStart, onOptional, on
     { n: '02', big: true, slot: 'piece', title: 'Pièce unique', desc: "Crée une seule pièce, à ton idée : un salon, une chambre, une cuisine ou un dressing.", cta: 'Créer une pièce', go: onOptional },
     { n: '03', slot: 'archisplit', title: 'ArchiSplit', desc: "Découpe une image en plans, angles et gros plans, sans refaire toute la pièce.", cta: 'Ouvrir ArchiSplit', go: onIsole },
     { n: '04', slot: 'travaux', title: 'Mode Travaux', desc: "Mets en scène un chantier en cours, puis le résultat une fois terminé.", cta: 'Lancer les travaux', go: onTravaux },
-    { n: '05', slot: 'plans', title: 'Importer mes pièces', desc: "Tu as déjà tes pièces ? Importe-les sans rien recréer : génère leur vue 3D du dessus, relie-les par des portes et explore ta maison.", cta: 'Importer', go: onImport }
+    { n: '05', slot: 'plans', title: 'Importer mes pièces', desc: "Tu as déjà tes pièces ? Importe-les sans rien recréer : génère leurs angles cachés ou leur vue 3D du dessus, relie-les par des portes et explore ta maison.", cta: 'Importer', go: onImport }
   ];
   return e('div', { className: 'ah-root' },
     e('div', { className: 'ah-nav' },
@@ -2237,10 +2244,10 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
     try {
       for (const aid of ids) {
         const a = HIDDEN_ANGLES.find(x => x.id === aid);
-        updateState({ loadingMessage: 'Vue 3D du dessus...' });
+        updateState({ loadingMessage: (a.id === 'top' ? 'Vue 3D du dessus' : 'Angle caché : ' + a.fr.replace(/^\S+\s/, '')) + '...' });
         const entry = (a.id === 'back' && state.config.type === 'studio' && /^Studio Pièce principale/.test(img.piece || '')) ? state.imagesFinales.find(x => /^Entrée/.test(x.piece || '') && !/immeuble/i.test(x.piece)) : null;
         const url = await generateHiddenAngle(engine, apiKey, img.piece, a, img.url, entry ? entry.url : null);
-        const sl = { id: 'hid-' + aid, label: '🏠 Vue 3D du dessus', url, hidden: true };
+        const sl = { id: 'hid-' + aid, label: a.id === 'top' ? '🏠 Vue 3D du dessus' : '🔄 Angle caché : ' + a.fr.replace(/^\S+\s/, ''), url, hidden: true };
         updateState(prev => ({ ...prev, imagesFinales: prev.imagesFinales.map(x => x.id === img.id ? { ...x, slices: [...(x.slices || []).filter(y => y.id !== sl.id), sl] } : x) }));
       }
       setHiddenSel(prev => ({ ...prev, [img.id]: [] }));
@@ -2885,7 +2892,7 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
         engineBadge
       ),
       React.createElement('main', { className: "max-w-5xl mx-auto p-12 space-y-10" },
-        React.createElement('p', { className: "text-slate-600 text-lg text-center" }, "Tu as déjà tes pièces ? Importe-les (une ou plusieurs), sans rien recréer. Ensuite, sur chaque pièce, tu peux générer sa vue 3D du dessus, des gros plans, les portes et la vue 3D de la maison."),
+        React.createElement('p', { className: "text-slate-600 text-lg text-center" }, "Tu as déjà tes pièces ? Importe-les (une ou plusieurs), sans rien recréer. Ensuite, sur chaque pièce, tu peux générer ses angles cachés, sa vue 3D du dessus, des gros plans, les portes et la vue 3D de la maison."),
         React.createElement('div', { className: "flex gap-4 justify-center" },
           [['maison', 'Villa'], ['appartement', 'Appartement']].map(([v, l]) => React.createElement('button', { key: v, onClick: () => setImportType(v), className: `px-8 py-4 rounded-2xl border-4 font-black ${importType === v ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white'}` }, l))),
         React.createElement('label', { className: "block p-12 border-4 border-dashed border-slate-300 rounded-3xl text-center font-black text-xl text-slate-600 cursor-pointer hover:border-blue-500 bg-white" },
@@ -3460,9 +3467,12 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
                 () => updateState(pr => ({ ...pr, imagesFinales: pr.imagesFinales.map(x => x.id === img.id ? { ...x, url: x.prev, prev: x.url } : x) })),
                 /Entrée immeuble|Hall immeuble|Extérieur Villa|Exterieur Villa|Boîte|Boite/i.test(img.piece || '')),
               React.createElement('div', { className: "mx-4 p-6 md:p-8 rounded-[2rem] bg-white/5 border border-white/10 space-y-4" },
-                React.createElement('div', { className: "font-black text-lg" }, "🏠 Vue 3D du dessus de cette pièce"),
-                React.createElement('p', { className: "text-sm text-slate-400" }, "La pièce vue d'en haut, sans plafond, comme un plan 3D : on voit tout d'un coup, les meubles, les portes et les fenêtres. Rien n'est généré tant que tu ne lances pas : 1 génération en 4K."),
-                React.createElement('button', { onClick: () => runHidden(img, ['top']), className: "px-6 py-4 rounded-2xl font-black text-sm cursor-pointer", style: { background: '#B4572F', color: '#fff' } }, 'Générer la vue 3D du dessus (1 génération)')),
+                React.createElement('div', { className: "font-black text-lg" }, "🔄 Angles cachés et vue 3D du dessus"),
+                React.createElement('p', { className: "text-sm text-slate-400" }, "Découvre ce qui est hors champ, ou vois la pièce d'en haut. Rien n'est généré tant que tu ne lances pas : chaque case cochée = 1 génération en 4K."),
+                React.createElement('div', { className: "flex flex-wrap gap-3" },
+                  HIDDEN_ANGLES.map(a => { const on = (hiddenSel[img.id] || []).includes(a.id); return React.createElement('button', { key: a.id, onClick: () => toggleHidden(img.id, a.id), className: "px-5 py-3 rounded-2xl font-black text-sm cursor-pointer transition-all", style: on ? { background: '#B4572F', color: '#fff', border: '2px solid #B4572F' } : { background: 'transparent', color: 'inherit', border: '2px solid rgba(150,150,150,.5)' } }, (on ? '✓ ' : '') + a.fr); })),
+                React.createElement('button', { onClick: () => { const all = HIDDEN_ANGLES.filter(a => a.id !== 'top').map(a => a.id); setHiddenSel(prev => ({ ...prev, [img.id]: all.every(x => (prev[img.id] || []).includes(x)) ? [] : all })); }, className: "px-5 py-3 rounded-2xl font-black text-sm cursor-pointer", style: { background: 'transparent', color: 'inherit', border: '2px dashed rgba(150,150,150,.6)' } }, '🌐 Tour complet à 360° (tous les angles, sans la vue du dessus)'),
+                React.createElement('button', { onClick: () => runHidden(img), disabled: !(hiddenSel[img.id] || []).length, className: "px-6 py-4 rounded-2xl font-black text-sm cursor-pointer", style: (hiddenSel[img.id] || []).length ? { background: '#B4572F', color: '#fff' } : { background: 'rgba(150,150,150,.3)', color: 'rgba(120,120,120,1)', cursor: 'not-allowed' } }, (hiddenSel[img.id] || []).length ? 'Générer ' + (hiddenSel[img.id] || []).length + ' vue' + ((hiddenSel[img.id] || []).length > 1 ? 's' : '') + ' (' + (hiddenSel[img.id] || []).length + ' génération' + ((hiddenSel[img.id] || []).length > 1 ? 's' : '') + ')' : 'Choisis au moins une vue')),
               img.promptFull && React.createElement('details', { className: "px-4" },
                 React.createElement('summary', { className: "cursor-pointer text-xs font-black uppercase tracking-widest text-slate-500 hover:text-blue-400" }, "Voir la consigne utilisée pour cette image"),
                 React.createElement('pre', { className: "mt-4 p-6 bg-black/40 rounded-2xl text-[11px] text-slate-400 whitespace-pre-wrap font-mono leading-relaxed max-h-96 overflow-y-auto" }, img.promptFull)
@@ -3474,6 +3484,7 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
                     React.createElement('div', { key: slice.id, className: "space-y-4 group/slice" },
                       React.createElement('div', { className: "relative aspect-video rounded-3xl overflow-hidden border border-white/10 shadow-xl bg-slate-800" },
                         React.createElement('img', { src: slice.url, className: "w-full h-full object-cover group-hover/slice:scale-110 transition-transform duration-700", alt: slice.label }),
+                        React.createElement('button', { onClick: () => { if (!window.confirm('Supprimer cette image de ton projet ? (Télécharge-la d\'abord si tu veux la garder.)')) return; updateState(prev => ({ ...prev, imagesFinales: prev.imagesFinales.map(x => x.id === img.id ? { ...x, slices: (x.slices || []).filter(y => y.id !== slice.id) } : x) })); }, title: "Supprimer cette image", "aria-label": "Supprimer cette image", className: "absolute top-3 right-3 z-10 w-10 h-10 rounded-full bg-black/70 text-white text-xl font-black flex items-center justify-center hover:bg-red-600 cursor-pointer" }, "✕"),
                         React.createElement('div', { className: "absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover/slice:opacity-100 transition-opacity flex items-end p-6" },
                           React.createElement('button', { onClick: () => downloadBlob(slice.url, `${img.piece}_${slice.id}.png`), className: "p-4 bg-white text-slate-950 rounded-xl font-bold flex items-center gap-2" }, React.createElement(Download, { size: 18 }), " Télécharger")
                         )
