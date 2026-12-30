@@ -367,6 +367,7 @@ MANDATORY TECHNICAL RULES:
 - APARTMENT MODE: NO POOLS, NO GARDENS, NO GARAGES.
 - T2/T3/T4 APARTMENTS: PLAIN-PIED ONLY.
 - JACUZZI MUST BE PERFECTLY ROUND AND FILLED WITH BUBBLING WATER — only in dedicated Jacuzzi room.
+- HEATING: every inhabited indoor room (living areas, bedrooms, kitchen, entrance, office) has one slim modern radiator FIXED ON THE WALL (flat panel radiator), clearly visible; in bathrooms and shower rooms a wall-mounted heated towel rail. NO radiator and NO heating element in toilets (WC). Never a radiator standing on the floor. None in garage, exterior, pool or technical rooms.
 
 STRICT ROOM ISOLATION RULES:
 - GENERATE ONLY THE ROOM SPECIFIED. Do NOT mix rooms.
@@ -384,7 +385,7 @@ WATER POINTS STRICT RULES:
 `;
 
 // Version chantier : sans les lignes qui exigent des finitions (contradictoires avec le béton brut)
-const GLOBAL_PROMPT_RULES_RAW = GLOBAL_PROMPT_RULES.split('\n').filter(l => !/LIGHT SWITCHES|CEILINGS MUST BE|ALL SURFACES|NO RUGS/.test(l)).join('\n');
+const GLOBAL_PROMPT_RULES_RAW = GLOBAL_PROMPT_RULES.split('\n').filter(l => !/LIGHT SWITCHES|CEILINGS MUST BE|ALL SURFACES|NO RUGS|HEATING:/.test(l)).join('\n');
 
 const REALTY_FRAMING = `PHOTO FRAMING (real-estate agent style): wide-angle interior photograph, rectilinear lens of about 16-20 mm equivalent (vertical lines perfectly straight, no fisheye curvature). The camera stands in a corner of the room at chest height (about 1.3 m) and looks diagonally across the room, so the whole room is understood at a glance: the walls, the floor and the ceiling are all visible, the main furniture is fully in the frame and nothing important is cut off. Bright, evenly exposed natural daylight, sharp and clean like a professional property listing photo.`;
 
@@ -458,7 +459,7 @@ const ROOM_SIZES = {
   'Suite Parentale': { maison: '20m²', appartement: '16m²' },
   'Salle de bain': { maison: '8m²', appartement: '5m²' },
   "Salle d'eau": { maison: '8m²', appartement: '6m²' },
-  'WC': { maison: '2m²', appartement: '2m²' },
+  'WC': { maison: '1.6m² (0.9 m × 1.8 m, very compact: toilet and small hand basin only, no table)', appartement: '1.3m² (0.9 m × 1.45 m, very compact: toilet and small hand basin only, no table)' },
   'Terrasse fermée': { maison: '20m²', appartement: '10m²' },
   'Balcon': { maison: '10m²', appartement: '5m²' },
   'Bureau': { maison: '12m²', appartement: '9m²' },
@@ -468,8 +469,17 @@ const ROOM_SIZES = {
   'Buanderie': { maison: '6m²', appartement: '4m²' },
 };
 
+const STUDIO_SIZES = [
+  [/^Entrée/, '2.5m² (1.1 m wide × 2.3 m long, a short narrow entrance, not a room)'],
+  [/^Salle d'eau/, '3.5m² (1.6 m × 2.2 m, compact: shower, small vanity, no bathtub)'],
+  [/^WC/, '1.2m² (0.9 m × 1.35 m, very compact: only the toilet and a small hand basin, NO table, NO furniture, a person can barely turn around)'],
+  [/^Balcon/, '4m² (1.2 m deep × 3.3 m long)'],
+  [/^Bureau/, '2m² (a small desk nook, not a room)']
+];
 const getRoomSize = (piece, type) => {
   if (piece.startsWith('Porte')) return null;
+  if (/immeuble/i.test(piece)) return null;
+  if (type === 'studio') { const h = STUDIO_SIZES.find(([re]) => re.test(piece)); return h ? h[1] : null; }
   for (const [key, sizes] of Object.entries(ROOM_SIZES)) {
     if (piece.includes(key)) return sizes[type] || null;
   }
@@ -571,11 +581,11 @@ const studioExtras = (piece, type, P, raw) => {
     const sd = stairDesc(P) || 'light wooden steps with a thin black steel railing';
     if (n === 'Studio Pièce principale') {
       mand.push(raw ? "High ceiling (about 4 m) with a raw concrete MEZZANINE slab (sleeping loft) clearly visible above part of the room, overlooking the space, reached by an open staircase opening" : `High ceiling (about 4 m). A MEZZANINE (sleeping loft) is clearly visible above part of the room, with a glass or fine metal railing overlooking the living space. An open staircase leads up to it and is clearly visible: ${sd}`);
-      forb.push("NO bed on the ground floor");
+      forb.push("NO bed on the ground floor", "NO sofa, armchair, table or any furniture placed under or at the foot of the staircase: the foot of the stairs stays clear");
     }
     if (n === 'Mezzanine') {
       mand.push(raw ? "View from inside the mezzanine loft: raw concrete slab floor, open edge toward the room below with a bare concrete parapet, the top of the staircase opening visible" : `View from the mezzanine sleeping loft: double bed, bedside tables, the glass or metal railing along the open edge, the top of the open staircase (${sd}) and the living space visible below`);
-      forb.push("NO bathroom elements", "NO kitchen");
+      forb.push("NO bathroom elements", "NO kitchen", "NO sofa or table at the top or foot of the staircase");
     }
   }
   if (P.studioLayout === 'alcove' && n === 'Studio Pièce principale') {
@@ -1352,22 +1362,24 @@ DO NOT change the design of the room. DO NOT add or duplicate any object.`;
 };
 
 const HIDDEN_ANGLES = [
-  { id: 'left', fr: '⬅️ Côté gauche', dir: 'the camera stays at the same spot and turns about 90 degrees to the LEFT: we discover the wall and the space on the left side of the room, which were outside the frame of image 1' },
-  { id: 'right', fr: '➡️ Côté droit', dir: 'the camera stays at the same spot and turns about 90 degrees to the RIGHT: we discover the wall and the space on the right side of the room, which were outside the frame of image 1' },
-  { id: 'back', fr: '🔄 Derrière la caméra', dir: 'the camera stays at the same spot and turns 180 degrees: we see the wall and the space BEHIND the place where the camera stood in image 1, the opposite side of the room' },
-  { id: 'diagL', fr: '↖️ Diagonale gauche', dir: 'the camera stays at the same spot and turns about 45 degrees to the LEFT: we see the left corner of the room between the view of image 1 and the left wall' },
-  { id: 'diagR', fr: '↗️ Diagonale droite', dir: 'the camera stays at the same spot and turns about 45 degrees to the RIGHT: we see the right corner of the room between the view of image 1 and the right wall' },
-  { id: 'corner', fr: '🔀 Coin opposé', dir: 'the camera is placed in the corner of the room opposite to the one used in image 1 and looks diagonally across the room, showing the whole room from another angle' },
-  { id: 'ceiling', fr: '⬆️ Plafond', dir: 'the camera stays at the same spot and tilts upward: we see the ceiling and the upper part of the walls, with the real ceiling design and light fixtures of this room' },
-  { id: 'floor', fr: '⬇️ Sol', dir: 'the camera stays at the same spot and tilts downward: we see the floor and the lower part of the walls, with the real floor material and any rug or furniture legs of this room' }
+  { id: 'top', fr: '🏠 Vue 3D du dessus', dir: 'TOP' }
 ];
-const generateHiddenAngle = async (engine, apiKey, roomPiece, angle, roomUrl) => {
-  const prompt = `Architectural interior photography, photorealistic, 4K, like a real photograph of a lived-in home and not a CGI render. IMAGE 1 is the finished room "${roomPiece}" seen from its original camera.
+const generateHiddenAngle = async (engine, apiKey, roomPiece, angle, roomUrl, entryUrl) => {
+  const studio = /^(Studio|Mezzanine)/.test(roomPiece || '');
+  const topPrompt = `Architectural 3D visualization, photorealistic, 4K. IMAGE 1 is the finished room "${roomPiece}".
+Create a BIRD'S-EYE 3D VIEW of this SAME room, as in an interior-design 3D floor-plan render: the camera is high above the room, looking straight down, with the ceiling and roof removed and the walls cut at a low height so that the whole room can be seen at once, with its floor, its walls and its furniture, as in a cutaway dollhouse view.
+FIDELITY: same floor material, wall colours, furniture, kitchen, bed, sofa, table, windows and doors as image 1, with the same style and materials, and the layout of image 1 respected (what is on the left stays on the left, what is near the camera of image 1 is at the bottom of this view). Parts of the room that image 1 does not show are completed logically and realistically (door, window, heating, storage), in the same style.
+SCALE: real-life proportions of the room as in image 1${studio ? ', a compact studio flat, do not make the room bigger' : ''}; furniture at its real size; every wall visible as a thin cut wall seen from above. No distortion, no fisheye. No people, no text, no labels.`;
+  const prompt = angle.id === 'top' ? topPrompt : `Architectural interior photography, photorealistic, 4K, like a real photograph of a lived-in home and not a CGI render. IMAGE 1 is the finished room "${roomPiece}" seen from its original camera.${entryUrl ? ' IMAGE 2 is the entrance of this same flat (front door area).' : ''}
 Create a NEW photo of this SAME room from a hidden viewpoint: ${angle.dir}.
-STRICT FIDELITY: same room, same walls, floor, ceiling, colours, materials, style and daylight as image 1. Anything already visible in image 1 (furniture, windows, doors, decoration) keeps exactly the same design and position if it appears in this new view; do not duplicate or change it. The newly visible part must look like a natural continuation of the same room: plain coherent walls, credible doors and windows, finished surfaces.
+LOGIC OF THE HIDDEN PART (most important). Reason first, then draw. Step 1: work out where the camera stands in image 1 and which walls and zones are visible. Step 2: work out what a real room of this type needs and normally contains that is NOT visible in image 1: the way in (the door and what lies beyond it, the space you come from), a window if none is visible, the heating, appliances or fixtures, storage, a bin, a coat area. Step 3: place exactly those missing elements on the hidden side, arranged the way they would logically be in a real home and consistent with the room as seen in image 1. It is about real-life logic, not about looking nicer or less nice. Show only the small part of the room that is missing: do NOT enlarge the room, do NOT invent a new big space, an empty corridor, an empty hall or an empty area.${studio ? ' In a studio flat the wall behind the camera is the short ENTRANCE ZONE of the flat, only 1 to 2 m deep: the front door, a small coat/shoe storage, a wall-mounted radiator and a built-in cupboard, in the same style as image 1.' : ''}${entryUrl ? ' This entrance zone must match IMAGE 2 (same door, same floor, same walls and style).' : ''}
+STRICT FIDELITY: same room, same walls, floor, ceiling, colours, materials, style and daylight as image 1. Anything already visible in image 1 (furniture, windows, doors, decoration) keeps exactly the same design and position if it appears in this new view; do not duplicate or change it. The newly visible wall is a DIFFERENT wall from the walls already seen in image 1: do not copy the windows, doors, skylights, wardrobes or cabinets of image 1 onto it. Furniture of image 1 that is close to the camera may be seen from its other side. The result is a finished, lived-in, lightly furnished part of the same home, never an empty or bare room.${studio ? ' Keep exactly the same compact room size and ceiling height as image 1; any window shows only neighbouring buildings, rooftops, street or sky.' : ''}
 Every light fixture is OFF (dark, no glow), even if it is lit in image 1. Natural daylight only. No people, no text.`;
-  if (engine === 'kie') return await callKieGenerate(apiKey, prompt, [roomUrl]);
-  const parts = [{ inlineData: { data: roomUrl.includes(',') ? roomUrl.split(',')[1] : roomUrl, mimeType: mimeOf(roomUrl) } }, { text: prompt }];
+  if (engine === 'kie') return await callKieGenerate(apiKey, prompt, entryUrl ? [roomUrl, entryUrl] : [roomUrl]);
+  const d = u => u.includes(',') ? u.split(',')[1] : u;
+  const parts = [{ inlineData: { data: d(roomUrl), mimeType: mimeOf(roomUrl) } }];
+  if (entryUrl) parts.push({ inlineData: { data: d(entryUrl), mimeType: mimeOf(entryUrl) } });
+  parts.push({ text: prompt });
   return await callVertexGenerate(apiKey, parts);
 };
 
@@ -1881,7 +1893,7 @@ const HomePage = ({ engine, hasKey, onNeedKey, projects, onStart, onOptional, on
     { n: '02', big: true, slot: 'piece', title: 'Pièce unique', desc: "Crée une seule pièce, à ton idée : un salon, une chambre, une cuisine ou un dressing.", cta: 'Créer une pièce', go: onOptional },
     { n: '03', slot: 'archisplit', title: 'ArchiSplit', desc: "Découpe une image en plans, angles et gros plans, sans refaire toute la pièce.", cta: 'Ouvrir ArchiSplit', go: onIsole },
     { n: '04', slot: 'travaux', title: 'Mode Travaux', desc: "Mets en scène un chantier en cours, puis le résultat une fois terminé.", cta: 'Lancer les travaux', go: onTravaux },
-    { n: '05', slot: 'plans', title: 'Importer mes pièces', desc: "Tu as déjà tes pièces ? Importe-les sans rien recréer : génère leurs angles cachés, relie-les par des portes et explore ta maison.", cta: 'Importer', go: onImport }
+    { n: '05', slot: 'plans', title: 'Importer mes pièces', desc: "Tu as déjà tes pièces ? Importe-les sans rien recréer : génère leur vue 3D du dessus, relie-les par des portes et explore ta maison.", cta: 'Importer', go: onImport }
   ];
   return e('div', { className: 'ah-root' },
     e('div', { className: 'ah-nav' },
@@ -2126,7 +2138,7 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
     catch (err) { setEditErr({ k, m: 'Erreur : ' + (err?.message || 'modification impossible') }); }
     setEditBusy('');
   };
-  const editBox = (k, url, apply, hasPrev, undo) => {
+  const editBox = (k, url, apply, hasPrev, undo, canText) => {
     const e = edits[k] || {};
     if (e.open === 'text') {
       const T = { text: '', x: 50, y: 50, size: 3, rot: 0, color: '#1a1a1a', font: 'sans', bold: false, ...(e.t || {}) };
@@ -2153,8 +2165,8 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
           React.createElement('button', { onClick: () => setEd(k, { open: false }), className: "px-6 py-4 bg-white/10 rounded-2xl font-black hover:bg-white/20 cursor-pointer" }, "Fermer")));
     }
     if (!e.open) return React.createElement('div', { className: "flex flex-wrap gap-3 px-4" },
-      React.createElement('button', { onClick: () => setEd(k, { open: true }), className: "px-6 py-3 bg-amber-500/20 text-amber-300 rounded-2xl font-black hover:bg-amber-500/30 cursor-pointer" }, "✏️ Modifier cette image"),
-      React.createElement('button', { onClick: () => setEd(k, { open: 'text' }), className: "px-6 py-3 bg-emerald-500/20 text-emerald-300 rounded-2xl font-black hover:bg-emerald-500/30 cursor-pointer" }, "✍️ Écrire un texte (gratuit)"),
+      React.createElement('button', { onClick: () => { setTravauxSitePhoto(url); newProject('travaux'); updateState({ page: 'mode-travaux' }); window.scrollTo && window.scrollTo(0, 0); }, className: "px-6 py-3 bg-amber-500/20 text-amber-300 rounded-2xl font-black hover:bg-amber-500/30 cursor-pointer" }, "✏️ Modifier cette image (Mode Travaux)"),
+      canText && React.createElement('button', { onClick: () => setEd(k, { open: 'text' }), className: "px-6 py-3 bg-emerald-500/20 text-emerald-300 rounded-2xl font-black hover:bg-emerald-500/30 cursor-pointer" }, "✍️ Écrire un texte (gratuit)"),
       hasPrev && React.createElement('button', { onClick: undo, className: "px-6 py-3 bg-white/10 rounded-2xl font-black hover:bg-white/20 cursor-pointer" }, "↩ Version précédente"));
     return React.createElement('div', { className: "space-y-4 p-6 bg-black/30 rounded-3xl border border-amber-500/30 mx-4" },
       React.createElement('div', { className: "font-black" }, "✏️ Qu'est-ce que tu veux changer ?"),
@@ -2219,15 +2231,16 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
   const [selectedSlices, setSelectedSlices] = useState([]);
   const [hiddenSel, setHiddenSel] = useState({});
   const toggleHidden = (imgId, aid) => setHiddenSel(prev => { const cur = prev[imgId] || []; return { ...prev, [imgId]: cur.includes(aid) ? cur.filter(x => x !== aid) : [...cur, aid] }; });
-  const runHidden = async (img) => {
-    const ids = hiddenSel[img.id] || []; if (!ids.length) return;
+  const runHidden = async (img, forced) => {
+    const ids = forced || hiddenSel[img.id] || []; if (!ids.length) return;
     updateState({ loading: true });
     try {
       for (const aid of ids) {
         const a = HIDDEN_ANGLES.find(x => x.id === aid);
-        updateState({ loadingMessage: 'Angle caché : ' + a.fr.replace(/^\S+\s/, '') + '...' });
-        const url = await generateHiddenAngle(engine, apiKey, img.piece, a, img.url);
-        const sl = { id: 'hid-' + aid, label: '🔄 Angle caché : ' + a.fr.replace(/^\S+\s/, ''), url, hidden: true };
+        updateState({ loadingMessage: 'Vue 3D du dessus...' });
+        const entry = (a.id === 'back' && state.config.type === 'studio' && /^Studio Pièce principale/.test(img.piece || '')) ? state.imagesFinales.find(x => /^Entrée/.test(x.piece || '') && !/immeuble/i.test(x.piece)) : null;
+        const url = await generateHiddenAngle(engine, apiKey, img.piece, a, img.url, entry ? entry.url : null);
+        const sl = { id: 'hid-' + aid, label: '🏠 Vue 3D du dessus', url, hidden: true };
         updateState(prev => ({ ...prev, imagesFinales: prev.imagesFinales.map(x => x.id === img.id ? { ...x, slices: [...(x.slices || []).filter(y => y.id !== sl.id), sl] } : x) }));
       }
       setHiddenSel(prev => ({ ...prev, [img.id]: [] }));
@@ -2872,7 +2885,7 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
         engineBadge
       ),
       React.createElement('main', { className: "max-w-5xl mx-auto p-12 space-y-10" },
-        React.createElement('p', { className: "text-slate-600 text-lg text-center" }, "Tu as déjà tes pièces ? Importe-les (une ou plusieurs), sans rien recréer. Ensuite, sur chaque pièce, tu peux générer ses angles cachés (tour à 360°), des gros plans, les portes et la vue 3D."),
+        React.createElement('p', { className: "text-slate-600 text-lg text-center" }, "Tu as déjà tes pièces ? Importe-les (une ou plusieurs), sans rien recréer. Ensuite, sur chaque pièce, tu peux générer sa vue 3D du dessus, des gros plans, les portes et la vue 3D de la maison."),
         React.createElement('div', { className: "flex gap-4 justify-center" },
           [['maison', 'Villa'], ['appartement', 'Appartement']].map(([v, l]) => React.createElement('button', { key: v, onClick: () => setImportType(v), className: `px-8 py-4 rounded-2xl border-4 font-black ${importType === v ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white'}` }, l))),
         React.createElement('label', { className: "block p-12 border-4 border-dashed border-slate-300 rounded-3xl text-center font-black text-xl text-slate-600 cursor-pointer hover:border-blue-500 bg-white" },
@@ -3444,14 +3457,12 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
               editBox('room:' + img.id, img.url,
                 nu => updateState(pr => ({ ...pr, imagesFinales: pr.imagesFinales.map(x => x.id === img.id ? { ...x, prev: x.url, url: nu } : x) })),
                 !!img.prev,
-                () => updateState(pr => ({ ...pr, imagesFinales: pr.imagesFinales.map(x => x.id === img.id ? { ...x, url: x.prev, prev: x.url } : x) }))),
+                () => updateState(pr => ({ ...pr, imagesFinales: pr.imagesFinales.map(x => x.id === img.id ? { ...x, url: x.prev, prev: x.url } : x) })),
+                /Entrée immeuble|Hall immeuble|Extérieur Villa|Exterieur Villa|Boîte|Boite/i.test(img.piece || '')),
               React.createElement('div', { className: "mx-4 p-6 md:p-8 rounded-[2rem] bg-white/5 border border-white/10 space-y-4" },
-                React.createElement('div', { className: "font-black text-lg" }, "🔄 Angles cachés de cette pièce"),
-                React.createElement('p', { className: "text-sm text-slate-400" }, "Découvre ce qui est hors champ. Rien n'est généré tant que tu ne lances pas : chaque angle coché = 1 génération en 4K."),
-                React.createElement('div', { className: "flex flex-wrap gap-3" },
-                  HIDDEN_ANGLES.map(a => { const on = (hiddenSel[img.id] || []).includes(a.id); return React.createElement('button', { key: a.id, onClick: () => toggleHidden(img.id, a.id), className: "px-5 py-3 rounded-2xl font-black text-sm cursor-pointer transition-all", style: on ? { background: '#B4572F', color: '#fff', border: '2px solid #B4572F' } : { background: 'transparent', color: 'inherit', border: '2px solid rgba(150,150,150,.5)' } }, (on ? '✓ ' : '') + a.fr); })),
-                React.createElement('button', { onClick: () => setHiddenSel(prev => ({ ...prev, [img.id]: (prev[img.id] || []).length === HIDDEN_ANGLES.length ? [] : HIDDEN_ANGLES.map(a => a.id) })), className: "px-5 py-3 rounded-2xl font-black text-sm cursor-pointer", style: { background: 'transparent', color: 'inherit', border: '2px dashed rgba(150,150,150,.6)' } }, (hiddenSel[img.id] || []).length === HIDDEN_ANGLES.length ? 'Tout décocher' : '🌐 Tour complet à 360° (tout cocher)'),
-                React.createElement('button', { onClick: () => runHidden(img), disabled: !(hiddenSel[img.id] || []).length, className: "px-6 py-4 rounded-2xl font-black text-sm cursor-pointer", style: (hiddenSel[img.id] || []).length ? { background: '#B4572F', color: '#fff' } : { background: 'rgba(150,150,150,.3)', color: 'rgba(120,120,120,1)', cursor: 'not-allowed' } }, (hiddenSel[img.id] || []).length ? 'Générer ' + (hiddenSel[img.id] || []).length + ' angle' + ((hiddenSel[img.id] || []).length > 1 ? 's' : '') + ' caché' + ((hiddenSel[img.id] || []).length > 1 ? 's' : '') + ' (' + (hiddenSel[img.id] || []).length + ' génération' + ((hiddenSel[img.id] || []).length > 1 ? 's' : '') + ')' : 'Choisis au moins un angle')),
+                React.createElement('div', { className: "font-black text-lg" }, "🏠 Vue 3D du dessus de cette pièce"),
+                React.createElement('p', { className: "text-sm text-slate-400" }, "La pièce vue d'en haut, sans plafond, comme un plan 3D : on voit tout d'un coup, les meubles, les portes et les fenêtres. Rien n'est généré tant que tu ne lances pas : 1 génération en 4K."),
+                React.createElement('button', { onClick: () => runHidden(img, ['top']), className: "px-6 py-4 rounded-2xl font-black text-sm cursor-pointer", style: { background: '#B4572F', color: '#fff' } }, 'Générer la vue 3D du dessus (1 génération)')),
               img.promptFull && React.createElement('details', { className: "px-4" },
                 React.createElement('summary', { className: "cursor-pointer text-xs font-black uppercase tracking-widest text-slate-500 hover:text-blue-400" }, "Voir la consigne utilisée pour cette image"),
                 React.createElement('pre', { className: "mt-4 p-6 bg-black/40 rounded-2xl text-[11px] text-slate-400 whitespace-pre-wrap font-mono leading-relaxed max-h-96 overflow-y-auto" }, img.promptFull)
@@ -3469,7 +3480,7 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
                       ),
                       React.createElement('div', { className: "px-4" },
                         React.createElement('div', { className: "font-black text-blue-400 text-xs uppercase tracking-widest" }, slice.label),
-                        React.createElement('div', { className: "text-slate-500 text-[10px] mt-1 font-bold uppercase" }, (slice.closeup ? 'Gros plan' : slice.hidden ? 'Angle caché' : slice.rect ? 'Zone recadrée' : `Angle: ${slice.camera_fov}° | Position: ${slice.camera_position}`))
+                        React.createElement('div', { className: "text-slate-500 text-[10px] mt-1 font-bold uppercase" }, (slice.closeup ? 'Gros plan' : slice.hidden ? (slice.id === 'hid-top' ? 'Vue 3D du dessus' : 'Angle caché') : slice.rect ? 'Zone recadrée' : `Angle: ${slice.camera_fov}° | Position: ${slice.camera_position}`))
                       )
                     )
                   )
