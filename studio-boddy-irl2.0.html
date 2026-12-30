@@ -1135,6 +1135,7 @@ function physDefault(){
     birthmarks:{ on:false, zones:['jambes'], color:'café au lait', size:'moyenne' },
     dimples:{ cheeks:false, chin:false, lumbar:false },
     scars:[],
+    piercings:[],
     pigment:{ on:false, zones:['visage'], intensity:'modérée' },
     tattoos:{ on:false, text:'', ref:null, zone:'' }
   };
@@ -1150,14 +1151,16 @@ const PH = {
   moSize:['très petit (≈1 mm)','petit (≈2 mm)','moyen (≈4 mm)','grand (≈6 mm)'], moShape:['rond','ovale','irrégulier'],
   moColor:['brun clair','brun','brun foncé','noir','rosé'], moInt:['discrète','visible','très marquée'], moRelief:['plat','légèrement en relief','nettement en relief'],
   bmZones:['visage','cou','épaules','dos','bras','ventre','jambes'], bmColor:['café au lait','brun','rosé','rouge vineux','bleuté'], bmSize:['petite','moyenne','grande'],
+  pcLoc:['lobe de l\'oreille gauche','lobe de l\'oreille droite','hélix gauche','hélix droite','tragus gauche','tragus droit','arcade sourcilière gauche','arcade sourcilière droite','narine gauche','narine droite','cloison du nez','lèvre supérieure','lèvre inférieure','commissure des lèvres gauche','commissure des lèvres droite','langue','menton','nombril','mamelon gauche','mamelon droit'],
+  pcType:['anneau','clou','barre','créole','anneau captif (bille)'], pcMetal:['or jaune','or blanc','argent','acier chirurgical','titane','noir'],
   scLoc:['ventre','genou','bras','avant-bras','jambe','dos','poitrine','épaule','visage','cou'],
   scLook:['fine et claire','large et bien visible','en relief','décolorée','chirurgicale rectiligne','de brûlure'], scLen:['courte','moyenne','longue'],
   pgZones:['visage','décolleté','épaules','bras','mains','jambes'], pgInt:['légère','modérée','marquée']
 };
-const MAX_MOLES=12, MAX_SCARS=6;
+const MAX_MOLES=12, MAX_SCARS=6, MAX_PIERCINGS=12;
 function physCount(p){
   const h=(p||params).phys; if(!h) return 0;
-  return (h.freckles.on?1:0)+(h.vitiligo.on?1:0)+h.moles.length+(h.birthmarks.on?1:0)+((h.dimples.cheeks||h.dimples.chin||h.dimples.lumbar)?1:0)+h.scars.length+(h.pigment.on?1:0);
+  return (h.freckles.on?1:0)+(h.vitiligo.on?1:0)+h.moles.length+h.piercings.length+(h.birthmarks.on?1:0)+((h.dimples.cheeks||h.dimples.chin||h.dimples.lumbar)?1:0)+h.scars.length+(h.pigment.on?1:0);
 }
 function phChips(path, opts, cur, label){
   return `<span class="ph-lab">${label}</span><div class="ph-row">`+opts.map(o=>`<button type="button" class="tr-chip${cur===o?' on':''}" data-ph="${path}" data-v="${escH(o)}">${escH(o)}</button>`).join('')+`</div>`;
@@ -1171,7 +1174,7 @@ function phSel(path, opts, cur, label, full){
 function phBlock(key, title, on, body){
   return `<div class="ph-card"><div class="ph-head${on?' open':''}"><span class="ph-title">${title}</span><button type="button" class="ph-sw${on?' on':''}" data-phon="${key}">${on?'Activé':'Ajouter'}</button></div>${on?body:''}</div>`;
 }
-function physFix(p){ if(p&&p.phys&&!p.phys.tattoos) p.phys.tattoos=physDefault().tattoos; return p&&p.phys; }
+function physFix(p){ if(p&&p.phys&&!p.phys.tattoos) p.phys.tattoos=physDefault().tattoos; if(p&&p.phys&&!p.phys.piercings) p.phys.piercings=[]; return p&&p.phys; }
 function renderPhys(){
   physFix(params);
   if (typeof syncTattooView==='function') syncTattooView(tattooShotWanted(params));
@@ -1206,6 +1209,12 @@ function renderPhys(){
     +h.scars.map((c,i)=>`<div class="ph-card" style="background:var(--ivory)"><div class="ph-head open"><span class="ph-title">Cicatrice n°${i+1}</span><button type="button" class="ph-x" data-phdel="scars.${i}" title="Supprimer">✕</button></div><div class="ph-grid">`
       +phSel(`scars.${i}.loc`,PH.scLoc,c.loc,'Emplacement',true)+phSel(`scars.${i}.look`,PH.scLook,c.look,'Apparence')+phSel(`scars.${i}.len`,PH.scLen,c.len,'Longueur')+`</div></div>`).join('')
     +(h.scars.length<MAX_SCARS?`<button type="button" class="ph-add keep" data-phadd="scars">+ Ajouter une cicatrice</button>`:'')+`</div>`;
+  // C bis. Piercings (un modèle par emplacement choisi)
+  o+=`<div class="ph-card"><div class="ph-head${h.piercings.length?' open':''}"><span class="ph-title">Piercings</span><span class="ph-count">${h.piercings.length} / ${MAX_PIERCINGS}</span></div>`
+    +h.piercings.map((c,i)=>`<div class="ph-card" style="background:var(--ivory)"><div class="ph-head open"><span class="ph-title">Piercing n°${i+1}</span><button type="button" class="ph-x" data-phdel="piercings.${i}" title="Supprimer">✕</button></div><div class="ph-grid">`
+      +phSel(`piercings.${i}.loc`,PH.pcLoc,c.loc,'Emplacement exact',true)+phSel(`piercings.${i}.type`,PH.pcType,c.type,'Modèle')+phSel(`piercings.${i}.metal`,PH.pcMetal,c.metal,'Métal')
+      +`</div></div>`).join('')
+    +(h.piercings.length<MAX_PIERCINGS?`<button type="button" class="ph-add keep" data-phadd="piercings">+ Ajouter un piercing</button>`:'')+`</div>`;
   o+=phBlock('pigment','Taches pigmentaires',pg.on,phZones('pigment.zones',PH.pgZones,pg.zones,'Zones')+phChips('pigment.intensity',PH.pgInt,pg.intensity,'Intensité'));
   const ta=h.tattoos;
   o+=phBlock('tattoos','Tatouages',ta.on,
@@ -1245,6 +1254,7 @@ document.addEventListener('click',e=>{
   else if (t.dataset.phflag){ const [o,k]=phGet(t.dataset.phflag); o[k]=!o[k]; }
   else if (t.dataset.phdel){ const k=t.dataset.phdel.split('.'); h[k[0]].splice(+k[1],1); }
   else if (t.dataset.phadd==='moles'){ if(h.moles.length<MAX_MOLES) h.moles.push({loc:PH.moLoc[0],size:PH.moSize[1],shape:PH.moShape[0],color:PH.moColor[1],intensity:PH.moInt[1],relief:PH.moRelief[0]}); }
+  else if (t.dataset.phadd==='piercings'){ if(h.piercings.length<MAX_PIERCINGS) h.piercings.push({loc:PH.pcLoc[0],type:PH.pcType[0],metal:PH.pcMetal[1]}); }
   else if (t.dataset.phadd==='scars'){ if(h.scars.length<MAX_SCARS) h.scars.push({loc:PH.scLoc[0],look:PH.scLook[0],len:PH.scLen[1]}); }
   renderPhys();
 });
@@ -1273,6 +1283,7 @@ function physLines(p){
   const bm=h.birthmarks; if (bm.on) L.push(`- Tache de naissance ${bm.size}, couleur ${bm.color}, sur : ${j(bm.zones)||'le corps'}. Contours irréguliers, teinte naturelle.`);
   const di=h.dimples, dl=[]; if(di.cheeks) dl.push('fossettes aux joues'); if(di.chin) dl.push('fossette au menton'); if(di.lumbar) dl.push('fossettes lombaires (bas du dos, de part et d\'autre de la colonne)');
   if (dl.length) L.push(`- Fossettes : ${j(dl)}. Naturelles, visibles.`);
+  if (h.piercings.length) L.push(`- Piercings (${h.piercings.length}), chacun EXACTEMENT à son emplacement et nulle part ailleurs :\n`+h.piercings.map((c,i)=>`   ${i+1}. ${c.loc} : modèle ${c.type}, métal ${c.metal}.`).join('\n'));
   if (h.scars.length) L.push(`- Cicatrices (${h.scars.length}) :\n`+h.scars.map((c,i)=>`   ${i+1}. ${c.loc} : cicatrice ${c.look}, ${c.len}.`).join('\n'));
   const ta=h.tattoos; if (ta.on&&(ta.text||'').trim()) L.push(`- Tatouages à reproduire (uniquement ceux-ci, exactement aux emplacements indiqués) : ${ta.text.trim()}. Encre réaliste, bien cicatrisée.`);
   const pg=h.pigment; if (pg.on) L.push(`- Taches pigmentaires, intensité ${pg.intensity}, sur : ${j(pg.zones)||'le visage'}. Taches brunes naturelles aux contours irréguliers.`);
@@ -1286,6 +1297,7 @@ function physSummary(p){
   if(h.moles.length) a.push(en?(h.moles.length+' mole'+(h.moles.length>1?'s':'')+' ('+h.moles.map(m=>t(m.loc)).join(', ')+')'):(h.moles.length+' grain'+(h.moles.length>1?'s':'')+' de beauté ('+h.moles.map(m=>m.loc).join(', ')+')'));
   if(h.birthmarks.on) a.push(t('tache de naissance'));
   const d=h.dimples; if(d.cheeks||d.chin||d.lumbar) a.push(t('fossettes'));
+  if(h.piercings.length) a.push(h.piercings.length+' piercing'+(h.piercings.length>1?'s':'')+' ('+h.piercings.map(c=>t(c.loc)).join(', ')+')');
   if(h.scars.length) a.push(en?(h.scars.length+' scar'+(h.scars.length>1?'s':'')):(h.scars.length+' cicatrice'+(h.scars.length>1?'s':'')));
   if(h.pigment.on) a.push(t('taches pigmentaires'));
   if(h.tattoos.on&&((h.tattoos.text||'').trim()||h.tattoos.ref)) a.push(t('tatouages'));
@@ -2692,10 +2704,18 @@ async function idbSet(k,v){ const db=await idb(); return new Promise((res,rej)=>
 async function idbGet(k){ const db=await idb(); return new Promise((res,rej)=>{ const tx=db.transaction(DB_STORE,'readonly'); const rq=tx.objectStore(DB_STORE).get(k); rq.onsuccess=()=>res(rq.result); rq.onerror=()=>rej(rq.error); }); }
 
 let saveTimer=null;
+// Historique : la dernière session sauvegardée n'est JAMAIS écrasée sans être d'abord archivée.
+// Une session archivée reste dans la base (clé « archive-… ») ; la clé API n'est jamais dans le profil.
+let resumedThisVisit=false, archivedThisVisit=false;
+async function archiveLast() {
+  if (archivedThisVisit || resumedThisVisit || !lastSession) return;
+  archivedThisVisit=true;
+  try { await idbSet('archive-'+Date.now(), lastSession); } catch(_){}
+}
 function scheduleSave() {
   if (!basePhoto && !VIEWS.some(v=>store[v])) return; // rien à sauvegarder
   clearTimeout(saveTimer);
-  saveTimer=setTimeout(async()=>{ try { await idbSet('last', await buildProfile()); } catch(_){} }, 1500);
+  saveTimer=setTimeout(async()=>{ try { await archiveLast(); await idbSet('last', await buildProfile()); } catch(_){} }, 1500);
 }
 
 document.addEventListener('input', ()=>scheduleSave(), true);
@@ -2715,6 +2735,7 @@ let lastSession=null;
 })();
 async function resumeSession() {
   if (!lastSession) return;
+  resumedThisVisit=true;
   $('genderSelect').classList.remove('show');
   $('mainApp').classList.add('show');
   paintHeader();
