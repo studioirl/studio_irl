@@ -1723,6 +1723,8 @@ const idbGet = async (k) => { try { const db = await idbOpen(); return await new
 const idbSet = async (k, v) => { try { const db = await idbOpen(); await new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); } catch (e) { console.warn('Sauvegarde locale impossible:', e); } };
 const idbDel = async (k) => { try { const db = await idbOpen(); await new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').delete(k); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); } catch (e) {} };
 const makeThumb = (url) => new Promise(res => { try { const im = new Image(); im.onload = () => { const k = 160 / Math.max(im.width, im.height); const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', 0.7)); }; im.onerror = () => res(''); im.src = url; } catch (_) { res(''); } });
+const GROUP_LABELS = { 'complet:maison': '🏠 Maison complète', 'complet:appartement': '🏢 Appartement complet', 'complet:studio': '🛋️ Studio complet' };
+const projGroup = (p) => p.kind === 'complet' ? 'complet:' + (p.type || 'maison') : p.kind;
 const KIND_LABELS = { complet: '🏠 Maison complète', unique: '🛋️ Pièce unique', archisplit: '✂️ ArchiSplit · découpages', travaux: '🚧 Mode Travaux', import: '📐 Plans importés · 3D' };
 
 // Illustration 3D (isométrique) de la page d'entrée
@@ -1924,9 +1926,9 @@ const HomePage = ({ engine, hasKey, onNeedKey, projects, onStart, onOptional, on
       e('h2', { className: 'ah-h2 ah-rise', style: { '--i': 1 } }, 'Choisis ta façon de construire'),
       savedProject && e('div', { id: 'ah-projects', className: 'ah-rise', style: { '--i': 2, margin: '0 0 28px' } },
         e('div', { className: 'ah-resume-t', style: { marginBottom: 10 } }, '📂 Mes projets en cours'),
-        Object.keys(KIND_LABELS).filter(k => projects.some(p => p.kind === k)).map(k => e('div', { key: k, style: { marginBottom: 14 } },
-          e('div', { className: 'ah-resume-s', style: { fontWeight: 700, margin: '0 0 6px 4px' } }, KIND_LABELS[k]),
-          e('div', { style: { display: 'flex', flexDirection: 'column', gap: 10 } }, projects.filter(p => p.kind === k).map(p => {
+        [...Object.keys(GROUP_LABELS), ...Object.keys(KIND_LABELS).filter(k => k !== 'complet')].filter(k => projects.some(p => projGroup(p) === k)).map(k => e('div', { key: k, style: { marginBottom: 14 } },
+          e('div', { className: 'ah-resume-s', style: { fontWeight: 700, margin: '0 0 6px 4px' } }, GROUP_LABELS[k] || KIND_LABELS[k]),
+          e('div', { style: { display: 'flex', flexDirection: 'column', gap: 10 } }, projects.filter(p => projGroup(p) === k).map(p => {
             const d = new Date(p.savedAt);
             const desc = d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + ' à ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + ' · ' + p.n + (p.n > 1 ? ' images' : ' image') + (p.slices ? ' · ✂️ ' + p.slices + (p.slices > 1 ? ' découpages' : ' découpage') : '') + (p.has3d ? ' · 🧊 3D' : '');
             return e('div', { key: p.id, style: { background: '#E8DFD2', border: '1px solid #D8CBB8', borderRadius: 18, padding: 10 } },
@@ -2383,10 +2385,13 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
       const kind = old.imagesFinales.some(i => i.id === 'archi-master') ? 'archisplit' : 'complet';
       await idbSet('proj:' + id, { ...old, kind });
       const thumb = await makeThumb(old.imagesFinales[0].url);
-      ix = [{ id, kind, savedAt: old.savedAt || Date.now(), n: old.imagesFinales.length, slices: old.imagesFinales.reduce((a, i) => a + (i.slices ? i.slices.length : 0), 0), has3d: !!old.vue3d, thumb, thumbId: old.imagesFinales[0].id }, ...ix.filter(m => m.id !== id)];
+      ix = [{ id, kind, type: old.type, savedAt: old.savedAt || Date.now(), n: old.imagesFinales.length, slices: old.imagesFinales.reduce((a, i) => a + (i.slices ? i.slices.length : 0), 0), has3d: !!old.vue3d, thumb, thumbId: old.imagesFinales[0].id }, ...ix.filter(m => m.id !== id)];
       await idbSet('projets-index', ix); await idbDel('projet');
     }
     setProjects(ix.slice().sort((a, b) => b.savedAt - a.savedAt));
+    let changed = false;
+    for (const m of ix) { if (m.kind === 'complet' && !m.type) { const d = await idbGet('proj:' + m.id); if (d && d.type) { m.type = d.type; changed = true; } } }
+    if (changed) { await idbSet('projets-index', ix); setProjects(ix.slice().sort((a, b) => b.savedAt - a.savedAt)); }
   })(); }, []);
   useEffect(() => {
     const sig = state.imagesFinales.map(i => i.id).join('|');
@@ -2404,7 +2409,7 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
       let ix = await idbGet('projets-index'); ix = Array.isArray(ix) ? ix : [];
       const prev = ix.find(m => m.id === id);
       const thumb = prev && prev.thumbId === imgs[0].id && prev.thumb ? prev.thumb : await makeThumb(imgs[0].url);
-      const meta = { id, kind, savedAt: Date.now(), n: imgs.length, slices: imgs.reduce((a, i) => a + (i.slices ? i.slices.length : 0), 0), has3d: !!vue3d, thumb, thumbId: imgs[0].id };
+      const meta = { id, kind, type: state.config.type, savedAt: Date.now(), n: imgs.length, slices: imgs.reduce((a, i) => a + (i.slices ? i.slices.length : 0), 0), has3d: !!vue3d, thumb, thumbId: imgs[0].id };
       ix = [meta, ...ix.filter(m => m.id !== id)];
       await idbSet('projets-index', ix); setProjects(ix.slice().sort((a, b) => b.savedAt - a.savedAt));
     }, 800);
@@ -2924,7 +2929,7 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
                   (projects || []).map(m => React.createElement('button', { key: m.id, onClick: () => openPickProject(m.id), className: "text-left bg-slate-50 hover:bg-blue-50 border-2 border-slate-200 hover:border-blue-400 rounded-2xl overflow-hidden cursor-pointer" },
                     m.thumb && React.createElement('img', { src: m.thumb, className: "w-full aspect-video object-cover", alt: "" }),
                     React.createElement('div', { className: "p-3 space-y-1" },
-                      React.createElement('div', { className: "font-black text-sm" }, KIND_LABELS[m.kind] || 'Projet'),
+                      React.createElement('div', { className: "font-black text-sm" }, GROUP_LABELS[projGroup(m)] || KIND_LABELS[m.kind] || 'Projet'),
                       React.createElement('div', { className: "text-xs text-slate-500 font-bold" }, `${m.n} pièce(s) · ${new Date(m.savedAt).toLocaleDateString('fr-FR')}`))))))
             : React.createElement('div', { className: "space-y-4" },
                 React.createElement('div', { className: "flex items-center justify-between gap-4" },
