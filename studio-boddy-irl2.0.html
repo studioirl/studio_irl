@@ -1213,7 +1213,7 @@ function renderPhys(){
   o+=`<div class="ph-card"><div class="ph-head${h.piercings.length?' open':''}"><span class="ph-title">Piercings</span><span class="ph-count">${h.piercings.length} / ${MAX_PIERCINGS}</span></div>`
     +h.piercings.map((c,i)=>`<div class="ph-card" style="background:var(--ivory)"><div class="ph-head open"><span class="ph-title">Piercing n°${i+1}</span><button type="button" class="ph-x" data-phdel="piercings.${i}" title="Supprimer">✕</button></div><div class="ph-grid">`
       +phSel(`piercings.${i}.loc`,PH.pcLoc,c.loc,'Emplacement exact',true)+phSel(`piercings.${i}.type`,PH.pcType,c.type,'Modèle')+phSel(`piercings.${i}.metal`,PH.pcMetal,c.metal,'Métal')
-      +`</div></div>`).join('')
+      +`</div>`+piercingPhotoHtml(c,i)+`</div>`).join('')
     +(h.piercings.length<MAX_PIERCINGS?`<button type="button" class="ph-add keep" data-phadd="piercings">+ Ajouter un piercing</button>`:'')+`</div>`;
   o+=phBlock('pigment','Taches pigmentaires',pg.on,phZones('pigment.zones',PH.pgZones,pg.zones,'Zones')+phChips('pigment.intensity',PH.pgInt,pg.intensity,'Intensité'));
   const ta=h.tattoos;
@@ -1233,6 +1233,22 @@ function tattooFile(e){
   r.onload=async()=>{ try{ tattooSet(await downscale(r.result,1024,0.85)); }catch(_){ showErr('Image illisible.'); } };
   r.readAsDataURL(f);
 }
+// Photos de piercing (une par piercing, 3 au maximum envoyées à l'IA)
+function piercingPhotoHtml(c,i){
+  return `<span class="ph-lab">Photo de ce piercing (facultatif)</span><div class="pp-ref">`
+    +(c.ref?`<img src="${c.ref}" alt="Piercing"><button type="button" class="pp-btn keep" onclick="piercingSet(${i},null)">Retirer la photo</button>`
+      :`<p>L'IA reproduit ce bijou à l'identique.</p><label class="pp-btn keep">Choisir une photo<input type="file" accept="image/*" onchange="piercingFile(event,${i})"></label>`)+`</div>`;
+}
+function piercingSet(i,v){ if(isLocked) return; physFix(params); const c=params.phys.piercings[i]; if(!c) return; c.ref=v; renderPhys(); }
+function piercingFile(e,i){
+  const f=e.target.files&&e.target.files[0]; if(!f||isLocked) return;
+  const r=new FileReader();
+  r.onload=async()=>{ try{ piercingSet(i, await downscale(r.result,1024,0.85)); }catch(_){ showErr('Image illisible.'); } };
+  r.readAsDataURL(f);
+}
+function piercingWithRef(p){ const h=physFix(p); return h?(h.piercings||[]).filter(c=>c&&c.ref).slice(0,3):[]; }
+function piercingRefs(p){ return piercingWithRef(p).map(c=>c.ref); }
+function piercingJob(p){ const L=piercingWithRef(p).map(c=>({hasRef:true, loc:String(c.loc).slice(0,120)})); return L.length?L:undefined; }
 function tattooShotWanted(p){ const t=physFix(p)&&p.phys.tattoos; return !!(t&&t.on&&(((t.text||'').trim())||(t.ref&&(t.zone||'').trim()))); }
 function syncTattooView(on){
   const i=VIEWS.indexOf('tattooShot');
@@ -1254,7 +1270,7 @@ document.addEventListener('click',e=>{
   else if (t.dataset.phflag){ const [o,k]=phGet(t.dataset.phflag); o[k]=!o[k]; }
   else if (t.dataset.phdel){ const k=t.dataset.phdel.split('.'); h[k[0]].splice(+k[1],1); }
   else if (t.dataset.phadd==='moles'){ if(h.moles.length<MAX_MOLES) h.moles.push({loc:PH.moLoc[0],size:PH.moSize[1],shape:PH.moShape[0],color:PH.moColor[1],intensity:PH.moInt[1],relief:PH.moRelief[0]}); }
-  else if (t.dataset.phadd==='piercings'){ if(h.piercings.length<MAX_PIERCINGS) h.piercings.push({loc:PH.pcLoc[0],type:PH.pcType[0],metal:PH.pcMetal[1]}); }
+  else if (t.dataset.phadd==='piercings'){ if(h.piercings.length<MAX_PIERCINGS) h.piercings.push({loc:PH.pcLoc[0],type:PH.pcType[0],metal:PH.pcMetal[1],ref:null}); }
   else if (t.dataset.phadd==='scars'){ if(h.scars.length<MAX_SCARS) h.scars.push({loc:PH.scLoc[0],look:PH.scLook[0],len:PH.scLen[1]}); }
   renderPhys();
 });
@@ -2254,8 +2270,8 @@ function bodyVars(p=params) {
   };
 }
 // Le texte du prompt est sur le serveur : la page envoie seulement le type de rendu et les réglages.
-function jobFront(p=params)  { return { mode:'front',  gender, vars:bodyVars(p), popo:popoJob(p), tattoo:tattooJob(p) }; }
-function jobView(viewKey, p=params) { return { mode:'view', gender, view:viewKey, vars:bodyVars(p), popo:popoJob(p), tattoo:tattooJob(p) }; }
+function jobFront(p=params)  { return { mode:'front',  gender, vars:bodyVars(p), popo:popoJob(p), tattoo:tattooJob(p), piercings:piercingJob(p) }; }
+function jobView(viewKey, p=params) { return { mode:'view', gender, view:viewKey, vars:bodyVars(p), popo:popoJob(p), tattoo:tattooJob(p), piercings:piercingJob(p) }; }
 
 // ── Affinage d'un rendu existant ─────────────────────────────
 const PLABEL = {
@@ -2497,7 +2513,7 @@ async function generateFront(keep=false) {
   let ok = false;
 
   try {
-    const dataUrl = await callEngine(jobFront(p), [basePhoto, ...popoRefs(p), ...tattooRefs(p)], msg=>set('spin-sub',msg));
+    const dataUrl = await callEngine(jobFront(p), [basePhoto, ...popoRefs(p), ...tattooRefs(p), ...piercingRefs(p)], msg=>set('spin-sub',msg));
     const blobUrl = storeSave('front', dataUrl);
     snap.front = p;
     putImage('front', blobUrl);
@@ -2554,7 +2570,7 @@ async function generateRest(skip=[], only=null) {
         // IMAGE 1 = photo source (visage) · IMAGE 2 = vue de face générée (corps)
         const dataUrl = await callEngine(
           jobView(view, p),
-          [basePhoto, frontRef, ...popoRefs(p), ...tattooRefs(p)],
+          [basePhoto, frontRef, ...popoRefs(p), ...tattooRefs(p), ...piercingRefs(p)],
           msg => {
             const ts=$('ts-'+view);
             const m=ts?.querySelector('.th-msg'); if(m) m.textContent=msg;
@@ -2608,7 +2624,7 @@ async function refineCurrent() {
     const baseRef = await downscale(store[view].url, 1600, 0.9);
     const dataUrl = await callEngine(
       jobRefine(view, changes, p),
-      [basePhoto, baseRef, ...popoRefs(p), ...tattooRefs(p)],
+      [basePhoto, baseRef, ...popoRefs(p), ...tattooRefs(p), ...piercingRefs(p)],
       msg => { const m=$('ts-'+view)?.querySelector('.th-msg'); if(m) m.textContent=msg; if(currentView===view) set('spin-sub',msg); }
     );
     const blobUrl = storeSave(view, dataUrl);
