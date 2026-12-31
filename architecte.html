@@ -1900,7 +1900,7 @@ const HomePage = ({ engine, hasKey, onNeedKey, projects, onStart, onOptional, on
     { n: '02', big: true, slot: 'piece', title: 'Pièce unique', desc: "Crée une seule pièce, à ton idée : un salon, une chambre, une cuisine ou un dressing.", cta: 'Créer une pièce', go: onOptional },
     { n: '03', slot: 'archisplit', title: 'ArchiSplit', desc: "Découpe une image en plans, angles et gros plans, sans refaire toute la pièce.", cta: 'Ouvrir ArchiSplit', go: onIsole },
     { n: '04', slot: 'travaux', title: 'Mode Travaux', desc: "Mets en scène un chantier en cours, puis le résultat une fois terminé.", cta: 'Lancer les travaux', go: onTravaux },
-    { n: '05', slot: 'plans', title: 'Importer mes pièces', desc: "Tu as déjà tes pièces ? Importe-les sans rien recréer : génère leurs angles cachés, relie-les par des portes et explore ta maison.", cta: 'Importer', go: onImport }
+    { n: '05', slot: 'plans', title: 'Importer mes pièces', desc: "Tu as déjà tes pièces ? Importe-les sans rien recréer : relie-les par des portes et génère la vue 3D de ta maison.", cta: 'Importer', go: onImport }
   ];
   return e('div', { className: 'ah-root' },
     e('div', { className: 'ah-nav' },
@@ -2341,6 +2341,19 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
   const [import3d, setImport3d] = useState(null);
   const [importType, setImportType] = useState('maison');
   const [importBusy, setImportBusy] = useState(false);
+  const [pickOpen, setPickOpen] = useState(false);
+  const [pickProj, setPickProj] = useState(null);
+  const [pickImgs, setPickImgs] = useState([]);
+  const [pickSel, setPickSel] = useState([]);
+  const openPickProject = async (id) => {
+    const d = await idbGet('proj:' + id);
+    setPickProj(id); setPickSel([]); setPickImgs(d && Array.isArray(d.imagesFinales) ? d.imagesFinales.filter(i => i && i.url) : []);
+  };
+  const addPicked = () => {
+    const added = pickImgs.filter(i => pickSel.includes(i.id)).map((i, k) => ({ id: `imp-${Date.now()}-${k}-${Math.random().toString(36).slice(2, 6)}`, name: i.piece || 'Pièce', url: i.url }));
+    setImportItems(prev => [...prev, ...added]);
+    setPickOpen(false); setPickProj(null); setPickImgs([]); setPickSel([]);
+  };
   const addImportFiles = async (files) => {
     setImportBusy(true);
     try {
@@ -2894,12 +2907,36 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
         engineBadge
       ),
       React.createElement('main', { className: "max-w-5xl mx-auto p-12 space-y-10" },
-        React.createElement('p', { className: "text-slate-600 text-lg text-center" }, "Tu as déjà tes pièces ? Importe-les (une ou plusieurs), sans rien recréer. Ensuite, sur chaque pièce, tu peux générer ses angles cachés, des gros plans, les portes et la vue 3D de la maison."),
+        React.createElement('p', { className: "text-slate-600 text-lg text-center" }, "Tu as déjà tes pièces ? Importe-les (une ou plusieurs), sans rien recréer. Ensuite, relie-les par des portes et génère la vue 3D de ta maison."),
         React.createElement('div', { className: "flex gap-4 justify-center" },
           [['maison', 'Villa'], ['appartement', 'Appartement']].map(([v, l]) => React.createElement('button', { key: v, onClick: () => setImportType(v), className: `px-8 py-4 rounded-2xl border-4 font-black ${importType === v ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white'}` }, l))),
-        React.createElement('label', { className: "block p-12 border-4 border-dashed border-slate-300 rounded-3xl text-center font-black text-xl text-slate-600 cursor-pointer hover:border-blue-500 bg-white" },
-          importBusy ? "Import en cours..." : "📥 Clique ici pour choisir tes images de pièces (tu peux en sélectionner plusieurs d'un coup)",
-          React.createElement('input', { type: 'file', accept: 'image/*', multiple: true, className: 'hidden', onChange: e => { addImportFiles(e.target.files); e.target.value = ''; } })),
+        React.createElement('div', { className: "grid grid-cols-1 md:grid-cols-2 gap-6" },
+          React.createElement('button', { onClick: () => { setPickOpen(o => !o); setPickProj(null); setPickImgs([]); setPickSel([]); }, className: `p-12 border-4 rounded-3xl text-center font-black text-xl cursor-pointer bg-white ${pickOpen ? 'border-blue-600 text-blue-700' : 'border-slate-300 text-slate-600 hover:border-blue-500'}` }, "📂 Prendre des images dans un de mes projets en cours"),
+          React.createElement('label', { className: "block p-12 border-4 border-dashed border-slate-300 rounded-3xl text-center font-black text-xl text-slate-600 cursor-pointer hover:border-blue-500 bg-white" },
+          importBusy ? "Import en cours..." : "📥 Importer depuis mon ordinateur ou mon téléphone (tu peux en sélectionner plusieurs d'un coup)",
+          React.createElement('input', { type: 'file', accept: 'image/*', multiple: true, className: 'hidden', onChange: e => { addImportFiles(e.target.files); e.target.value = ''; } }))),
+        pickOpen && React.createElement('div', { className: "bg-white rounded-3xl border-2 border-blue-200 p-8 space-y-6" },
+          !pickProj
+            ? React.createElement('div', { className: "space-y-4" },
+                React.createElement('div', { className: "font-black text-lg" }, "Choisis un projet"),
+                (projects || []).length === 0 && React.createElement('p', { className: "text-slate-500" }, "Aucun projet en cours pour le moment."),
+                React.createElement('div', { className: "grid grid-cols-2 md:grid-cols-3 gap-4" },
+                  (projects || []).map(m => React.createElement('button', { key: m.id, onClick: () => openPickProject(m.id), className: "text-left bg-slate-50 hover:bg-blue-50 border-2 border-slate-200 hover:border-blue-400 rounded-2xl overflow-hidden cursor-pointer" },
+                    m.thumb && React.createElement('img', { src: m.thumb, className: "w-full aspect-video object-cover", alt: "" }),
+                    React.createElement('div', { className: "p-3 space-y-1" },
+                      React.createElement('div', { className: "font-black text-sm" }, KIND_LABELS[m.kind] || 'Projet'),
+                      React.createElement('div', { className: "text-xs text-slate-500 font-bold" }, `${m.n} pièce(s) · ${new Date(m.savedAt).toLocaleDateString('fr-FR')}`))))))
+            : React.createElement('div', { className: "space-y-4" },
+                React.createElement('div', { className: "flex items-center justify-between gap-4" },
+                  React.createElement('div', { className: "font-black text-lg" }, "Touche les pièces à récupérer (tu peux en choisir plusieurs)"),
+                  React.createElement('button', { onClick: () => { setPickProj(null); setPickImgs([]); setPickSel([]); }, className: "px-4 py-2 bg-slate-100 rounded-xl font-black text-sm cursor-pointer" }, "← Autres projets")),
+                pickImgs.length === 0 && React.createElement('p', { className: "text-slate-500" }, "Ce projet ne contient pas d'image de pièce."),
+                React.createElement('div', { className: "grid grid-cols-2 md:grid-cols-3 gap-4" },
+                  pickImgs.map(i => { const on = pickSel.includes(i.id); return React.createElement('button', { key: i.id, onClick: () => setPickSel(prev => prev.includes(i.id) ? prev.filter(x => x !== i.id) : [...prev, i.id]), className: `relative text-left rounded-2xl overflow-hidden border-4 cursor-pointer ${on ? 'border-blue-600' : 'border-slate-200'}` },
+                    React.createElement('img', { src: i.url, className: "w-full aspect-video object-cover", alt: i.piece }),
+                    React.createElement('div', { className: "p-2 font-black text-xs" }, i.piece),
+                    on && React.createElement('div', { className: "absolute top-2 right-2 w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center font-black" }, "✓")); })),
+                React.createElement('div', { className: "text-center" }, React.createElement('button', { onClick: addPicked, disabled: pickSel.length < 1, className: "px-10 py-4 bg-blue-600 text-white rounded-full font-black text-lg disabled:opacity-40 cursor-pointer" }, pickSel.length > 1 ? `Ajouter ces ${pickSel.length} pièces` : 'Ajouter cette pièce')))),
         importItems.length > 0 && React.createElement('div', { className: "text-center font-black text-slate-600" }, importItems.length + (importItems.length > 1 ? " pièces ajoutées" : " pièce ajoutée")),
         importItems.length > 0 && React.createElement('div', { className: "grid grid-cols-1 md:grid-cols-2 gap-6" },
           importItems.map(it => React.createElement('div', { key: it.id, className: "bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm" },
@@ -2918,7 +2955,7 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
           import3d && React.createElement('img', { src: import3d, className: "w-full max-w-md rounded-2xl border", alt: "Vue 3D" })),
         importItems.length > 0 && React.createElement('div', { className: "bg-amber-50 rounded-3xl border border-amber-200 p-6 space-y-2 text-center" },
           React.createElement('div', { className: "font-black text-lg" }, "💡 Lumières : rien à faire"),
-          React.createElement('p', { className: "text-slate-600" }, "Tes images importées ne sont pas retouchées (aucun coût, rien n'est regénéré). Toutes les nouvelles images générées à partir d'elles (portes, vue 3D, ArchiSplit, gros plans) auront automatiquement les lumières éteintes.")),
+          React.createElement('p', { className: "text-slate-600" }, "Tes images importées ne sont pas retouchées (aucun coût, rien n'est regénéré). Toutes les nouvelles images générées à partir d'elles (portes, vue 3D) auront automatiquement les lumières éteintes.")),
         React.createElement('div', { className: "text-center space-y-3" },
           importItems.length < 1 && React.createElement('p', { className: "text-slate-500 font-bold" }, "Importe au moins 1 pièce pour continuer."),
           React.createElement('button', { onClick: openImportedProject, disabled: importItems.length < 1, className: "px-20 py-8 bg-blue-600 text-white rounded-full font-black text-3xl hover:bg-blue-700 disabled:opacity-40 shadow-xl" }, importItems.length > 1 ? "Ouvrir mes pièces et le plan" : "Ouvrir ma pièce"))
