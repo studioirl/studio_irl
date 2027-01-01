@@ -2703,7 +2703,7 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
       }
       for (const item of plan) {
         updateState({ loadingMessage: `${engine === 'kie' ? '🍌' : '🔷'} Volume : ${item.name}...` });
-        const url = await generateImage(engine, apiKey, item.name, state.config.type, item.sub, true, { poolSecurityBarrier: state.config.poolSecurityBarrier, stairStyle: state.config.stairStyle, stairCustom: state.config.stairCustom, studioLayout: state.config.studioLayout, studioVelux: state.config.studioVelux, studioSurface: state.config.studioSurface, ...gateParams(state.config) }, state.config.gardenType);
+        const url = await generateImage(engine, apiKey, item.name, state.config.type, item.sub, true, { poolSecurityBarrier: state.config.poolSecurityBarrier, stairStyle: state.config.stairStyle, stairCustom: state.config.stairCustom, studioLayout: state.config.studioLayout, studioVelux: state.config.studioVelux, studioSurface: state.config.studioSurface, cornerView: true, ...gateParams(state.config) }, state.config.gardenType);
         results.push({ id: `${item.name}-${Date.now()}`, piece: item.name + (item.sub ? ` (${item.sub})` : ''), url, prompt: 'Raw' });
       }
       updateState({ imagesVides: results, page: 'decoration', loading: false });
@@ -2717,7 +2717,7 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
     updateState({ loading: true });
     try {
       const finalResults = [];
-      const decoParams = { style: state.config.houseStyle || 'Moderne', furnitureStyle: state.config.furnitureStyle, wallColor: state.config.wallColor, desc: state.descriptionDecoration, salonOptions: state.config.salonOptions, chambresDetail: state.config.chambresDetail, poolSecurityBarrier: state.config.poolSecurityBarrier, stairStyle: state.config.stairStyle, stairCustom: state.config.stairCustom, studioLayout: state.config.studioLayout, studioVelux: state.config.studioVelux, studioSurface: state.config.studioSurface, cornerView: !!state.config.modeOptionnel, styleRefs: state.config.modeOptionnel ? optStyleRefs : [] };
+      const decoParams = { style: state.config.houseStyle || 'Moderne', furnitureStyle: state.config.furnitureStyle, wallColor: state.config.wallColor, desc: state.descriptionDecoration, salonOptions: state.config.salonOptions, chambresDetail: state.config.chambresDetail, poolSecurityBarrier: state.config.poolSecurityBarrier, stairStyle: state.config.stairStyle, stairCustom: state.config.stairCustom, studioLayout: state.config.studioLayout, studioVelux: state.config.studioVelux, studioSurface: state.config.studioSurface, cornerView: true, styleRefs: state.config.modeOptionnel ? optStyleRefs : [] };
       for (const empty of state.imagesVides) {
         updateState({ loadingMessage: `${engine === 'kie' ? '🍌' : '🔷'} Rendu final : ${empty.piece}...` });
         const sub = empty.piece.match(/\(([^)]+)\)/)?.[1];
@@ -3328,22 +3328,14 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
           error && React.createElement('p', { className: "text-red-600 mb-4 font-bold" }, error),
           React.createElement('button', {
             onClick: async () => {
-              setError(null); updateState({ loading: true });
+              setError(null);
               const stairRes = resolveStair(state.config.stairStyle); updateState(pp => ({ ...pp, config: { ...pp.config, stairStyle: stairRes } }));
-              try {
-                const resultsMulti = [];
-                for (const sel of state.config.piecesMulti) {
-                  const gardenType = sel.key === 'Jardin' ? (state.config.gardenType || 'Simple') : 'Simple';
-                  updateState({ loadingMessage: `${engine === 'kie' ? '🍌' : '🔷'} Volume : ${sel.label}...` });
-                  const subT = (state.config.type === 'studio' && sel.key === 'Studio Pièce principale') ? (state.config.studioSurface || 34) + ' m²' : sel.type;
-                  const url = await generateImage(engine, apiKey, sel.key, state.config.type, subT, true, { poolSecurityBarrier: state.config.poolSecurityBarrier, stairStyle: stairRes, stairCustom: state.config.stairCustom, studioLayout: state.config.studioLayout, studioVelux: state.config.studioVelux, studioSurface: state.config.studioSurface, cornerView: true, ...gateParams(state.config) }, gardenType);
-                  resultsMulti.push({ id: `${sel.key}-${Date.now()}-${resultsMulti.length}`, piece: sel.key + (subT ? ` (${subT})` : ''), url, prompt: 'Raw' });
-                }
-                updateState({ imagesVides: resultsMulti, page: 'decoration', loading: false });
-              } catch (err) { setError("Erreur : " + err?.message); updateState({ loading: false }); }
+              const stamp = Date.now();
+              const direct = state.config.piecesMulti.map((sel, k) => { const subT = (state.config.type === 'studio' && sel.key === 'Studio Pièce principale') ? (state.config.studioSurface || 34) + ' m²' : sel.type; return { id: `${sel.key}-${stamp}-${k}`, piece: sel.key + (subT ? ` (${subT})` : ''), url: null, prompt: 'Direct' }; });
+              updateState({ imagesVides: direct, page: 'decoration', loading: false });
             },
             className: "px-32 py-12 bg-blue-600 text-white rounded-full font-black text-4xl hover:bg-blue-700 shadow-2xl transform hover:scale-105 transition-all"
-          }, state.config.piecesMulti.length > 1 ? `Générer ces ${state.config.piecesMulti.length} pièces` : "Générer cette pièce")
+          }, state.config.piecesMulti.length > 1 ? `Continuer avec ces ${state.config.piecesMulti.length} pièces : style et inspiration` : "Continuer : style et inspiration")
         )
       )
     ),
@@ -3563,14 +3555,14 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
     // PAGE DECORATION
     state.page === 'decoration' && React.createElement('div', { className: "min-h-screen bg-slate-900 text-white pb-40" },
       React.createElement('header', { className: "p-8 border-b border-white/10 sticky top-0 bg-slate-900/90 backdrop-blur-xl z-50 flex justify-between items-center" },
-        React.createElement('h2', { className: "text-3xl font-serif font-bold italic" }, "Squelette Béton Validé"),
+        React.createElement('h2', { className: "text-3xl font-serif font-bold italic" }, (state.imagesVides.length > 0 && state.imagesVides.every(i => !i.url)) ? "Style et inspiration" : "Squelette Béton Validé"),
         React.createElement('div', { className: "flex items-center gap-4" }, React.createElement(Lightbulb, { size: 16, className: "animate-pulse text-blue-400" }), engineBadge)
       ),
       React.createElement('main', { className: "max-w-7xl mx-auto p-12 space-y-24" },
         React.createElement('div', { className: "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8" },
           state.imagesVides.map(img =>
             React.createElement('div', { key: img.id, className: "space-y-4 bg-white/5 p-6 rounded-3xl border border-white/10 flex flex-col" },
-              React.createElement('div', { className: "relative aspect-video rounded-2xl overflow-hidden border border-white/10 bg-slate-800" },
+              img.url && React.createElement('div', { className: "relative aspect-video rounded-2xl overflow-hidden border border-white/10 bg-slate-800" },
                 React.createElement('img', { src: img.url, className: "w-full h-full object-cover opacity-70", alt: img.piece }),
                 React.createElement('div', { className: "absolute top-4 left-4 bg-black/60 px-3 py-1 rounded-full text-[10px] font-black" }, "BRUT")
               ),
@@ -3673,13 +3665,10 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
                 () => updateState(pr => ({ ...pr, imagesFinales: pr.imagesFinales.map(x => x.id === img.id ? { ...x, url: x.prev, prev: x.url } : x) })),
                 /Entrée immeuble|Hall immeuble|Extérieur Villa|Exterieur Villa|Boîte|Boite/i.test(img.piece || '')),
               React.createElement('div', { className: "mx-4 p-6 md:p-8 rounded-[2rem] bg-white/5 border border-white/10 space-y-4" },
-                React.createElement('div', { className: "font-black text-lg" }, "🔄 Angles cachés"),
-                React.createElement('p', { className: "text-sm text-slate-400" }, "Découvre ce qui est hors champ. Rien n'est généré tant que tu ne lances pas : chaque case cochée = 1 génération en 4K."),
-                React.createElement('div', { className: "flex flex-wrap gap-3" },
-                  HIDDEN_ANGLES.map(a => { const on = (hiddenSel[img.id] || []).includes(a.id); return React.createElement('button', { key: a.id, onClick: () => toggleHidden(img.id, a.id), className: "px-5 py-3 rounded-2xl font-black text-sm cursor-pointer transition-all", style: on ? { background: '#B4572F', color: '#fff', border: '2px solid #B4572F' } : { background: 'transparent', color: 'inherit', border: '2px solid rgba(150,150,150,.5)' } }, (on ? '✓ ' : '') + a.fr); })),
+                React.createElement('div', { className: "font-black text-lg" }, "🔄 Derrière la caméra (facultatif)"),
+                React.createElement('p', { className: "text-sm text-slate-400" }, "Découvre ce qu'on ne voit pas sur cette image : le côté opposé, derrière la caméra. Rien n'est généré tant que tu ne lances pas (1 génération en 4K)."),
                 React.createElement('textarea', { value: hiddenNote[img.id] || '', onChange: ev => setHiddenNote(prev => ({ ...prev, [img.id]: ev.target.value })), rows: 3, placeholder: "Décris ce que tu veux voir (facultatif). Ex : « la porte d'entrée grise à gauche, un placard en chêne, le sol en dalles gris-beige comme sur la photo, l'escalier à gauche »", className: "w-full p-4 rounded-2xl bg-slate-900 border border-white/10 text-white text-sm" }),
-                React.createElement('button', { onClick: () => { const all = HIDDEN_ANGLES.filter(a => a.id !== 'top').map(a => a.id); setHiddenSel(prev => ({ ...prev, [img.id]: all.every(x => (prev[img.id] || []).includes(x)) ? [] : all })); }, className: "px-5 py-3 rounded-2xl font-black text-sm cursor-pointer", style: { background: 'transparent', color: 'inherit', border: '2px dashed rgba(150,150,150,.6)' } }, '🌐 Tour complet à 360° (tous les angles)'),
-                React.createElement('button', { onClick: () => runHidden(img), disabled: !(hiddenSel[img.id] || []).length, className: "px-6 py-4 rounded-2xl font-black text-sm cursor-pointer", style: (hiddenSel[img.id] || []).length ? { background: '#B4572F', color: '#fff' } : { background: 'rgba(150,150,150,.3)', color: 'rgba(120,120,120,1)', cursor: 'not-allowed' } }, (hiddenSel[img.id] || []).length ? 'Générer ' + (hiddenSel[img.id] || []).length + ' vue' + ((hiddenSel[img.id] || []).length > 1 ? 's' : '') + ' (' + (hiddenSel[img.id] || []).length + ' génération' + ((hiddenSel[img.id] || []).length > 1 ? 's' : '') + ')' : 'Choisis au moins une vue')),
+                React.createElement('button', { onClick: () => runHidden(img, ['back']), className: "px-6 py-4 rounded-2xl font-black text-sm cursor-pointer", style: { background: '#B4572F', color: '#fff' } }, '🔄 Générer ce qui est derrière la caméra (1 génération)')),
               img.promptFull && React.createElement('details', { className: "px-4" },
                 React.createElement('summary', { className: "cursor-pointer text-xs font-black uppercase tracking-widest text-slate-500 hover:text-blue-400" }, "Voir la consigne utilisée pour cette image"),
                 React.createElement('pre', { className: "mt-4 p-6 bg-black/40 rounded-2xl text-[11px] text-slate-400 whitespace-pre-wrap font-mono leading-relaxed max-h-96 overflow-y-auto" }, img.promptFull)
