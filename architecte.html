@@ -1045,6 +1045,13 @@ let BLDG_CTX = { mode: 'ia', text: '' };
 let BLDG_MAIL = { mode: 'ia', text: '' };
 const bldgMailLine = () => BLDG_MAIL.mode === 'libre' && BLDG_MAIL.text ? 'On the mailboxes, the name labels read exactly these names, one per box: ' + BLDG_MAIL.text.split(/[,;\n]+/).map(x => x.trim()).filter(Boolean).join(' / ') : BLDG_MAIL.mode === 'vide' ? 'All mailbox name label slots are EMPTY and blank, no names and no text on them' : 'Mailbox name labels show short fictional surnames';
 const locationRules = () => LOCATION_CTX ? `LOCATION: this home is located in ${LOCATION_CTX}. Design everything as a real home typical of ${LOCATION_CTX}, NOT a generic European or French urban home: local architecture and building style, typical construction materials and finishes, roof, windows, doors and balcony/terrace types, interior layout habits, local furniture and decor, local vegetation, climate-appropriate openings and shading, the quality of natural light, and the view through the windows (surroundings, skyline or landscape of ${LOCATION_CTX}). Any signage, house number, street plaque or mailbox follows the local language and format.` : '';
+const NO_DOOR_VIEW = /Extérieur|Exterieur|Piscine|Jardin|Terrasse|Jacuzzi|Escalier|Ascenseur|immeuble|Balcon|Porte|Garage|Local à vélo|Mezzanine|Coin cuisine|Véranda|Pool house|Cuisine d'été/;
+const doorViewRule = (piece, type, raw) => {
+  if (NO_DOOR_VIEW.test(piece || '')) return '';
+  const studioMain = type === 'studio' && /^Studio Pièce principale/.test(piece || '');
+  if (raw) return `DOOR IN VIEW: the overall view of this room also shows one empty door opening (no door leaf yet) on a wall${studioMain ? ', the opening of the shower room' : ', the opening that leads to the rest of the home'}; only a plain bare passage is seen through it, never a second room.`;
+  return `DOOR IN VIEW: the overall view of this room also clearly shows its interior door on a wall${studioMain ? ' (the door of the shower room)' : ' (the door that leads to the rest of the home)'}: closed or slightly ajar, with only a plain neutral passage glimpsed behind it, NEVER a second room composed in the image. The same door model is used in every room of the home: a flat matt white door leaf with a simple matching frame and a slim brushed-metal handle. The door does not change the camera: keep the architect wide-angle framing, the real room size and all the other rules.`;
+};
 const buildPrompt = (piece, type, subType, isEmpty, decorationParams, gardenType) => {
   const constraints = getPieceConstraints(piece, type, subType, isEmpty, gardenType, decorationParams);
   const roomSize = getRoomSize(piece, type);
@@ -1073,6 +1080,7 @@ ${mand.map(m => `- ${m}`).join('\n')}
 FORBIDDEN:
 ${forb.map(f => `- ${f}`).join('\n')}
 ${framingFor(type, piece)}
+${doorViewRule(piece, type, true)}
 ${locationRules()}
 ${studioCompactRules(type, piece, decorationParams)}
 No people.
@@ -1089,6 +1097,7 @@ ${SCALE_RULES}`;
 SCENE: ${piece}${sizeStr}${subType ? ` (${subType})` : ''} in ${type === 'maison' ? 'villa R+1' : 'apartment'}.
 DESIGN STYLE: Architecture: ${style}, Furniture: ${furnitureStyle}, Wall color: ${wallColor}
 ${framingFor(type, piece)}
+${doorViewRule(piece, type, false)}
 ${locationRules()}
 ${studioCompactRules(type, piece, decorationParams)}
 ${decorationParams.desc ? `- Custom: ${decorationParams.desc}` : ''}
@@ -1491,7 +1500,8 @@ const generateHouseOverview = async (engine, apiKey, images, type, connections) 
   const names = images.filter(i => !i.piece.startsWith('Extérieur') && !/^Porte/.test(i.piece)).map(i => i.piece).join(', ');
   const fl = isVilla ? classifyFloors(images.filter(i => !i.piece.startsWith('Extérieur') && !/^Porte/.test(i.piece))) : null;
   const floorLine = fl && fl.u.length ? `\nFLOORS: the house has TWO levels, both visible in the cutaway (roof removed on both, the upper floor stacked directly above the ground floor, shown in exploded view). GROUND FLOOR = ${fl.g.join(', ') || 'living areas'}. UPPER FLOOR = ${fl.u.join(', ')}. OUTDOOR areas at ground level around the house = ${fl.o.join(', ') || 'garden'}.` : '';
-  const prompt = `Photorealistic 3D architectural cutaway render of the whole ${isVilla ? 'villa' : 'apartment'}, seen from above at an isometric angle with the roof and the upper walls removed so that all interior rooms are visible at once, like a 3D floor plan.
+  const prompt = `A real photograph, not a computer render: the whole ${isVilla ? 'villa' : 'apartment'} seen from above at a three-quarter angle, as if a photographer shot a real house whose roof and upper walls were taken off so that all interior rooms are visible at once, like a 3D floor plan.
+PHOTOREAL LOOK (very important): natural daylight with soft realistic shadows, real materials with visible texture and slight wear (wood grain, plaster, tile joints, fabric creases), slightly imperfect and lived-in, natural depth of field and photographic colours; NOT glossy, NOT plastic, NOT a video-game or isometric illustration, NOT a flat CGI look, no oversaturated colours, no toy or dollhouse feel.
 Rooms to show and connect with realistic corridors and doors: ${names}.${floorLine}
 ARCHITECTURAL LOGIC (mandatory, as in a real well-designed ${isVilla ? 'house' : 'apartment'} plan):
 - The entrance hall is on the street side with the front door${isVilla ? ' and the staircase starts in or next to the hall' : ''}.
@@ -1501,6 +1511,7 @@ ARCHITECTURAL LOGIC (mandatory, as in a real well-designed ${isVilla ? 'house' :
 - Bedrooms form the night zone, served by one hallway or landing; the master bedroom is next to its dressing room and its bathroom.
 - Terrace and pool are on the garden side, opening onto the living or dining room through large glass doors; the pool is next to the terrace.
 - Every living room and bedroom has at least one window on an outer wall; walls are straight and follow one coherent grid; corridors are about 1.2 m wide; room proportions stay realistic.${connections && connections.length ? `\nThese pairs of rooms MUST be directly next to each other and linked by a door: ${connections.join('; ')}.` : ''}
+DOORS (mandatory): every interior door is clearly visible and SLIGHTLY AJAR (open by a few centimetres) so that the links between rooms can be read from above. Where a room has no door in its reference image, add a plain door of the same style (flat matt white leaf, simple frame) between that room and the neighbouring room or corridor, also slightly ajar. Adding doors must not change anything else in the rooms.
 REFERENCE IMAGES IN ORDER: ${refs.map((r, i) => `image ${i + 1} = ${refLabel(r)}`).join('; ')}.
 EACH ROOM MUST KEEP THE EXACT DESIGN OF ITS OWN REFERENCE IMAGE: same furniture and same arrangement of the furniture, same floors, wall colors, materials and decoration. Do NOT redesign, replace, merge or invent any room. If space is tight, simplify the architecture around the rooms, never the rooms themselves.
 Everything is fully finished: painted walls, finished floors, no raw concrete anywhere. LIGHTS: even if the reference images show lights switched on, render EVERY light fixture (pendants, chandeliers, sconces, lamps, LED strips, spots) completely OFF: dark, no glow, no warm halo, natural daylight only. No people.`;
@@ -1902,7 +1913,7 @@ const HomePage = ({ engine, hasKey, onNeedKey, projects, onStart, onOptional, on
     { n: '02', big: true, slot: 'piece', title: 'Pièce unique', desc: "Crée une seule pièce, à ton idée : un salon, une chambre, une cuisine ou un dressing.", cta: 'Créer une pièce', go: onOptional },
     { n: '03', slot: 'archisplit', title: 'ArchiSplit', desc: "Découpe une image en plans, angles et gros plans, sans refaire toute la pièce.", cta: 'Ouvrir ArchiSplit', go: onIsole },
     { n: '04', slot: 'travaux', title: 'Mode Travaux', desc: "Mets en scène un chantier en cours, puis le résultat une fois terminé.", cta: 'Lancer les travaux', go: onTravaux },
-    { n: '05', slot: 'plans', title: 'Importer mes pièces', desc: "Tu as déjà tes pièces ? Importe-les sans rien recréer : relie-les par des portes et génère la vue 3D de ta maison.", cta: 'Importer', go: onImport }
+    { n: '05', slot: 'plans', title: 'Importer mes pièces', desc: "Tu as déjà tes pièces ? Importe-les sans rien recréer : génère la vue 3D de ta maison.", cta: 'Importer', go: onImport }
   ];
   return e('div', { className: 'ah-root' },
     e('div', { className: 'ah-nav' },
@@ -2912,7 +2923,7 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
         engineBadge
       ),
       React.createElement('main', { className: "max-w-5xl mx-auto p-12 space-y-10" },
-        React.createElement('p', { className: "text-slate-600 text-lg text-center" }, "Tu as déjà tes pièces ? Importe-les (une ou plusieurs), sans rien recréer. Ensuite, relie-les par des portes et génère la vue 3D de ta maison."),
+        React.createElement('p', { className: "text-slate-600 text-lg text-center" }, "Tu as déjà tes pièces ? Importe-les (une ou plusieurs), sans rien recréer. Ensuite, génère la vue 3D de ta maison."),
         React.createElement('div', { className: "flex gap-4 justify-center" },
           [['maison', 'Villa'], ['appartement', 'Appartement']].map(([v, l]) => React.createElement('button', { key: v, onClick: () => setImportType(v), className: `px-8 py-4 rounded-2xl border-4 font-black ${importType === v ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white'}` }, l))),
         React.createElement('div', { className: "grid grid-cols-1 md:grid-cols-2 gap-6" },
@@ -2960,7 +2971,7 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
           import3d && React.createElement('img', { src: import3d, className: "w-full max-w-md rounded-2xl border", alt: "Vue 3D" })),
         importItems.length > 0 && React.createElement('div', { className: "bg-amber-50 rounded-3xl border border-amber-200 p-6 space-y-2 text-center" },
           React.createElement('div', { className: "font-black text-lg" }, "💡 Lumières : rien à faire"),
-          React.createElement('p', { className: "text-slate-600" }, "Tes images importées ne sont pas retouchées (aucun coût, rien n'est regénéré). Toutes les nouvelles images générées à partir d'elles (portes, vue 3D) auront automatiquement les lumières éteintes.")),
+          React.createElement('p', { className: "text-slate-600" }, "Tes images importées ne sont pas retouchées (aucun coût, rien n'est regénéré). Toutes les nouvelles images générées à partir d'elles (vue 3D) auront automatiquement les lumières éteintes.")),
         React.createElement('div', { className: "text-center space-y-3" },
           importItems.length < 1 && React.createElement('p', { className: "text-slate-500 font-bold" }, "Importe au moins 1 pièce pour continuer."),
           React.createElement('button', { onClick: openImportedProject, disabled: importItems.length < 1, className: "px-20 py-8 bg-blue-600 text-white rounded-full font-black text-3xl hover:bg-blue-700 disabled:opacity-40 shadow-xl" }, importItems.length > 1 ? "Ouvrir mes pièces et le plan" : "Ouvrir ma pièce"))
@@ -3590,7 +3601,8 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
         ),
         state.imagesFinales.length > 1 && React.createElement('div', { className: "space-y-8 bg-white/5 rounded-[4rem] border border-white/10 p-12" },
           React.createElement('h3', { className: "text-4xl font-black" }, "Vue 3D de la maison entière"),
-          React.createElement('p', { className: "text-slate-400" }, "Une seule image 3D en coupe, toit retiré, avec toutes tes pièces et leur style. L'agencement est imaginé par l'IA."),
+          React.createElement('p', { className: "text-slate-400" }, "Une seule image 3D en coupe, toit retiré, avec toutes tes pièces et leur style. Les portes sont entrouvertes (l'IA en ajoute là où il n'y en a pas). L'agencement est imaginé par l'IA."),
+          React.createElement('button', { onClick: startAppend, className: "px-6 py-3 rounded-2xl font-black text-sm border-2 bg-slate-900 border-white/20 text-slate-200" }, "➕ Ajouter des pièces"),
           React.createElement('label', { className: "inline-block mr-4 px-6 py-5 bg-white/10 rounded-2xl font-black cursor-pointer hover:bg-white/20 transition-all" }, "📥 Importer ma vue 3D (gratuit)",
             React.createElement('input', { type: 'file', accept: 'image/*', className: 'hidden', onChange: async e => { const f = e.target.files?.[0]; if (f) setVue3d(await fileToPngDataUrl(f)); e.target.value = ''; } })),
           React.createElement('button', { onClick: runVue3d, disabled: vue3dLoading, className: "px-10 py-5 bg-blue-600 rounded-2xl font-black hover:bg-blue-500 disabled:opacity-40 transition-all" }, vue3dLoading ? "Génération..." : (vue3d ? "Régénérer la vue 3D" : "Générer la vue 3D")),
@@ -3599,7 +3611,7 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
             React.createElement('img', { src: vue3d, className: "w-full h-full object-cover", alt: "Vue 3D de la maison" }),
             React.createElement('button', { onClick: () => downloadBlob(vue3d, 'Vue_3D_maison.png'), className: "absolute top-4 right-4 p-3 bg-blue-600 rounded-xl" }, React.createElement(Download, { size: 18 })))
         ),
-        state.imagesFinales.length > 1 && React.createElement('div', { className: "space-y-8 bg-white/5 rounded-[4rem] border border-white/10 p-12" },
+        false && React.createElement('div', { className: "space-y-8 bg-white/5 rounded-[4rem] border border-white/10 p-12" },
           React.createElement('h3', { className: "text-4xl font-black" }, "Plan interactif : relier les pièces par des portes"),
           React.createElement('div', { className: "text-slate-300 space-y-2" },
             React.createElement('p', null, "Tu n'as rien à placer : les pièces se rangent toutes seules sur le plan. Dis seulement quelles pièces communiquent entre elles."),
