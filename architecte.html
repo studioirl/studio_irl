@@ -2436,6 +2436,14 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
     }
     newProject('archisplit'); updateState({ page: 'mode-isole' });
   };
+  const openArchiProject = async (id) => {
+    const d = await idbGet('proj:' + id);
+    const am = d && Array.isArray(d.imagesFinales) ? d.imagesFinales.find(i => i.id === 'archi-master') : null;
+    if (!am) return;
+    restoringRef.current = true; projIdRef.current = id; projKindRef.current = 'archisplit';
+    setState(prev => ({ ...prev, imagesFinales: d.imagesFinales, page: 'mode-isole' })); setMasterImageForSplit(am.url); setManual(null);
+    try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {}
+  };
   const [importTab, setImportTab] = useState(null);
   const [pickOpen, setPickOpen] = useState(false);
   const [pickProj, setPickProj] = useState(null);
@@ -3106,6 +3114,16 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
                 React.createElement('img', { src: sl.url, className: "w-full aspect-video object-cover", alt: sl.label }),
                 React.createElement('button', { onClick: () => downloadBlob(sl.url, `Decoupage_${sl.id}.png`), title: "Télécharger", className: "absolute top-2 right-2 w-10 h-10 rounded-full bg-blue-600 text-white flex items-center justify-center cursor-pointer" }, React.createElement(Download, { size: 18 })),
                 React.createElement('div', { className: "p-2 text-xs font-black text-slate-600" }, sl.label)))));
+        })(),
+        (() => {
+          const olds = (projects || []).filter(pr => pr.kind === 'archisplit' && pr.id !== projIdRef.current);
+          if (!olds.length) return null;
+          return React.createElement('div', { className: "bg-white p-8 rounded-[2rem] shadow-xl border space-y-5" },
+            React.createElement('div', { className: "font-black text-2xl" }, "📁 Mes anciennes images découpées"),
+            React.createElement('div', { className: "grid grid-cols-2 sm:grid-cols-4 gap-4" },
+              olds.map(pr => React.createElement('button', { key: pr.id, onClick: () => openArchiProject(pr.id), className: "text-left rounded-2xl overflow-hidden border-2 border-slate-200 hover:border-blue-500 bg-slate-50 cursor-pointer" },
+                pr.thumb && React.createElement('img', { src: pr.thumb, className: "w-full aspect-video object-cover", alt: "" }),
+                React.createElement('div', { className: "p-2 text-xs font-black text-slate-600" }, `${pr.slices || 0} découpage${(pr.slices || 0) > 1 ? 's' : ''} · ${new Date(pr.savedAt).toLocaleDateString('fr-FR')}`)))));
         })()
       ),
       React.createElement(SiteFooter)
