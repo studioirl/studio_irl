@@ -2424,6 +2424,17 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
     } catch (err) { setError('Erreur : ' + (err?.message || '')); updateState({ loading: false }); }
   };
   const autoVue3dRef = useRef(false);
+  const openIsole = async () => {
+    const cur = (state.imagesFinales || []).find(i => i.id === 'archi-master');
+    if (cur) { setMasterImageForSplit(cur.url); updateState({ page: 'mode-isole' }); return; }
+    const last = (projects || []).find(p => p.kind === 'archisplit');
+    if (last) {
+      const d = await idbGet('proj:' + last.id);
+      const am = d && Array.isArray(d.imagesFinales) ? d.imagesFinales.find(i => i.id === 'archi-master') : null;
+      if (am) { restoringRef.current = true; projIdRef.current = last.id; projKindRef.current = 'archisplit'; setState(prev => ({ ...prev, imagesFinales: d.imagesFinales, page: 'mode-isole' })); setMasterImageForSplit(am.url); return; }
+    }
+    newProject('archisplit'); updateState({ page: 'mode-isole' });
+  };
   const [importTab, setImportTab] = useState(null);
   const [pickOpen, setPickOpen] = useState(false);
   const [pickProj, setPickProj] = useState(null);
@@ -2853,7 +2864,9 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
       const url = await cropDataUrl(masterUrl, rr);
       const sl = { id: 'FREE_' + Date.now(), label: '✂️ Recadrage gratuit', rect: rr, url, free: true };
       if (state.page === 'mode-isole') {
-        updateState(prev => { const old = (prev.imagesFinales || []).find(i => i.id === 'archi-master'); return { ...prev, imagesFinales: [{ id: 'archi-master', piece: 'Master Image', url: masterUrl, prompt: 'Master', slices: [...(old ? (old.slices || []) : []), sl] }], page: 'resultat' }; });
+        updateState(prev => { const old = (prev.imagesFinales || []).find(i => i.id === 'archi-master'); return { ...prev, imagesFinales: [{ id: 'archi-master', piece: 'Master Image', url: masterUrl, prompt: 'Master', slices: [...(old ? (old.slices || []) : []), { ...sl, label: '✂️ Recadrage ' + ((old ? (old.slices || []).length : 0) + 1) }] }] }; });
+        setManual(null);
+        return;
       } else {
         updateState(prev => ({ ...prev, imagesFinales: prev.imagesFinales.map(img => img.id === imageId ? { ...img, slices: [...(img.slices || []), sl] } : img) }));
       }
@@ -2945,36 +2958,9 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
         React.createElement('button', { onClick: () => setActiveSplitId(null), className: "absolute top-8 right-8 p-3 hover:bg-slate-100 rounded-full" }, React.createElement(X, {})),
         React.createElement('div', { className: "space-y-2" },
           React.createElement('h3', { className: "text-4xl font-black flex items-center gap-4" }, React.createElement(Scissors, { className: "text-blue-600" }), " ArchiSplit — Découpage technique"),
-          React.createElement('p', { className: "text-slate-500 text-lg" }, "Place le cadre rouge sur la zone voulue (au doigt), vérifie l'aperçu, puis choisis : recadrage gratuit ou recréation en 4K par l'IA.")
+          React.createElement('p', { className: "text-slate-500 text-lg" }, "Place le cadre rouge sur la zone voulue (au doigt), vérifie l'aperçu, puis clique sur « Recadrer gratuit ».")
         ),
-        zonePicker((state.imagesFinales.find(i => i.id === activeSplitId) || {}).url, activeSplitId),
-        React.createElement('details', { className: "rounded-2xl border-2 border-slate-200 p-4" },
-        React.createElement('summary', { className: "font-black text-lg cursor-pointer" }, "Plus d'angles préfabriqués (avancé)"),
-        React.createElement('div', { className: "grid grid-cols-1 md:grid-cols-2 gap-4 mt-4" },
-          manualRect && manualRect.w > 0.08 && React.createElement('div', { className: "p-6 rounded-2xl border-4 border-red-500 bg-red-50 font-bold" }, "🟥 Ma zone (dessinée)"),
-          getSplitOptions().map(slice =>
-            React.createElement('button', {
-              key: slice.id,
-              onClick: () => setSelectedSlices(prev => prev.includes(slice.id) ? prev.filter(id => id !== slice.id) : [...prev, slice.id]),
-              className: `p-6 rounded-2xl border-4 text-left transition-all ${selectedSlices.includes(slice.id) ? 'border-blue-600 bg-blue-50' : 'border-slate-100 bg-slate-50 hover:bg-white hover:border-slate-300'}`
-            },
-              React.createElement('div', { className: "flex items-center gap-4" },
-                React.createElement('div', { className: `w-6 h-6 rounded-full border-2 flex items-center justify-center ${selectedSlices.includes(slice.id) ? 'border-blue-600 bg-blue-600' : 'border-slate-300'}` },
-                  selectedSlices.includes(slice.id) && React.createElement(CheckCircle2, { size: 14, className: "text-white" })
-                ),
-                React.createElement('div', {},
-                  React.createElement('div', { className: "font-bold text-slate-900" }, slice.label),
-                  React.createElement('div', { className: "text-[10px] text-slate-500 uppercase font-black tracking-widest mt-1" }, (slice.rect ? 'Zone recadrée' : `FOV: ${slice.camera_fov}°`))
-                )
-              )
-            )
-          )
-        )),
-        React.createElement('button', {
-          onClick: () => runArchiSplit(activeSplitId),
-          disabled: selectedSlices.length === 0,
-          className: "w-full py-8 bg-blue-600 text-white rounded-full font-black text-2xl shadow-xl disabled:opacity-50"
-        }, "Extraire les plans")
+        zonePicker((state.imagesFinales.find(i => i.id === activeSplitId) || {}).url, activeSplitId)
       )
     ),
 
@@ -2982,7 +2968,7 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
     state.page === 'accueil' && React.createElement(HomePage, {
       engine, hasKey, onNeedKey, projects, onStart: handleStart,
       onOptional: () => { newProject('unique'); setOptStyleRefs([]); setOptRefProj(null); setOptRefOpen(false); updateState(p => ({ ...p, config: { ...p.config, modeOptionnel: true } })); updateState({ page: 'mode-optionnel' }); },
-      onIsole: () => { if (!(state.imagesFinales || []).some(i => i.id === 'archi-master')) newProject('archisplit'); updateState({ page: 'mode-isole' }); },
+      onIsole: openIsole,
       onTravaux: () => { newProject('travaux'); updateState({ page: 'mode-travaux' }); },
       onImport: () => { newProject('import'); setImportTab('3d'); updateState({ page: 'import' }); },
       onVues: () => { newProject('vues'); updateState({ page: 'mode-vues' }); },
@@ -3096,9 +3082,9 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
         React.createElement('div', { className: "bg-white p-8 rounded-[2rem] shadow-xl border flex flex-wrap items-center justify-between gap-6" },
           React.createElement('div', { className: "space-y-1 max-w-2xl" }, React.createElement('div', { className: "font-black text-2xl" }, "🎬 Nouvelle vue : ce qui ne se découpe pas"), React.createElement('p', { className: "text-slate-500" }, "Le découpage ne peut pas montrer ce qui est derrière la caméra. Ici, l'IA crée une autre prise de vue de ta pièce (grand angle depuis un coin) ou révèle ce qu'on ne voit pas sur l'image.")),
           React.createElement('button', { onClick: () => { newProject('vues'); if (masterImageForSplit) setVuesImg(masterImageForSplit); updateState({ page: 'mode-vues' }); }, className: "px-8 py-5 bg-blue-600 text-white rounded-2xl font-black text-lg hover:bg-blue-700 cursor-pointer" }, masterImageForSplit ? "Créer une nouvelle vue de cette image" : "Créer une nouvelle vue")),
-        React.createElement('div', { className: "grid grid-cols-1 lg:grid-cols-2 gap-12" },
+        React.createElement('div', { className: "max-w-3xl mx-auto w-full" },
           React.createElement('div', { className: "space-y-8 bg-white p-12 rounded-[3rem] shadow-xl border" },
-            React.createElement('div', { className: "space-y-2" }, React.createElement('h3', { className: "text-3xl font-black flex items-center gap-3" }, React.createElement(Camera, { className: "text-blue-600" }), " 1. Image Master"), React.createElement('p', { className: "text-slate-500" }, "Importez le rendu ou la photo à découper.")),
+            React.createElement('div', { className: "space-y-2" }, React.createElement('h3', { className: "text-3xl font-black flex items-center gap-3" }, React.createElement(Camera, { className: "text-blue-600" }), " 1. Image Master"), React.createElement('p', { className: "text-slate-500" }, "Importez le rendu ou la photo à découper. Place le cadre rouge, puis « Recadrer gratuit » : chaque recadrage reste en dessous.")),
             !masterImageForSplit
               ? React.createElement('label', { className: "block w-full aspect-video border-4 border-dashed border-slate-200 rounded-[2rem] hover:border-blue-500 transition-all cursor-pointer bg-slate-50 group" },
                   React.createElement('input', { type: "file", accept: "image/*", className: "hidden", onChange: (e) => { const file = e.target.files?.[0]; if (file) { const r = new FileReader(); r.onload = (ev) => setMasterImageForSplit(ev.target?.result); r.readAsDataURL(file); } } }),
@@ -3109,24 +3095,21 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
                   React.createElement('button', { onClick: () => { setMasterImageForSplit(null); setManual(null); setSelectedSlices([]); }, className: "absolute top-4 right-4 z-10 p-3 bg-red-500 text-white rounded-full shadow-lg" }, React.createElement(Trash2, {}))
                 )
           ),
-          React.createElement('div', { className: "space-y-8 bg-white p-12 rounded-[3rem] shadow-xl border" },
-            React.createElement('div', { className: "space-y-2" }, React.createElement('h3', { className: "text-3xl font-black flex items-center gap-3" }, React.createElement(Camera, { className: "text-blue-600" }), " 2. Plans Techniques"), React.createElement('p', { className: "text-slate-500" }, "Place le cadre rouge sur l'image (à gauche) : l'aperçu et les deux boutons apparaissent juste sous l'image.")),
-            React.createElement('details', { className: "rounded-2xl border-2 border-slate-200 p-4" },
-            React.createElement('summary', { className: "font-black text-lg cursor-pointer" }, "Plus d'angles préfabriqués (avancé)"),
-            React.createElement('div', { className: "grid grid-cols-1 gap-3 max-h-[400px] overflow-y-auto pr-4 mt-4" },
-              manualRect && manualRect.w > 0.08 && React.createElement('div', { className: "p-6 rounded-2xl border-4 border-red-500 bg-red-50 font-bold" }, "🟥 Ma zone (dessinée)"),
-              getSplitOptions().map(slice =>
-                React.createElement('button', { key: slice.id, onClick: () => setSelectedSlices(prev => prev.includes(slice.id) ? prev.filter(id => id !== slice.id) : [...prev, slice.id]), className: `p-5 rounded-2xl border-4 text-left transition-all flex items-center justify-between ${selectedSlices.includes(slice.id) ? 'border-blue-600 bg-blue-50' : 'border-slate-100 bg-slate-50'}` },
-                  React.createElement('span', { className: "font-bold text-slate-900" }, slice.label),
-                  React.createElement('div', { className: `w-6 h-6 rounded-full border-2 flex items-center justify-center ${selectedSlices.includes(slice.id) ? 'border-blue-600 bg-blue-600' : 'border-slate-300'}` },
-                    selectedSlices.includes(slice.id) && React.createElement(CheckCircle2, { size: 14, className: "text-white" })
-                  )
-                )
-              )
-            )),
-            React.createElement('button', { onClick: () => runArchiSplit('archi-isole'), disabled: !masterImageForSplit || selectedSlices.length === 0, className: "w-full py-8 bg-blue-600 text-white rounded-full font-black text-2xl shadow-xl hover:bg-blue-700 disabled:opacity-30 disabled:cursor-not-allowed flex items-center justify-center gap-4 transition-all" }, "Démarrer le Découpage ", React.createElement(Sparkles, {}))
-          )
-        )
+        ),
+        (() => {
+          const am = (state.imagesFinales || []).find(i => i.id === 'archi-master');
+          const all = am && am.slices ? am.slices.filter(x => x && x.url) : [];
+          if (!all.length) return null;
+          const last3 = all.slice().reverse();
+          return React.createElement('div', { className: "bg-white p-8 rounded-[2rem] shadow-xl border space-y-5" },
+            React.createElement('div', { className: "flex items-center justify-between gap-4 flex-wrap" },
+              React.createElement('div', { className: "font-black text-2xl" }, `🕘 Mes recadrages gratuits (${all.length})`)),
+            React.createElement('div', { className: "grid grid-cols-1 sm:grid-cols-3 gap-4" },
+              last3.map(sl => React.createElement('div', { key: sl.id, className: "relative rounded-2xl overflow-hidden border-2 border-slate-200 bg-slate-50" },
+                React.createElement('img', { src: sl.url, className: "w-full aspect-video object-cover", alt: sl.label }),
+                React.createElement('button', { onClick: () => downloadBlob(sl.url, `Decoupage_${sl.id}.png`), title: "Télécharger", className: "absolute top-2 right-2 w-10 h-10 rounded-full bg-blue-600 text-white flex items-center justify-center cursor-pointer" }, React.createElement(Download, { size: 18 })),
+                React.createElement('div', { className: "p-2 text-xs font-black text-slate-600" }, sl.label)))));
+        })()
       ),
       React.createElement(SiteFooter)
     ),
