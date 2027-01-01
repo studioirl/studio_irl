@@ -1907,7 +1907,7 @@ const SiteFooter = () => {
   return e('footer', { className: 'ah-foot' },
       e('div', { className: 'ah-foot-t' }, 'Studio Architecte · Studio IRL'),
       e('p', { className: 'ah-foot-p' }, "Outil réservé aux membres de Studio IRL, pour un usage strictement personnel. Il est interdit de le partager, le revendre, le copier ou de donner accès à ta session. Les images sont générées avec ta propre clé API et ton propre compte : tu es seul(e) responsable des coûts, des contenus créés et de leur utilisation. N'utilise que des photos dont tu as les droits et, pour les personnes reconnaissables, leur accord. Ne divulgue jamais ta clé API. Studio IRL ne peut être tenu responsable de l'usage des images générées."),
-      e('div', { className: 'ah-foot-c' }, '© ' + new Date().getFullYear() + ' Studio IRL · Studio Architecte'));
+      e('div', { className: 'ah-foot-c' }, '© ' + new Date().getFullYear() + ' Studio IRL · Studio Architecte · Version 81'));
 };
 
 const LandingPage = ({ onEnter }) => {
@@ -2506,6 +2506,7 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
   useEffect(() => {
     if (!state.imagesFinales.length) return;
     const t = setTimeout(async () => {
+      try {
       if (!projIdRef.current) projIdRef.current = 'p' + Date.now();
       const id = projIdRef.current, kind = projKindRef.current, imgs = state.imagesFinales;
       await idbSet('proj:' + id, { imagesFinales: imgs, vue3d, planPos, links, stairViews, type: state.config.type, kind, savedAt: Date.now() });
@@ -2515,6 +2516,7 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
       const meta = { id, kind, type: state.config.type, savedAt: Date.now(), n: imgs.length, slices: imgs.reduce((a, i) => a + (i.slices ? i.slices.length : 0), 0), has3d: !!vue3d, thumb, thumbId: imgs[0].id };
       ix = [meta, ...ix.filter(m => m.id !== id)];
       await idbSet('projets-index', ix); setProjects(ix.slice().sort((a, b) => b.savedAt - a.savedAt));
+      } catch (err) { setError("⚠️ Sauvegarde impossible : " + (err && err.message ? err.message : 'espace de stockage plein') + ". Télécharge tes images maintenant."); }
     }, 800);
     return () => clearTimeout(t);
   }, [state.imagesFinales, vue3d, planPos, links, stairViews]);
@@ -3084,6 +3086,7 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
         engineBadge
       ),
       React.createElement('main', { className: "max-w-6xl mx-auto p-12 space-y-16" },
+        error && React.createElement('div', { className: "p-6 bg-red-50 text-red-700 rounded-3xl border border-red-100 font-bold" }, error),
         React.createElement('div', { className: "bg-white p-8 rounded-[2rem] shadow-xl border flex flex-wrap items-center justify-between gap-6" },
           React.createElement('div', { className: "space-y-1 max-w-2xl" }, React.createElement('div', { className: "font-black text-2xl" }, "🎬 Nouvelle vue : ce qui ne se découpe pas"), React.createElement('p', { className: "text-slate-500" }, "Le découpage ne peut pas montrer ce qui est derrière la caméra. Ici, l'IA révèle ce qu'on ne voit pas sur l'image.")),
           React.createElement('button', { onClick: () => { newProject('vues'); if (masterImageForSplit) setVuesImg(masterImageForSplit); updateState({ page: 'mode-vues' }); }, className: "px-8 py-5 bg-blue-600 text-white rounded-2xl font-black text-lg hover:bg-blue-700 cursor-pointer" }, masterImageForSplit ? "Créer une nouvelle vue de cette image" : "Créer une nouvelle vue")),
