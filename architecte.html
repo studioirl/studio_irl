@@ -1300,6 +1300,7 @@ async function callKieGenerate(apiKey, promptText, referenceImageDataUri, aspect
 // ============================================================
 // UNIFIED GENERATE IMAGE
 // ============================================================
+const homeContinuityText = (piece, listing) => `HOME CONTINUITY (mandatory): ${listing} — these are OTHER ROOMS of the SAME home. The new room "${piece}" must clearly belong to this same home: same floor material and colour, same wall colours and finishes, same door model and window frames, same baseboards and ceiling, same colour palette, same furniture style and materials, same level of decoration. Do NOT copy their layout or their furniture placement and do NOT reuse their furniture: the new room has its own layout and its own furniture, as a real ${piece} needs. The room geometry comes from the structure image, not from these images.`;
 const generateImage = async (engine, apiKey, piece, type, subType, isEmpty = false, decorationParams = {}, gardenType, structureImageBase64, referencePhoto, refMode) => {
   const inspireOnly = refMode === 'inspire';
   const mainPrompt = buildPrompt(piece, type, subType, isEmpty, decorationParams, gardenType);
@@ -1311,12 +1312,16 @@ const generateImage = async (engine, apiKey, piece, type, subType, isEmpty = fal
     if (!isEmpty) { if (referencePhoto) refList.push(referencePhoto); else if (structureImageBase64) refList.push(structureImageBase64); }
     const itemStart = refList.length + 1;
     itemPhotos.forEach(i => refList.push(i.photo));
+    const styleRefs = isEmpty ? [] : (decorationParams.styleRefs || []).filter(r => r && r.url).slice(0, 5);
+    const styleStart = refList.length + 1;
+    styleRefs.forEach(r => refList.push(r.url));
+    const homeNote = styleRefs.length ? '\n' + homeContinuityText(piece, styleRefs.map((r, k) => `image ${styleStart + k} = ${r.piece}`).join('; ')) : '';
     const refImage = refList.length ? refList : null;
     const itemNote = itemPhotos.length ? `\nITEM REFERENCE IMAGES — each one is the exact model of one element of the room: ${itemPhotos.map((i, k) => `image ${itemStart + k} = ${i.label}${i.where ? ` (placement: ${i.where})` : ''}`).join('; ')}. Reproduce each one faithfully, exactly once.` : '';
     const styleNote = referencePhoto && !isEmpty
       ? (inspireOnly ? `\nINSPIRATION REFERENCE: take inspiration from the reference image ONLY for its color palette, materials, finishes and overall mood. Do NOT copy it: create your own different layout, furniture arrangement and objects. The result must be clearly a new room, not a copy of the reference.` : `\nSTYLE REFERENCE — MANDATORY: Reproduce a result nearly identical in style to the reference image. Same color palette, same materials, same furniture style, same lighting mood, same atmosphere. The result must look like it belongs to the same interior design project. DO NOT ignore the reference. DO NOT generate a generic room.`)
       : ((!isEmpty && structureImageBase64) ? "\nSTRUCTURE REFERENCE: use this image ONLY for the room geometry (proportions, door and window placements). It shows UNFINISHED raw concrete: in the result EVERY wall, floor and ceiling must be fully finished (painted walls, finished flooring, painted ceiling) with NO raw concrete visible anywhere." : '');
-    return await callKieGenerate(apiKey, mainPrompt + styleNote + itemNote, refImage);
+    return await callKieGenerate(apiKey, mainPrompt + styleNote + itemNote + homeNote, refImage);
   }
 
   // Vertex : parts multimodal
@@ -1338,6 +1343,11 @@ DO NOT generate a generic room. DO NOT ignore this image. This image IS the desi
 Deviation from this reference style is NOT acceptable.` });
   }
 
+  const vStyleRefs = isEmpty ? [] : (decorationParams.styleRefs || []).filter(r => r && r.url).slice(0, 5);
+  if (vStyleRefs.length) {
+    parts.push({ text: homeContinuityText(piece, vStyleRefs.map(r => r.piece).join(', ')) });
+    vStyleRefs.forEach(r => { parts.push({ text: `OTHER ROOM OF THE SAME HOME — ${r.piece}:` }); parts.push({ inlineData: { data: r.url.includes(',') ? r.url.split(',')[1] : r.url, mimeType: mimeOf(r.url) } }); });
+  }
   parts.push({ text: mainPrompt });
 
   if (structureImageBase64 && !isEmpty) {
@@ -2380,6 +2390,12 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
   const [import3d, setImport3d] = useState(null);
   const [importType, setImportType] = useState('maison');
   const [importBusy, setImportBusy] = useState(false);
+  const [optStyleRefs, setOptStyleRefs] = useState([]);
+  const [optRefProj, setOptRefProj] = useState(null);
+  const [optRefImgs, setOptRefImgs] = useState([]);
+  const [optRefOpen, setOptRefOpen] = useState(false);
+  const openOptRefProject = async (id) => { const d = await idbGet('proj:' + id); if (d && d.type && d.type !== state.config.type) updateState(p => ({ ...p, config: { ...p.config, type: d.type, piecesMulti: [], pieceOptionnelle: '', typePieceOptionnelle: '' } })); setOptRefProj(id); setOptRefImgs(d && Array.isArray(d.imagesFinales) ? d.imagesFinales.filter(i => i && i.url && !/^Porte|immeuble|Extérieur|Exterieur/.test(i.piece || '')) : []); };
+  const toggleOptRef = (i) => setOptStyleRefs(prev => prev.some(r => r.id === i.id) ? prev.filter(r => r.id !== i.id) : (prev.length >= 5 ? prev : [...prev, { id: i.id, piece: i.piece || 'Pièce', url: i.url }]));
   const [vuesImg, setVuesImg] = useState(null);
   const [vuesName, setVuesName] = useState('');
   const [vuesStudio, setVuesStudio] = useState(false);
@@ -2701,7 +2717,7 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
     updateState({ loading: true });
     try {
       const finalResults = [];
-      const decoParams = { style: state.config.houseStyle || 'Moderne', furnitureStyle: state.config.furnitureStyle, wallColor: state.config.wallColor, desc: state.descriptionDecoration, salonOptions: state.config.salonOptions, chambresDetail: state.config.chambresDetail, poolSecurityBarrier: state.config.poolSecurityBarrier, stairStyle: state.config.stairStyle, stairCustom: state.config.stairCustom, studioLayout: state.config.studioLayout, studioVelux: state.config.studioVelux, studioSurface: state.config.studioSurface, cornerView: !!state.config.modeOptionnel };
+      const decoParams = { style: state.config.houseStyle || 'Moderne', furnitureStyle: state.config.furnitureStyle, wallColor: state.config.wallColor, desc: state.descriptionDecoration, salonOptions: state.config.salonOptions, chambresDetail: state.config.chambresDetail, poolSecurityBarrier: state.config.poolSecurityBarrier, stairStyle: state.config.stairStyle, stairCustom: state.config.stairCustom, studioLayout: state.config.studioLayout, studioVelux: state.config.studioVelux, studioSurface: state.config.studioSurface, cornerView: !!state.config.modeOptionnel, styleRefs: state.config.modeOptionnel ? optStyleRefs : [] };
       for (const empty of state.imagesVides) {
         updateState({ loadingMessage: `${engine === 'kie' ? '🍌' : '🔷'} Rendu final : ${empty.piece}...` });
         const sub = empty.piece.match(/\(([^)]+)\)/)?.[1];
@@ -2797,6 +2813,7 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
 
   const startAppend = () => {
     appendRef.current = true;
+    setOptStyleRefs((state.imagesFinales || []).filter(i => i && i.url && !/^Porte|immeuble|Extérieur|Exterieur/.test(i.piece || '')).slice(0, 5).map(i => ({ id: i.id, piece: i.piece || 'Pièce', url: i.url })));
     updateState(p => ({ ...p, imagesVides: [], config: { ...p.config, modeOptionnel: true, piecesMulti: [], pieceOptionnelle: '', typePieceOptionnelle: '' }, page: 'mode-optionnel' }));
   };
   const addRoomImages = async (files) => {
@@ -2955,7 +2972,7 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
     // PAGE ACCUEIL
     state.page === 'accueil' && React.createElement(HomePage, {
       engine, hasKey, onNeedKey, projects, onStart: handleStart,
-      onOptional: () => { newProject('unique'); updateState(p => ({ ...p, config: { ...p.config, modeOptionnel: true } })); updateState({ page: 'mode-optionnel' }); },
+      onOptional: () => { newProject('unique'); setOptStyleRefs([]); setOptRefProj(null); setOptRefOpen(false); updateState(p => ({ ...p, config: { ...p.config, modeOptionnel: true } })); updateState({ page: 'mode-optionnel' }); },
       onIsole: () => { if (!(state.imagesFinales || []).some(i => i.id === 'archi-master')) newProject('archisplit'); updateState({ page: 'mode-isole' }); },
       onTravaux: () => { newProject('travaux'); updateState({ page: 'mode-travaux' }); },
       onImport: () => { newProject('import'); updateState({ page: 'import' }); },
@@ -3206,6 +3223,18 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
       React.createElement('main', { className: "max-w-6xl mx-auto p-12 space-y-16" },
         React.createElement('div', { className: "text-center space-y-4" }, React.createElement('h3', { className: "text-5xl font-black" }, "Quelle pièce veux-tu créer ?"), React.createElement('p', { className: "text-slate-500 text-xl" }, "Sélectionne une ou plusieurs pièces à générer en mode 4K")),
         locationField(),
+        React.createElement('div', { className: "max-w-3xl mx-auto bg-white rounded-3xl border-2 border-slate-200 p-6 space-y-4" },
+          React.createElement('div', { className: "flex items-center justify-between gap-4 flex-wrap" },
+            React.createElement('div', null, React.createElement('div', { className: "font-black text-lg" }, "🏠 Partir d'un projet déjà créé (facultatif)"), React.createElement('p', { className: "text-slate-500 text-sm" }, "Choisis des pièces déjà générées : la nouvelle pièce reprend leur style (sols, murs, portes, matières) pour rester dans le même ton.")),
+            React.createElement('button', { onClick: () => setOptRefOpen(o => !o), className: "px-5 py-3 bg-slate-100 hover:bg-slate-200 rounded-2xl font-black text-sm cursor-pointer" }, optRefOpen ? "Fermer" : "Choisir un projet")),
+          optStyleRefs.length > 0 && React.createElement('div', { className: "space-y-2" },
+            React.createElement('div', { className: "font-black text-blue-700" }, `✓ ${optStyleRefs.length} pièce${optStyleRefs.length > 1 ? 's' : ''} de référence`),
+            React.createElement('div', { className: "flex gap-3 flex-wrap" }, optStyleRefs.map(r => React.createElement('div', { key: r.id, className: "relative" }, React.createElement('img', { src: r.url, className: "w-24 h-16 object-cover rounded-xl border-2 border-blue-500", alt: r.piece }), React.createElement('button', { onClick: () => setOptStyleRefs(prev => prev.filter(x => x.id !== r.id)), className: "absolute -top-2 -right-2 w-6 h-6 rounded-full bg-red-600 text-white text-xs font-black cursor-pointer" }, "✕"), React.createElement('div', { className: "text-[10px] font-bold text-center" }, r.piece))))),
+          optRefOpen && (!optRefProj
+            ? React.createElement('div', { className: "grid grid-cols-2 md:grid-cols-3 gap-4" }, (projects || []).length === 0 ? React.createElement('p', { className: "text-slate-500" }, "Aucun projet en cours pour le moment.") : (projects || []).map(m => React.createElement('button', { key: m.id, onClick: () => openOptRefProject(m.id), className: "text-left bg-slate-50 hover:bg-blue-50 border-2 border-slate-200 hover:border-blue-400 rounded-2xl overflow-hidden cursor-pointer" }, m.thumb && React.createElement('img', { src: m.thumb, className: "w-full aspect-video object-cover", alt: "" }), React.createElement('div', { className: "p-3" }, React.createElement('div', { className: "font-black text-sm" }, GROUP_LABELS[projGroup(m)] || KIND_LABELS[m.kind] || 'Projet'), React.createElement('div', { className: "text-xs text-slate-500 font-bold" }, `${m.n} pièce(s) · ${new Date(m.savedAt).toLocaleDateString('fr-FR')}`)))))
+            : React.createElement('div', { className: "space-y-3" },
+                React.createElement('div', { className: "flex items-center justify-between gap-3" }, React.createElement('div', { className: "font-black" }, "Touche les pièces de référence (5 maximum)"), React.createElement('button', { onClick: () => { setOptRefProj(null); setOptRefImgs([]); }, className: "px-4 py-2 bg-slate-100 rounded-xl font-black text-sm cursor-pointer" }, "← Autres projets")),
+                React.createElement('div', { className: "grid grid-cols-2 md:grid-cols-3 gap-4" }, optRefImgs.map(i => { const on = optStyleRefs.some(r => r.id === i.id); return React.createElement('button', { key: i.id, onClick: () => toggleOptRef(i), className: `relative text-left rounded-2xl overflow-hidden border-4 cursor-pointer ${on ? 'border-blue-600' : 'border-slate-200'}` }, React.createElement('img', { src: i.url, className: "w-full aspect-video object-cover", alt: i.piece }), React.createElement('div', { className: "p-2 font-black text-xs" }, i.piece), on && React.createElement('div', { className: "absolute top-2 right-2 w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center font-black" }, "✓")); }))))),
         React.createElement('div', { className: "grid grid-cols-3 gap-8 max-w-5xl mx-auto" },
           React.createElement('button', { onClick: () => updateState(p => ({ ...p, config: { ...p.config, type: 'maison', piecesMulti: [], pieceOptionnelle: '', typePieceOptionnelle: '' } })), className: `p-12 rounded-3xl border-4 transition-all ${state.config.type === 'maison' ? 'border-blue-600 bg-blue-50' : 'border-slate-200 bg-white'}` }, React.createElement(Home, { size: 48, className: "mx-auto mb-4 text-blue-500" }), React.createElement('div', { className: "font-black text-2xl text-slate-900" }, "Villa")),
           React.createElement('button', { onClick: () => updateState(p => ({ ...p, config: { ...p.config, type: 'appartement', piecesMulti: [], pieceOptionnelle: '', typePieceOptionnelle: '' } })), className: `p-12 rounded-3xl border-4 transition-all ${state.config.type === 'appartement' ? 'border-blue-600 bg-blue-50' : 'border-slate-200 bg-white'}` }, React.createElement(Building2, { size: 48, className: "mx-auto mb-4 text-blue-500" }), React.createElement('div', { className: "font-black text-2xl text-slate-900" }, "Appartement")),
