@@ -1056,7 +1056,7 @@ const cornerViewRule = (piece, type, P, raw) => {
   if (!(P && P.cornerView) || NO_DOOR_VIEW.test(piece || '')) return '';
   const geo = `CORNER WIDE VIEW: the camera stands in a CORNER of the room at eye height and looks diagonally across it, so that TWO walls are visible at once: both the LEFT side and the RIGHT side of the room can be seen in the same image, with the door of the room in view. The wide view must NOT make the room bigger: keep its real size and proportions.`;
   if (raw) return geo;
-  return geo + `\nLOOK OF THE IMAGE: a frame from a real film shot inside a real apartment, not a real-estate render: cinematic, soft natural daylight, slightly muted natural colours, gentle film grain, believable depth and wear.`;
+  return geo + `\nLOOK OF THE IMAGE: a frame from a real film shot inside a real apartment, not a real-estate render: cinematic, soft natural daylight, slightly muted natural colours, gentle film grain, believable depth and wear. ALL LIGHTS ARE OFF: every ceiling light, pendant, wall light, lamp and LED strip is switched off (dark, no glow, no warm halo); the only light is natural daylight, even though film stills usually show lit lamps.`;
 };
 const buildPrompt = (piece, type, subType, isEmpty, decorationParams, gardenType) => {
   const constraints = getPieceConstraints(piece, type, subType, isEmpty, gardenType, decorationParams);
@@ -1300,7 +1300,7 @@ async function callKieGenerate(apiKey, promptText, referenceImageDataUri, aspect
 // ============================================================
 // UNIFIED GENERATE IMAGE
 // ============================================================
-const homeContinuityText = (piece, listing) => `HOME CONTINUITY (mandatory): ${listing} — these are OTHER ROOMS of the SAME home. The new room "${piece}" must clearly belong to this same home: same floor material and colour, same wall colours and finishes, same door model and window frames, same baseboards and ceiling, same colour palette, same furniture style and materials, same level of decoration. Do NOT copy their layout or their furniture placement and do NOT reuse their furniture: the new room has its own layout and its own furniture, as a real ${piece} needs. The room geometry comes from the structure image, not from these images.`;
+const homeContinuityText = (piece, listing) => `HOME CONTINUITY (mandatory): ${listing} — these are OTHER ROOMS of the SAME home. The new room "${piece}" must clearly belong to this same home: same floor material and colour, same wall colours and finishes, same door model and window frames, same baseboards and ceiling, same colour palette, same furniture style and materials, same level of decoration. Do NOT copy their layout or their furniture placement and do NOT reuse their furniture: the new room has its own layout and its own furniture, as a real ${piece} needs. The room geometry comes from the structure image, not from these images. LIGHTS: even if the lamps, pendants, wall lights or LED strips are switched on in these other rooms, render EVERY light fixture of the new room completely OFF (dark, no glow, no warm halo), with natural daylight only.`;
 const generateImage = async (engine, apiKey, piece, type, subType, isEmpty = false, decorationParams = {}, gardenType, structureImageBase64, referencePhoto, refMode) => {
   const inspireOnly = refMode === 'inspire';
   const mainPrompt = buildPrompt(piece, type, subType, isEmpty, decorationParams, gardenType);
@@ -1408,7 +1408,7 @@ SCALE: real-life proportions of the room as in image 1${studio ? ', a compact st
 Create a NEW photo of this SAME room from a hidden viewpoint: ${angle.dir}.
 LOGIC OF THE HIDDEN PART (most important). Reason first, then draw. Step 1: work out where the camera stands in image 1 and which walls and zones are visible. Step 2: work out what a real room of this type needs and normally contains that is NOT visible in image 1: the way in (the door and what lies beyond it, the space you come from), a window if none is visible, the heating, appliances or fixtures, storage, a bin, a coat area. Step 3: place exactly those missing elements on the hidden side, arranged the way they would logically be in a real home and consistent with the room as seen in image 1. It is about real-life logic, not about looking nicer or less nice. Show only the small part of the room that is missing: do NOT enlarge the room, do NOT invent a new big space, an empty corridor, an empty hall or an empty area.${studio ? ' In a studio flat the wall behind the camera is the short ENTRANCE ZONE of the flat, only 1 to 2 m deep: the front door, a small coat/shoe storage, a wall-mounted radiator and a built-in cupboard, in the same style as image 1.' : ''}${entryUrl ? ' This entrance zone must match IMAGE 2 (same door, same floor, same walls and style).' : ''}
 STRICT FIDELITY: same room, same walls, floor, ceiling, colours, materials, style and daylight as image 1. Anything already visible in image 1 (furniture, windows, doors, decoration) keeps exactly the same design and position if it appears in this new view; do not duplicate or change it. The newly visible wall is a DIFFERENT wall from the walls already seen in image 1: do not copy the windows, doors, skylights, wardrobes or cabinets of image 1 onto it. Furniture of image 1 that is close to the camera may be seen from its other side. The result is a finished, lived-in, lightly furnished part of the same home, never an empty or bare room.${studio ? ' Keep exactly the same compact room size and ceiling height as image 1; any window shows only neighbouring buildings, rooftops, street or sky.' : ''}
-LOOK OF THE IMAGE: a frame from a real film shot inside a real apartment, not a real-estate render: cinematic, soft natural daylight, slightly muted natural colours, gentle film grain, believable depth and wear. WIDE VIEW: a wide rectilinear lens that shows the space in depth, with two walls visible at once so that both the LEFT side and the RIGHT side of the room can be seen in the same image, and with the door(s) of this part of the home in view (one of them slightly ajar, only a plain passage visible behind it). The wide view must NOT make the room bigger: keep its real size and proportions.
+LOOK OF THE IMAGE: a frame from a real film shot inside a real apartment, not a real-estate render: cinematic, soft natural daylight, slightly muted natural colours, gentle film grain, believable depth and wear. WIDE VIEW: a wide rectilinear lens that shows the space in depth, with two walls visible at once so that both the LEFT side and the RIGHT side of the room can be seen in the same image, and with the door(s) of this part of the home in view (one of them slightly ajar, only a plain passage visible behind it). The wide view must NOT make the room bigger: keep its real size and proportions. ALL LIGHTS ARE OFF: no lamp, pendant, wall light or LED strip is lit (dark, no glow), natural daylight only.
 MATERIALS (copy exactly from image 1, do not change them): the FLOOR is exactly the same material, colour, pattern and tile or board size as the floor of image 1 (never replace tiles by parquet or the reverse); the WALLS keep the same finishes and colours as image 1 (same wood panelling, same paint colour); same ceiling, same joinery, same door and window style. POSITIONS: when the camera turns, the elements of image 1 are seen on the mirrored side (what was on the right of image 1 is on the LEFT of a view turned 180 degrees); in particular a staircase, a mezzanine, a kitchen or a window of image 1 that would be inside this new view must appear on the correct side, with the same design.${noteLine}\nEvery light fixture is OFF (dark, no glow), even if it is lit in image 1. Natural daylight only. No people, no text.`;
   if (engine === 'kie') return await callKieGenerate(apiKey, prompt, entryUrl ? [roomUrl, entryUrl] : [roomUrl]);
   const d = u => u.includes(',') ? u.split(',')[1] : u;
@@ -1423,7 +1423,7 @@ const generateCornerView = async (engine, apiKey, roomPiece, roomUrl, note, stud
   const prompt = `Architectural interior photography, photorealistic, 4K. IMAGE 1 is a finished room "${roomPiece}". Create a NEW PHOTOGRAPH of the SAME room from a DIFFERENT VIEWPOINT: the camera stands in a CORNER of the room at eye height and looks diagonally across it with a wide rectilinear lens, so that TWO walls are visible at once (both the LEFT side and the RIGHT side of the room can be seen in the same image) and the door(s) of the room are in view, one of them slightly ajar with only a plain passage visible behind it.
 STRICT FIDELITY (most important): it is exactly the same room as image 1: same furniture in the same places, same floor material, same wall colours and finishes, same windows, radiators, light fixtures and decoration. Do not redesign, replace, add or remove anything that is visible in image 1. The parts of the room that image 1 does not show must be a logical continuation of the same room, as in a real room of this type (door, window, heating, storage, appliances where they would really be).
 The wide view must NOT make the room bigger: keep its real size and proportions${studio ? ' (compact studio, same ceiling height)' : ''}.
-LOOK OF THE IMAGE: a frame from a real film shot inside a real apartment, not a real-estate render: cinematic, soft natural daylight, slightly muted natural colours, gentle film grain, believable depth and wear.${noteLine}
+LOOK OF THE IMAGE: a frame from a real film shot inside a real apartment, not a real-estate render: cinematic, soft natural daylight, slightly muted natural colours, gentle film grain, believable depth and wear. All lights are switched off (no lamp glow at all), natural daylight only.${noteLine}
 Every light fixture is OFF (dark, no glow), even if it is lit in image 1. Natural daylight only. No people, no text.`;
   if (engine === 'kie') return await callKieGenerate(apiKey, prompt, [roomUrl]);
   const d = u => u.includes(',') ? u.split(',')[1] : u;
@@ -1943,10 +1943,9 @@ const HomePage = ({ engine, hasKey, onNeedKey, projects, onStart, onOptional, on
   const cards = [
     { n: '01', big: true, slot: 'projet', title: 'Projet complet', desc: "Construis toute la maison, étage par étage, puis décore chaque pièce à ton goût.", cta: 'Commencer', go: onStart },
     { n: '02', big: true, slot: 'piece', title: 'Pièce unique', desc: "Crée une seule pièce, à ton idée : un salon, une chambre, une cuisine ou un dressing.", cta: 'Créer une pièce', go: onOptional },
-    { n: '03', slot: 'archisplit', title: 'ArchiSplit', desc: "Découpe une image en plans, angles et gros plans, sans refaire toute la pièce.", cta: 'Ouvrir ArchiSplit', go: onIsole },
+    { n: '03', slot: 'archisplit', title: 'ArchiSplit', desc: "Découpe une image en plans, angles et gros plans, ou révèle ce qui est derrière la caméra, sans refaire toute la pièce.", cta: 'Ouvrir ArchiSplit', go: onIsole },
     { n: '04', slot: 'travaux', title: 'Mode Travaux', desc: "Mets en scène un chantier en cours, puis le résultat une fois terminé.", cta: 'Lancer les travaux', go: onTravaux },
-    { n: '05', slot: 'plans', title: 'Importer mes pièces', desc: "Tu as déjà tes pièces ? Importe-les sans rien recréer : génère la vue 3D de ta maison.", cta: 'Importer', go: onImport },
-    { n: '06', slot: 'vues', title: 'Nouvelles vues', desc: "Importe une image de pièce : change de prise de vue ou révèle ce qui est derrière la caméra.", cta: 'Ouvrir', go: onVues }
+    { n: '05', slot: 'plans', title: 'Importer mes pièces', desc: "Tu as déjà tes pièces ? Importe-les sans rien recréer : génère la vue 3D de ta maison.", cta: 'Importer', go: onImport }
   ];
   return e('div', { className: 'ah-root' },
     e('div', { className: 'ah-nav' },
@@ -2304,6 +2303,15 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
       updateState({ loading: false });
     } catch (err) { setError('Erreur angles cachés : ' + (err?.message || '')); updateState({ loading: false }); }
   };
+  const runCorner = async (img) => {
+    updateState({ loading: true, loadingMessage: 'Autre prise de vue...' });
+    try {
+      const studio = state.config.type === 'studio' && /^Studio Pièce principale/.test(img.piece || '');
+      const url = await generateCornerView(engine, apiKey, img.piece, img.url, hiddenNote[img.id] || '', studio);
+      const sl = { id: 'hid-corner-' + Date.now(), label: '🎬 Autre prise de vue', url, hidden: true };
+      updateState(prev => ({ ...prev, imagesFinales: prev.imagesFinales.map(x => x.id === img.id ? { ...x, slices: [...(x.slices || []), sl] } : x), loading: false }));
+    } catch (err) { setError('Erreur nouvelle vue : ' + (err?.message || '')); updateState({ loading: false }); }
+  };
   const [masterImageForSplit, setMasterImageForSplit] = useState(null);
   const [manualRect, setManualRect] = useState(null);
   const manualRectRef = useRef(null);
@@ -2416,6 +2424,7 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
     } catch (err) { setError('Erreur : ' + (err?.message || '')); updateState({ loading: false }); }
   };
   const autoVue3dRef = useRef(false);
+  const [importTab, setImportTab] = useState(null);
   const [pickOpen, setPickOpen] = useState(false);
   const [pickProj, setPickProj] = useState(null);
   const [pickImgs, setPickImgs] = useState([]);
@@ -2975,7 +2984,7 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
       onOptional: () => { newProject('unique'); setOptStyleRefs([]); setOptRefProj(null); setOptRefOpen(false); updateState(p => ({ ...p, config: { ...p.config, modeOptionnel: true } })); updateState({ page: 'mode-optionnel' }); },
       onIsole: () => { if (!(state.imagesFinales || []).some(i => i.id === 'archi-master')) newProject('archisplit'); updateState({ page: 'mode-isole' }); },
       onTravaux: () => { newProject('travaux'); updateState({ page: 'mode-travaux' }); },
-      onImport: () => { newProject('import'); updateState({ page: 'import' }); },
+      onImport: () => { newProject('import'); setImportTab('3d'); updateState({ page: 'import' }); },
       onVues: () => { newProject('vues'); updateState({ page: 'mode-vues' }); },
       onOpen: resumeProject, onDelete: deleteProject
     }),
@@ -2987,7 +2996,11 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
         React.createElement('h2', { className: "text-2xl font-serif font-bold italic" }, "Importer mes pièces"),
         engineBadge
       ),
-      React.createElement('main', { className: "max-w-5xl mx-auto p-12 space-y-10" },
+      importTab === null ? React.createElement('main', { className: "max-w-3xl mx-auto p-12 space-y-8" },
+        React.createElement('p', { className: "text-slate-600 text-lg text-center" }, "Tu as déjà des images de pièces ? Que veux-tu en faire ?"),
+        React.createElement('button', { onClick: () => setImportTab('3d'), className: "w-full text-left p-10 bg-white border-4 border-slate-200 hover:border-blue-500 rounded-3xl cursor-pointer" }, React.createElement('div', { className: "font-black text-2xl" }, "🏠 Vue 3D de ma maison"), React.createElement('p', { className: "text-slate-500 mt-2" }, "Importe tes pièces (depuis un projet ou depuis ton appareil) et génère une vue 3D de la maison entière, ou importe celle que tu as déjà.")),
+        React.createElement('button', { onClick: () => updateState({ page: 'mode-vues' }), className: "w-full text-left p-10 bg-white border-4 border-slate-200 hover:border-blue-500 rounded-3xl cursor-pointer" }, React.createElement('div', { className: "font-black text-2xl" }, "🎬 Nouvelle vue d'une pièce"), React.createElement('p', { className: "text-slate-500 mt-2" }, "Importe l'image d'une pièce : l'IA crée une autre prise de vue (grand angle depuis un coin) ou révèle ce qui est derrière la caméra."))
+      ) : React.createElement('main', { className: "max-w-5xl mx-auto p-12 space-y-10" },
         React.createElement('p', { className: "text-slate-600 text-lg text-center" }, "Tu as déjà tes pièces ? Importe-les (une ou plusieurs), sans rien recréer. Ensuite, génère la vue 3D de ta maison."),
         React.createElement('div', { className: "flex gap-4 justify-center" },
           [['maison', 'Villa'], ['appartement', 'Appartement'], ['studio', 'Studio']].map(([v, l]) => React.createElement('button', { key: v, onClick: () => setImportType(v), className: `px-8 py-4 rounded-2xl border-4 font-black ${importType === v ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white'}` }, l))),
@@ -3049,8 +3062,8 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
     // PAGE NOUVELLES VUES
     state.page === 'mode-vues' && React.createElement('div', { className: "min-h-screen bg-slate-50 pb-40" },
       React.createElement('header', { className: "p-8 border-b bg-white sticky top-0 z-30 flex justify-between items-center shadow-sm" },
-        React.createElement('button', { onClick: () => updateState({ page: 'accueil' }), className: "p-4 hover:bg-slate-100 rounded-full" }, React.createElement(ChevronLeft, { size: 24 })),
-        React.createElement('h2', { className: "text-2xl font-serif font-bold italic" }, "Nouvelles vues"),
+        React.createElement('button', { onClick: () => updateState({ page: 'mode-isole' }), className: "p-4 hover:bg-slate-100 rounded-full" }, React.createElement(ChevronLeft, { size: 24 })),
+        React.createElement('h2', { className: "text-2xl font-serif font-bold italic" }, "ArchiSplit · Nouvelle vue"),
         engineBadge
       ),
       React.createElement('main', { className: "max-w-3xl mx-auto p-8 space-y-8" },
@@ -3080,6 +3093,9 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
         engineBadge
       ),
       React.createElement('main', { className: "max-w-6xl mx-auto p-12 space-y-16" },
+        React.createElement('div', { className: "bg-white p-8 rounded-[2rem] shadow-xl border flex flex-wrap items-center justify-between gap-6" },
+          React.createElement('div', { className: "space-y-1 max-w-2xl" }, React.createElement('div', { className: "font-black text-2xl" }, "🎬 Nouvelle vue : ce qui ne se découpe pas"), React.createElement('p', { className: "text-slate-500" }, "Le découpage ne peut pas montrer ce qui est derrière la caméra. Ici, l'IA crée une autre prise de vue de ta pièce (grand angle depuis un coin) ou révèle ce qu'on ne voit pas sur l'image.")),
+          React.createElement('button', { onClick: () => { newProject('vues'); if (masterImageForSplit) setVuesImg(masterImageForSplit); updateState({ page: 'mode-vues' }); }, className: "px-8 py-5 bg-blue-600 text-white rounded-2xl font-black text-lg hover:bg-blue-700 cursor-pointer" }, masterImageForSplit ? "Créer une nouvelle vue de cette image" : "Créer une nouvelle vue")),
         React.createElement('div', { className: "grid grid-cols-1 lg:grid-cols-2 gap-12" },
           React.createElement('div', { className: "space-y-8 bg-white p-12 rounded-[3rem] shadow-xl border" },
             React.createElement('div', { className: "space-y-2" }, React.createElement('h3', { className: "text-3xl font-black flex items-center gap-3" }, React.createElement(Camera, { className: "text-blue-600" }), " 1. Image Master"), React.createElement('p', { className: "text-slate-500" }, "Importez le rendu ou la photo à découper.")),
@@ -3665,10 +3681,12 @@ const App = ({ apiKey, engine, hasKey, onNeedKey }) => {
                 () => updateState(pr => ({ ...pr, imagesFinales: pr.imagesFinales.map(x => x.id === img.id ? { ...x, url: x.prev, prev: x.url } : x) })),
                 /Entrée immeuble|Hall immeuble|Extérieur Villa|Exterieur Villa|Boîte|Boite/i.test(img.piece || '')),
               React.createElement('div', { className: "mx-4 p-6 md:p-8 rounded-[2rem] bg-white/5 border border-white/10 space-y-4" },
-                React.createElement('div', { className: "font-black text-lg" }, "🔄 Derrière la caméra (facultatif)"),
-                React.createElement('p', { className: "text-sm text-slate-400" }, "Découvre ce qu'on ne voit pas sur cette image : le côté opposé, derrière la caméra. Rien n'est généré tant que tu ne lances pas (1 génération en 4K)."),
+                React.createElement('div', { className: "font-black text-lg" }, "🎬 Nouvelles vues (facultatif)"),
+                React.createElement('p', { className: "text-sm text-slate-400" }, "Crée une autre prise de vue de cette pièce, ou découvre ce qu'on ne voit pas sur l'image (derrière la caméra). Rien n'est généré tant que tu ne lances pas : 1 génération en 4K par vue."),
                 React.createElement('textarea', { value: hiddenNote[img.id] || '', onChange: ev => setHiddenNote(prev => ({ ...prev, [img.id]: ev.target.value })), rows: 3, placeholder: "Décris ce que tu veux voir (facultatif). Ex : « la porte d'entrée grise à gauche, un placard en chêne, le sol en dalles gris-beige comme sur la photo, l'escalier à gauche »", className: "w-full p-4 rounded-2xl bg-slate-900 border border-white/10 text-white text-sm" }),
-                React.createElement('button', { onClick: () => runHidden(img, ['back']), className: "px-6 py-4 rounded-2xl font-black text-sm cursor-pointer", style: { background: '#B4572F', color: '#fff' } }, '🔄 Générer ce qui est derrière la caméra (1 génération)')),
+                React.createElement('div', { className: "flex flex-wrap gap-3" },
+                  React.createElement('button', { onClick: () => runCorner(img), className: "px-6 py-4 rounded-2xl font-black text-sm cursor-pointer", style: { background: '#B4572F', color: '#fff' } }, '🎬 Autre prise de vue (grand angle depuis un coin)'),
+                  React.createElement('button', { onClick: () => runHidden(img, ['back']), className: "px-6 py-4 rounded-2xl font-black text-sm cursor-pointer", style: { background: '#B4572F', color: '#fff' } }, '🔄 Derrière la caméra'))),
               img.promptFull && React.createElement('details', { className: "px-4" },
                 React.createElement('summary', { className: "cursor-pointer text-xs font-black uppercase tracking-widest text-slate-500 hover:text-blue-400" }, "Voir la consigne utilisée pour cette image"),
                 React.createElement('pre', { className: "mt-4 p-6 bg-black/40 rounded-2xl text-[11px] text-slate-400 whitespace-pre-wrap font-mono leading-relaxed max-h-96 overflow-y-auto" }, img.promptFull)
