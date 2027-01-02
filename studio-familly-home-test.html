@@ -702,7 +702,6 @@ function showModeGrid() {
       <div class="ld-glass" id="ldGlass">
         <div class="ld-drift" id="ldDrift">
           <img id="landingImg" alt="Ma maison">
-          <img id="landingAvatar" class="ld-avatar" alt="" style="display:none">
           <button type="button" class="ld-round" id="landingEnter" aria-label="Je rentre chez moi"><b>Je rentre chez moi</b></button>
         </div>
         <div class="ld-gobo"><i></i><i></i><i></i></div>
@@ -715,11 +714,7 @@ function showModeGrid() {
         <div class="ld-photo-tools" id="ldTools">
           <div class="ld-menu-list">
             <button type="button" id="landingPhotoBtn">📷 Photo de ma maison</button>
-            <button type="button" id="ldAvatarBtn">🧍 Mon avatar (PNG détouré)</button>
-            <button type="button" id="ldAvPlace" style="display:none">📍</button>
-            <button type="button" id="ldAvSize">↔ Taille (ou pince à 2 doigts) : <span id="ldAvMinus" style="padding:0 8px">➖</span><span id="ldAvPlus" style="padding:0 8px">➕</span></button>
             <button type="button" id="ldHallBtn">🚪 Photo du couloir</button>
-            <button type="button" id="ldVideoBtn">🎬 Vidéo d'entrée (option)</button>
             <button type="button" id="ldPlaceBtn">📍 Bouton rond : maintiens-le, puis glisse</button>
             <button type="button" id="landingResetBtn" style="display:none">↺ Photo d'origine</button>
             <button type="button" id="ldResetAll">↺ Tout effacer</button>
@@ -727,9 +722,7 @@ function showModeGrid() {
           <button type="button" id="ldMenuBtn">⚙ Mon entrée</button>
         </div>
         <input type="file" id="landingPhotoInput" accept="image/*" style="display:none">
-        <input type="file" id="ldAvatarInput" accept="image/*" style="display:none">
         <input type="file" id="ldHallInput" accept="image/*" style="display:none">
-        <input type="file" id="ldVideoInput" accept="video/*" style="display:none">
       </div>
     </div>
     <div class="ld-foot">
@@ -4576,14 +4569,12 @@ function init(){
   var tools=$('ldTools'),mb=$('ldMenuBtn'),glass=$('ldGlass'),im=$('landingImg');
   if(!tools)return;
   open().then(function(){return Promise.all([get('photo2'),get('video')]);}).then(function(r){
-    H2=r[0]||HALLDEF;if(r[1]){try{VID=URL.createObjectURL(r[1]);}catch(e){}}label();
+    H2=r[0]||HALLDEF;label();
   });
   function label(){var h=$('ldHallBtn'),v=$('ldVideoBtn');if(h)h.textContent=(H2&&H2!==HALLDEF?'✓ ':'')+'🚪 Photo du couloir';if(v)v.textContent=(VID?'✓ ':'')+'🎬 Vidéo d\'entrée (option)';}
   mb.onclick=function(e){e.stopPropagation();tools.classList.toggle('open');};
   $('ldHallBtn').onclick=function(e){e.stopPropagation();$('ldHallInput').click();};
-  $('ldVideoBtn').onclick=function(e){e.stopPropagation();$('ldVideoInput').click();};
   $('ldHallInput').onchange=function(){var f=this.files&&this.files[0];this.value='';if(!f)return;shrink(f).then(function(u){H2=u;label();return set('photo2',u);}).catch(function(){alert("Impossible de lire cette image.");});};
-  $('ldVideoInput').onchange=function(){var f=this.files&&this.files[0];this.value='';if(!f)return;if(f.size>80*1024*1024){alert("Vidéo trop lourde (80 Mo max).");return;}VID=URL.createObjectURL(f);label();set('video',f);};
   $('ldResetAll').onclick=function(e){e.stopPropagation();H2=HALLDEF;VID=null;label();set('photo2',null);set('video',null);set('photo',null);try{localStorage.removeItem('sfh_enter_pos');}catch(x){}var rb=$('landingResetBtn');if(rb)rb.click();place();};
   $('ldPlaceBtn').onclick=function(e){e.stopPropagation();tools.classList.remove('open');mode=true;window.__sfhPlacing=true;$('ldHint').style.display='block';};
   glass.addEventListener('click',function(e){
@@ -4629,39 +4620,9 @@ function place(){
 function save(p){try{localStorage.setItem('sfh_avatar_pos',JSON.stringify(p));}catch(e){}}
 function init(){
   var glass=$('ldGlass'),tools=$('ldTools');if(!glass)return;
-  open().then(function(){return get('avatar');}).then(function(v){AV=v||null;place();});
-  $('ldAvatarBtn').onclick=function(e){e.stopPropagation();$('ldAvatarInput').click();};
-  $('ldAvatarInput').onchange=function(){var f=this.files&&this.files[0];this.value='';if(!f)return;png(f).then(function(u){AV=u;set('avatar',u);place();}).catch(function(){alert("Impossible de lire cette image.");});};
-  $('ldAvPlace').onclick=function(e){e.stopPropagation();if(!AV){alert("Ajoute d'abord ton avatar.");return;}tools.classList.remove('open');avMode=true;window.__sfhPlacing=true;var h=$('ldHint');h.textContent="Touche l'endroit où ses pieds posent au sol";h.style.display='block';};
-  function size(d){return function(e){e.stopPropagation();var p=avpos();p.s=Math.max(.1,Math.min(.9,p.s+d));save(p);place();};}
-  $('ldAvMinus').onclick=size(-.04);$('ldAvPlus').onclick=size(.04);
-  $('ldAvSize').onclick=function(e){e.stopPropagation();};
+  
   var ra=$('ldResetAll');if(ra)ra.addEventListener('click',function(){AV=null;set('avatar',null);try{localStorage.removeItem('sfh_avatar_pos');}catch(e){}place();});
-  glass.addEventListener('click',function(e){
-    if(!avMode)return;
-    e.stopPropagation();e.preventDefault();
-    var g=geo(),r=$('ldDrift').getBoundingClientRect();if(!g)return;
-    var px=(e.clientX-r.left)/r.width*g.W,py=(e.clientY-r.top)/r.height*g.H,p=avpos();
-    p.x=Math.max(0,Math.min(1,(px-g.ox)/g.dw));p.y=Math.max(0,Math.min(1.1,(py-g.oy)/g.dh));save(p);
-    avMode=false;var h=$('ldHint');h.style.display='none';h.textContent="Touche l'endroit où placer le bouton";
-    setTimeout(function(){window.__sfhPlacing=false;},50);place();
-  },true);
 
-  /* --- glisser l'avatar au doigt, pincer pour la taille --- */
-  var av=$('landingAvatar'),pts={},pd=0;
-  function cnt(){return Object.keys(pts).length;}
-  function dist(){var k=Object.keys(pts);if(k.length<2)return 0;var a=pts[k[0]],b=pts[k[1]];return Math.hypot(a.x-b.x,a.y-b.y);}
-  av.addEventListener('pointerdown',function(e){e.preventDefault();e.stopPropagation();try{av.setPointerCapture(e.pointerId);}catch(x){}pts[e.pointerId]={x:e.clientX,y:e.clientY};pd=dist();});
-  av.addEventListener('pointermove',function(e){
-    var q=pts[e.pointerId];if(!q)return;
-    var g=geo(),r=$('ldDrift').getBoundingClientRect(),p=avpos();if(!g)return;
-    var dx=e.clientX-q.x,dy=e.clientY-q.y;q.x=e.clientX;q.y=e.clientY;
-    if(cnt()>=2){var d=dist();if(pd>0&&d>0)p.s=Math.max(.1,Math.min(1.2,p.s*d/pd));pd=d;}
-    else{p.x=Math.max(0,Math.min(1,p.x+dx/r.width*g.W/g.dw));p.y=Math.max(0,Math.min(1.1,p.y+dy/r.height*g.H/g.dh));}
-    save(p);place();
-  });
-  function up(e){delete pts[e.pointerId];pd=dist();}
-  av.addEventListener('pointerup',up);av.addEventListener('pointercancel',up);
   /* --- bouton rond : appui long puis glisser --- */
   var btn=$('landingEnter'),tm=null,drag=false,sx=0,sy=0;
   btn.addEventListener('pointerdown',function(e){sx=e.clientX;sy=e.clientY;drag=false;clearTimeout(tm);var id=e.pointerId;tm=setTimeout(function(){drag=true;window.__sfhPlacing=true;btn.style.transform='translate(-50%,-50%) scale(1.18)';try{btn.setPointerCapture(id);}catch(x){}if(navigator.vibrate)navigator.vibrate(15);},380);});
@@ -4679,7 +4640,6 @@ function init(){
   function toast(t){hint.textContent=t;hint.style.display='block';clearTimeout(hint._t);hint._t=setTimeout(function(){hint.style.display='none';},4500);}
   setTimeout(function(){$('ldPlaceBtn').onclick=function(e){e.stopPropagation();tools.classList.remove('open');toast("Maintiens le bouton rond, puis glisse-le");};},0);
   var pi=$('landingPhotoInput');if(pi)pi.addEventListener('change',function(){try{localStorage.removeItem('sfh_enter_pos');localStorage.removeItem('sfh_avatar_pos');}catch(x){}setTimeout(place,300);});
-  var ai=$('ldAvatarInput');if(ai)ai.addEventListener('change',function(){setTimeout(function(){toast("Glisse l'avatar avec ton doigt · pince pour agrandir");},500);});
   $('landingImg').addEventListener('load',place);addEventListener('resize',place);setTimeout(place,500);
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
