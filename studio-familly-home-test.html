@@ -1802,24 +1802,53 @@ async function callKie(actionOverride,isFinalStep){
 function chaosItems(en){
   const k=(state.room&&state.room.key)||'';
   const T={
-   cuisine:['dirty dishes piled in the sink and on the counter','open food packages, crumbs and spills','pots and pans left out on the stove','overflowing trash bin'],
-   salon:['toys scattered all over the floor','cushions and blankets thrown on the sofa and floor','clothes and papers piled on the furniture','cups and plates left on the coffee table'],
+   cuisine:['dirty dishes piled in the sink and all over the counter','open food packages, crumbs, spills and sticky splashes','pots and pans left out on the stove','overflowing trash bin','fridge door left open','food and cereal on the floor'],
+   salle_a_manger:['table still covered with plates, glasses and leftovers','chairs pushed out at all angles','crumbs, spills and napkins on the table and floor','toys, bags and papers dropped on the chairs'],
+   salon:['toys scattered all over the floor','cushions and blankets thrown on the sofa and floor','clothes and papers piled on the furniture','cups and plates left on the coffee table','remote controls, tablets and snacks lying around'],
    chambre:['unmade bed with tangled sheets','clothes thrown on the bed, chair and floor','open drawers and half-open wardrobe','toys and objects left everywhere'],
-   salle_de_bain:['wet towels dropped on the floor','products left open and scattered around the sink','clothes in a pile','toothpaste and water splashes']
+   salle_de_bain:['wet towels dropped on the floor','products left open and scattered around the sink','clothes in a pile','toothpaste and water splashes everywhere'],
+   salle_de_jeu:['toys, games and pieces scattered everywhere','boxes emptied on the floor','cushions and blankets used as a den','crayons, paper and crumbs everywhere'],
+   bureau:['papers and files piled and spilled','cups left on the desk','cables and charger tangled','chair pushed out, things dropped on the floor'],
+   entree:['shoes thrown everywhere','coats and bags dropped on the floor','schoolbags and scooters left in the way'],
+   buanderie:['laundry baskets overflowing','clothes piled up everywhere','drying rack overloaded'],
+   garage_voiture:['boxes and tools left out','bikes, scooters and balls dropped in the way','bags and objects piled up'],
+   jardin:['toys, balls and bikes left all over the lawn','garden tools and cushions left outside','a paddling pool or objects dropped around'],
+   terrace:['toys, cushions and cups left out','laundry and objects left on the furniture']
   };
   const F={
-   cuisine:['vaisselle sale empilée dans l\'évier et sur le plan de travail','emballages ouverts, miettes et taches','casseroles laissées sur les plaques','poubelle qui déborde'],
-   salon:['jouets éparpillés partout au sol','coussins et plaids jetés sur le canapé et par terre','vêtements et papiers entassés sur les meubles','tasses et assiettes abandonnées sur la table basse'],
+   cuisine:['vaisselle sale empilée dans l\'évier et partout sur le plan de travail','emballages ouverts, miettes, taches et éclaboussures collantes','casseroles laissées sur les plaques','poubelle qui déborde','porte du frigo laissée ouverte','nourriture et céréales par terre'],
+   salle_a_manger:['table encore couverte d\'assiettes, de verres et de restes','chaises repoussées dans tous les sens','miettes, taches et serviettes sur la table et par terre','jouets, sacs et papiers jetés sur les chaises'],
+   salon:['jouets éparpillés partout au sol','coussins et plaids jetés sur le canapé et par terre','vêtements et papiers entassés sur les meubles','tasses et assiettes abandonnées sur la table basse','télécommandes, tablettes et gâteaux qui traînent'],
    chambre:['lit défait aux draps emmêlés','vêtements jetés sur le lit, la chaise et le sol','tiroirs ouverts et placard entrouvert','jouets et objets laissés partout'],
-   salle_de_bain:['serviettes mouillées jetées au sol','produits ouverts et éparpillés autour du lavabo','linge en tas','éclaboussures d\'eau et de dentifrice']
+   salle_de_bain:['serviettes mouillées jetées au sol','produits ouverts et éparpillés autour du lavabo','linge en tas','éclaboussures d\'eau et de dentifrice partout'],
+   salle_de_jeu:['jouets, jeux et pièces éparpillés partout','boîtes vidées par terre','coussins et plaids en cabane','crayons, papiers et miettes partout'],
+   bureau:['papiers et dossiers empilés ou renversés','tasses laissées sur le bureau','câbles et chargeurs emmêlés','chaise repoussée, affaires tombées par terre'],
+   entree:['chaussures jetées partout','manteaux et sacs lâchés par terre','cartables et trottinettes laissés en travers du passage'],
+   buanderie:['paniers de linge qui débordent','vêtements entassés partout','étendoir surchargé'],
+   garage_voiture:['cartons et outils sortis et laissés','vélos, trottinettes et ballons jetés en travers','sacs et objets entassés'],
+   jardin:['jouets, ballons et vélos laissés partout sur la pelouse','outils de jardin et coussins laissés dehors','piscine gonflable ou objets abandonnés autour'],
+   terrace:['jouets, coussins et tasses laissés dehors','linge et objets posés sur le mobilier']
   };
   const gen={en:['objects left out of place everywhere','laundry piled up','dishes and cups left around','bags, shoes and papers dropped on the floor'],fr:['objets laissés n\'importe où','linge en tas','vaisselle et tasses laissées çà et là','sacs, chaussures et papiers jetés au sol']};
   return (en?(T[k]||gen.en):(F[k]||gen.fr)).join(', ');
 }
 function chaosRule(en){
   const emo=[state.chaosEmotionAdult,state.chaosEmotionChild,state.chaosEmotionBaby].filter(Boolean).join(', ');
-  if(en)return 'REAL, CLEARLY VISIBLE MESS (not tidy, not staged, not a styled \"lived-in\" look): '+chaosItems(true)+'. The disorder fills the room and is obvious at first glance, like a household that is overwhelmed.'+(emo?' The state of the room reflects what the people feel ('+emo+'), and their posture and face show it.':'');
-  return 'DÉSORDRE RÉEL ET BIEN VISIBLE (pas rangé, pas mis en scène, pas un simple « côté vécu ») : '+chaosItems(false)+'. Le désordre envahit la pièce et se voit au premier coup d\'œil, comme dans un foyer débordé.'+(emo?' L\'état de la pièce reflète ce que ressentent les personnes ('+emo+'), et leur posture et leur visage le montrent.':'');
+  const kids=(state.childCount||0)>0, pets=(state.petCount||0)>0, baby=!!state.babyRef;
+  if(en){
+    let t='MAXIMUM, CLEARLY VISIBLE CHAOS (not tidy, not staged, not a styled "lived-in" look): '+chaosItems(true)+'. The mess is everywhere, piled up, spilled and obvious at first glance, like a household completely overwhelmed. It is added on top of the real room of the reference photo: same walls, furniture, layout and fixtures, only the disorder changes.';
+    if(kids||pets||baby){
+      t+=' The '+[kids?'children':'',baby?'baby':'',pets?'pets':''].filter(Boolean).join(', ')+' present in the scene are the cause of the chaos, in a natural and credible way: '+[kids?'children running, climbing, shouting, dragging toys, spilling things, making a mess while playing':'',baby?'baby crying, reaching for things, throwing objects, food everywhere':'',pets?'pets jumping, knocking things over, running through the mess, pulling objects':''].filter(Boolean).join('; ')+'. Their energy is wild, agitated and spontaneous.';
+    }
+    t+=' The adults are visibly overwhelmed by the situation: tired, stressed, frazzled, trying to do several things at once, looking exasperated or overrun, body language showing they are barely coping.';
+    return t+(emo?' The state of the room reflects what the people feel ('+emo+'), and their posture and face show it.':'');
+  }
+  let t='CHAOS MAXIMAL ET BIEN VISIBLE (pas rangé, pas mis en scène, pas un simple « côté vécu ») : '+chaosItems(false)+'. Le désordre est partout, entassé, renversé, et se voit au premier coup d\'œil, comme dans un foyer complètement débordé. Il s\'ajoute par-dessus la vraie pièce de la photo de référence : mêmes murs, mêmes meubles, même disposition, mêmes équipements, seul le désordre change.';
+  if(kids||pets||baby){
+    t+=' '+[kids?'Les enfants':'',baby?'le bébé':'',pets?'les animaux':''].filter(Boolean).join(', ').replace(/, ([^,]*)$/,' et $1')+' présents dans la scène sont la cause de ce chaos, de façon naturelle et crédible : '+[kids?'enfants qui courent, grimpent, crient, traînent leurs jouets, renversent des choses et font des bêtises en jouant':'',baby?'bébé qui pleure, attrape tout, jette des objets, nourriture partout':'',pets?'animaux qui sautent, font tomber des objets, courent au milieu du désordre, tirent sur les affaires':''].filter(Boolean).join(' ; ')+'. Leur énergie est débordante, agitée et spontanée.';
+  }
+  t+=' Les adultes sont visiblement dépassés par les événements : fatigués, stressés, débordés, essayant de faire plusieurs choses à la fois, l\'air exaspéré ou submergé, le langage corporel montrant qu\'ils tiennent à peine le coup.';
+  return t+(emo?' L\'état de la pièce reflète ce que ressentent les personnes ('+emo+'), et leur posture et leur visage le montrent.':'');
 }
 function lampRule(en){
   if(/lampe|lumi[èe]re|allum|éteint|eteint|lamp|light/i.test(state.freeText||''))return '';
@@ -5131,13 +5160,6 @@ function renderHome(){
   var HID=(window.sfhHidden&&window.sfhHidden())||{};order=order.filter(function(k){return !HID[k];});
   order.forEach(function(k){g.appendChild(tile({cls:'vzh-card',label:labelOf(k),sub:SUB_HOME[k]||'',img:R[k],empty:'Ajoute la photo dans 🏡 Ma maison',onTap:function(){if(R[k])enterRoom(k);else tst('Ajoute d\'abord la photo de cette pièce dans 🏡 Ma maison.');}}));});
   // 3. Moments de vie : emplacements photo, reliés aux modes spéciaux
-  var hm2=hsec('Modes spéciaux ▾');hm2.style.cursor='pointer';
-  var g2=document.createElement('div');g2.className='vzh-grid';g2.style.display=window.__sfhModesOpen?'':'none';
-  hm2.onclick=function(){window.__sfhModesOpen=!window.__sfhModesOpen;g2.style.display=window.__sfhModesOpen?'':'none';hm2.textContent=window.__sfhModesOpen?'Modes spéciaux ▴':'Modes spéciaux ▾';};
-  if(window.__sfhModesOpen)hm2.textContent='Modes spéciaux ▴';
-  w.appendChild(hm2);w.appendChild(g2);
-  MODES_HOME.forEach(function(m){var k=m[0];g2.appendChild(tile({cls:'vzh-tile',label:m[1],img:MOM[k],slot:k,empty:'Ta photo ici',active:!!state[k],
-    onTap:function(){if(!state[k])toggleMode(k);cur=MODE_ROOM[k]||cur;toScene(k);}}));});
   // 4. Ambiance : calme / chaos, emplacements photo
   w.appendChild(hsec('Ambiance'));
   var g3=document.createElement('div');g3.className='vzh-grid vzh-ambi';w.appendChild(g3);
